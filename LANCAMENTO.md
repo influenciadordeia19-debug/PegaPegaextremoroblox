@@ -3,7 +3,7 @@
 Meta de Junior: lançar em 2–3 dias, terça 08/12/2026 ou quarta 09/12/2026, com tema Natal de terror, e divulgar na escola para amigos e primos espalharem.
 
 ## Tema de lançamento
-Natal de terror: lobby como praça/vila natalina sombria, árvore de Natal gigante torta, neve, luzes piscando com falhas, presentes estranhos, trenó quebrado, boneco de neve assustador, guirlandas escuras, letreiros em madeira escura, Verde Natalino como monstro premium da temporada.
+Natal de terror: lobby como praça/vila natalina sombria, árvore de Natal gigante torta, neve, luzes piscando com falhas, presentes estranhos, trenó quebrado, boneco de neve assustador, guirlandas escuras, letreiros em madeira escura, Green como monstro premium da temporada.
 
 ## Checklist para lançar
 ### Jogo
@@ -28,7 +28,7 @@ Natal de terror: lobby como praça/vila natalina sombria, árvore de Natal gigan
 - [ ] Link do jogo testado abrindo no celular
 
 ### Divulgação
-- [ ] Vídeo curto de lançamento: susto, rasteira no assassino, gerador e Verde Natalino
+- [ ] Vídeo curto de lançamento: susto, rasteira no assassino, gerador e Green
 - [ ] QR code/link para mandar para amigos da escola e primos
 - [ ] Mensagem pronta para WhatsApp dos pais/amigos, sem spam
 - [ ] Jogar junto no horário combinado no dia do lançamento para encher o primeiro servidor

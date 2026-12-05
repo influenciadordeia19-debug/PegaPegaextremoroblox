@@ -16,8 +16,8 @@ Nas vendas dentro do próprio jogo, o criador fica com 70% do preço em Robux e 
 | Item | Preço |
 |---|---:|
 | Skin premium de vítima | 149–299 Robux |
-| Monstro premium (Verde Natalino) | 249 Robux |
-| Monstro premium raro (Rei Abóbora Dourado) | 399 Robux |
+| Monstro premium (Green) | 249 Robux |
+| Monstro premium grandão (Ogro Sombrio) | 399 Robux |
 | Pacote pequeno de moedas | 49 Robux |
 | Pacote médio de moedas | 99 Robux |
 | Pacote grande de moedas | 249 Robux |

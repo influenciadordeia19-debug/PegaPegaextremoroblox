@@ -1,7 +1,7 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO
 -- EXTREMO GAME BR SP
--- VERSAO 0.6
+-- VERSAO 0.9
 -- ServerScriptService
 -- ==========================================
 -- O que mudou na 0.3:
@@ -20,7 +20,7 @@
 -- * Ambiente de terror divertido: noite, neblina, letreiros novos,
 --   lapides, aboboras e tochas no lobby e na arena.
 -- * Skins ORIGINAIS do monstro: "Mascarado do Lago" (gratis) e
---   "Verde Natalino" (premium, bloqueado ate a loja existir).
+--   "Green" (premium, bloqueado ate a loja existir).
 --   Nada de copiar personagem de filme: nome e visual sao nossos.
 -- O que mudou na 0.5 (feedback do teste de Junior e do filho):
 -- * Interface limpa: HUD pequena durante a partida, titulo grande
@@ -60,11 +60,89 @@
 --   paredes. Rotas, spawns e geradores nao mudaram.
 -- * Mecanicas da 0.5 intactas: poderes, recarga 15s, vida
 --   900/100, rasteira 50 de dano, stun 2,5s, estamina.
+-- O que mudou na 0.7:
+-- * Botao ASSISTIR no lobby: quem chegou depois assiste a
+--   partida em andamento, trocando a camera entre os
+--   jogadores vivos da arena (camera e so do cliente).
+-- * Botao CLASSES no lobby: painel com abas ASSASSINOS e
+--   SOBREVIVENTES, categorias GRATIS / MOEDINHAS / ROBUX.
+--   Comprar com moedas funciona para quem ja tem visual
+--   pronto (Vampira da Lua); o resto fica "em breve" ou
+--   bloqueado, sem cobrar nada.
+-- * MIRROR BACKPACK modelada por pecas: versao BRANCA
+--   futurista (principal) com espelho grande e neon azul,
+--   e variante PRETA de mesma forma. Item lendario/premium:
+--   botao ESPELHO na partida liga a visao traseira (camera
+--   virada para tras, NAO e reflexo de verdade no espelho).
+-- * Referencias da mochila: Junior mandou imagens com 3
+--   variantes pretas (espelho, tela retrovisor e camera
+--   traseira) e escolheu a BRANCA de espelho grande com
+--   luzes neon azuis como a principal; a preta vira a
+--   variante alternativa da mesma mochila.
+-- * ESPANTALHO DA COLHEITA (ainda na 0.7): skin GRATIS que
+--   desbloqueia ao completar 5 MISSOES no total (contador
+--   salvo na DataStore). Visual original nosso inspirado
+--   na foto de referencia de Junior: chapeu alto pontudo
+--   gasto, cabelo de palha, roupa velha escura, rosto de
+--   saco de estopa com boca costurada e FOICE na mao
+--   (no lugar da motosserra, so nessa skin). Sem gore.
+-- O que mudou na 0.8:
+-- * EVENTO DE NATAL - LOGIN DIARIO: entrar no jogo em um
+--   novo dia soma 1 dia de login no evento e paga moedas
+--   do dia (50 no dia 1, +10 por dia, teto de 150). Com
+--   12 dias de login (nao precisa ser seguidos) o jogador
+--   ganha a MOCHILA CAMERA de graca. Tudo salvo na
+--   DataStore; painel/calendario simples no lobby mostra
+--   dias, recompensa de hoje e progresso da mochila.
+-- * AS 3 MOCHILAS classificadas (painel Classes, aba ITENS):
+--   - GRATIS (evento de login): Mochila Camera (preta com
+--     camera/lente azul nas costas).
+--   - MOEDINHAS (5.000): Mochila Retrovisor com telinha
+--     nas costas; compra igual a da Vampira da Lua.
+--   - EXCLUSIVA ROBUX (lendaria): Mirror Backpack de
+--     espelho BRANCA (principal) + variante PRETA, no
+--     mesmo pacote premium (continua bloqueada/testadores).
+-- * TODAS as mochilas tem a visao traseira: o botao
+--   ESPELHO na partida vira a camera para tras. Equipar
+--   uma mochila por vez; trocar guarda a anterior.
+-- * INCLUSAO TEA (ainda na 0.8, pedido de Junior):
+--   personagem de SOBREVIVENTE gratis para todo mundo,
+--   feito com respeito: cordao de girassol (simbolo das
+--   deficiencias ocultas), fone abafador e roupa de cores
+--   calmas. Nunca e monstro e nunca e piada: e um
+--   amiguinho jogando junto, igual a todo mundo. Placa
+--   no lobby: "RESPEITE TODOS OS AMIGUINHOS. AQUI
+--   TODO MUNDO JOGA."
+-- O que mudou na 0.9 (Junior e o filho):
+-- * ATAQUE DO ASSASSINO POR BOTAO: ACABOU a captura por
+--   encostar. Encostar nao derruba mais ninguem. O assassino
+--   aperta o botao ATACAR (tela, tecla F ou clique do mouse)
+--   e bate com a arma da skin (motosserra; foice no
+--   Espantalho). So derruba se o golpe acertar: vitima
+--   perto, na frente dele, sem protecao. Recarga de 1,2s.
+--   Assim a vitima pode usar a rasteira sem morrer encostando.
+-- * QUEDA de 15 segundos (era 10). Resgate continua 3s
+--   segurando e volta com metade da vida (50/100).
+-- * MARCA VERDE no caido: os outros inocentes veem ele
+--   atraves das paredes (so na tela deles); o assassino NAO ve.
+-- * ANTI-CAMPER: o caido ganha uma bolha/escudo medio que
+--   EMPURRA o assassino para fora. Inocente entra normal.
+-- * EFEITOS leves: golpe da arma (brilho + som), brilho no
+--   resgate, bolha do caido e a tontura refinada.
+-- * VISUAIS DE TODOS os personagens do catalogo de
+--   lancamento construidos: Palhaco da Neblina (4.000
+--   moedas) e Ogro Sombrio (grandao, premium) nos monstros;
+--   Atleta XR7, Militar Extremo, Skatista Neon, Anjo
+--   Guerreiro Medieval, Pirata, Astronauta, Ninja Neon e
+--   Guardiao Branco nos sobreviventes, cada um com seu
+--   desbloqueio de verdade (progresso, moedas ou premium),
+--   tudo validado no servidor e salvo na DataStore.
 
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Lighting = game:GetService("Lighting")
+local RunService = game:GetService("RunService")
 local DataStoreService = game:GetService("DataStoreService")
 
 -- ==========================================
@@ -74,7 +152,7 @@ local INTERMISSION = 15 -- segundos de espera no lobby
 local ROUND_TIME = 180 -- segundos de partida
 local MIN_PLAYERS = 2 -- minimo para comecar (a partida ideal e com 8)
 
-local DOWN_TIME = 10 -- segundos que a vitima caida aguenta esperando resgate
+local DOWN_TIME = 15 -- segundos que a vitima caida aguenta esperando resgate (0.9: era 10)
 local RESCUE_TIME = 3 -- segundos segurando para resgatar
 local RESCUE_DISTANCE = 12 -- distancia maxima para resgatar
 
@@ -94,6 +172,21 @@ local TACKLE_TIME = 0.35 -- segundos deslizando
 local TACKLE_HIT_DISTANCE = 5.5 -- distancia para acertar o assassino
 local TACKLE_DAMAGE = 50 -- dano de cada rasteira que acerta
 local STUN_TIME = 2.5 -- segundos que o assassino fica tonto
+
+-- ATAQUE DO ASSASSINO (0.9): nao e mais encostar, e apertar
+-- o botao ATACAR. O golpe so vale com a vitima PERTO e na
+-- FRENTE do assassino (cone), durante o balanco da arma.
+local ATTACK_COOLDOWN = 1.2 -- segundos entre um golpe e outro
+local ATTACK_RANGE = 6.5 -- alcance do golpe (a arma alcanca longe)
+local ATTACK_CONE_DOT = 0.25 -- 1 = so na frente exata; 0.25 = cone aberto (~75 graus)
+local ATTACK_SPAWN_PROTECT = 2.5 -- protecao do fugitivo ao nascer na arena
+local RESCUE_GRACE = 1.5 -- protecao curtinha de quem acabou de ser resgatado
+
+-- ANTI-CAMPER (0.9): bolha em volta do caido que empurra
+-- o assassino para fora. Tamanho medio: protege o resgate
+-- sem virar uma fortaleza. Inocente entra e sai normal.
+local SHIELD_RADIUS = 7 -- raio da bolha do caido
+local SHIELD_PUSH_SPEED = 30 -- forca do empurrao no assassino
 
 -- Vida de verdade da rodada. O servidor guarda os pontos e
 -- espelha na barra da tela; assim a vida do Roblox nao mata
@@ -121,6 +214,81 @@ local GENERATOR_BOOST_SPEED = 22
 local COINS_SURVIVOR = 100 -- fugitivo vivo no fim do tempo
 local COINS_MONSTER_WIN = 150 -- monstro que elimina todo mundo
 local COINS_RESCUE = 25 -- bonus para quem resgata um companheiro
+
+-- ==========================================
+-- TESTE DA MIRROR BACKPACK (item lendario/premium)
+-- A mochila fica BLOQUEADA para todo mundo, menos para
+-- quem estiver nesta lista de testadores. Para o Junior
+-- testar com a conta dele, e so colocar o UserId dele
+-- aqui dentro das chaves, ex.: { 123456789 }.
+-- UserId NAO e o nome de exibicao: e o numero da conta,
+-- que aparece no endereco (URL) do perfil no Roblox.
+-- ==========================================
+local TESTER_USER_IDS = {}
+
+-- Catalogo com preco em moedas: SO entra aqui quem ja tem
+-- visual pronto no jogo. O resto do painel de Classes e
+-- "em breve" ou premium, e o servidor nao cobra nada.
+local COIN_SHOP = {
+	VampiraDaLua = 2500, -- moedas (ver CATALOGO.md)
+	PalhacoDaNeblina = 4000, -- moedas: monstro de moedinhas (0.9)
+	SkatistaNeon = 1200, -- moedas: sobrevivente (0.9)
+	Anjo = 2000, -- moedas: Anjo Guerreiro Medieval (0.9)
+	Pirata = 3000, -- moedas: sobrevivente (0.9)
+	MochilaRetrovisor = 5000, -- moedas: mochila com telinha (0.8)
+}
+
+-- Desbloqueio GRATIS por progresso (0.9), salvo na conta:
+-- * Atleta XR7: jogar este total de rodadas (para sempre).
+-- * Militar Extremo: salvar este total de companheiros.
+local ATLETA_ROUNDS_NEEDED = 3
+local MILITAR_RESCUES_NEEDED = 1
+
+-- ==========================================
+-- EVENTO DE NATAL: LOGIN DIARIO (0.8)
+-- Entrar no jogo em um NOVO DIA conta 1 dia de login
+-- no evento e paga as moedas daquele dia. Quem juntar
+-- EVENTO_DIAS_META dias de login (nao precisa ser um
+-- atras do outro) ganha a MOCHILA CAMERA de graca.
+-- * Datas do evento: edite EVENTO_INICIO/EVENTO_FIM
+--   para testar em outra epoca ou repetir no ano que vem.
+-- * Dia do evento no FUSO DE BRASILIA (UTC-3 fixo):
+--   a virada do dia do evento e as 21h UTC (meia-noite
+--   em Brasilia). As missoes diarias continuam em UTC.
+-- * No Studio (teste), o evento conta SEMPRE, mesmo
+--   fora das datas, para dar para testar o ano inteiro.
+-- ==========================================
+local EVENTO_INICIO = "2026-12-08" -- primeiro dia do evento (lancamento)
+local EVENTO_FIM = "2026-12-25" -- ultimo dia do evento (Natal)
+local EVENTO_DIAS_META = 12 -- dias de login para ganhar a mochila gratis
+local EVENTO_MOEDAS_DIA_1 = 50 -- moedas do primeiro dia de login
+local EVENTO_MOEDAS_POR_DIA = 10 -- moedas a mais a cada novo dia
+local EVENTO_MOEDAS_TETO = 150 -- maximo de moedas por dia de login
+
+-- Dia de hoje no evento (Brasilia, UTC-3): tira 3 horas
+-- do relogio UTC e le a data como se fosse UTC.
+local function eventDayKey()
+	return os.date("!%Y-%m-%d", os.time() - 3 * 3600)
+end
+
+-- O evento esta valendo agora? No Studio, sempre (teste).
+local function eventActive()
+	if RunService:IsStudio() then return true end
+	local today = eventDayKey()
+	return today >= EVENTO_INICIO and today <= EVENTO_FIM
+end
+
+-- Moedas que o dia de login numero "days" paga.
+local function eventDayReward(days)
+	return math.min(
+		EVENTO_MOEDAS_DIA_1 + (days - 1) * EVENTO_MOEDAS_POR_DIA,
+		EVENTO_MOEDAS_TETO)
+end
+
+-- Espantalho da Colheita: skin GRATIS desbloqueada ao
+-- completar este total de missoes (partida ou diarias).
+-- O contador total fica salvo na DataStore do jogador.
+local ESPANTALHO_MISSIONS_NEEDED = 5
 
 local GREEN = Color3.fromRGB(38, 74, 48)
 local BLUE = Color3.fromRGB(38, 54, 78)
@@ -905,6 +1073,20 @@ rankingBody.TextScaled = false
 rankingBody.TextSize = 30
 rankingBody.TextYAlignment = Enum.TextYAlignment.Top
 
+-- Placa de INCLUSAO perto do portao (pedido de Junior):
+-- mesmo com o jogo sendo de terror, aqui todo mundo e
+-- respeitado e joga junto. Tabua em cor calma (azul
+-- esverdeado), letra forte e legivel, virada para dentro
+-- da praca, para quem entra ler.
+part("PosteInclusao1", Vector3.new(1.1, 11, 1.1), Vector3.new(248, 5.5, 60),
+	WOOD_DARK, Enum.Material.Wood)
+part("PosteInclusao2", Vector3.new(1.1, 11, 1.1), Vector3.new(276, 5.5, 60),
+	WOOD_DARK, Enum.Material.Wood)
+local inclusaoLabel = sign("RESPEITE TODOS OS AMIGUINHOS. AQUI TODO MUNDO JOGA.",
+	Vector3.new(262, 8.2, 58.5), Color3.fromRGB(30, 58, 64),
+	Vector3.new(30, 6.2, 1.1), 0)
+inclusaoLabel.Font = Enum.Font.GothamBold
+
 task.spawn(function()
 	while true do
 		task.wait(5)
@@ -1076,6 +1258,8 @@ local sprintActive = {} -- [player] = true se a corrida vale agora
 local stunnedUntil = {} -- [player] = tempo em que acaba a tontura
 local tacklingUntil = {} -- [player] = tempo em que acaba a rasteira
 local tackleGraceUntil = {} -- protecao curtinha apos acertar, para fugir
+local attackReadyAt = {} -- [player] = tempo do proximo golpe do assassino (0.9)
+local spawnProtectUntil = {} -- [player] = protecao ao nascer na arena (0.9)
 local monsterDefeated = false -- vida do assassino zerou: inocentes vencem
 local originalColors = {} -- [player] = cores originais do corpo (para restaurar)
 local roundConnections = {} -- conexoes de toque/morte da rodada
@@ -1229,6 +1413,16 @@ local function addMissionProgress(player, eventName, amount)
 					entry.Concluida = true
 					completedAny = true
 					reward(player, def.Recompensa)
+					-- Contador total de missoes (para sempre):
+					-- e ele que desbloqueia o Espantalho.
+					local total = (player:GetAttribute("MissoesConcluidasTotal") or 0) + 1
+					player:SetAttribute("MissoesConcluidasTotal", total)
+					if total >= ESPANTALHO_MISSIONS_NEEDED
+						and player:GetAttribute("SkinEspantalhoDesbloqueada") ~= true then
+						player:SetAttribute("SkinEspantalhoDesbloqueada", true)
+						showStatus(player,
+							"Espantalho da Colheita DESBLOQUEADO! Escolhe ele no painel Classes!")
+					end
 					missionsEvent:FireClient(player, "Completou", {
 						Titulo = def.Titulo,
 						Recompensa = def.Recompensa,
@@ -1593,9 +1787,344 @@ local function attachChainsaw(folder, character)
 	end
 end
 
+-- FOICE do Espantalho da Colheita (so nessa skin, no lugar
+-- da motosserra): cabo comprido de madeira gasto segurado
+-- na mao direita, inclinado, com lamina curva de metal
+-- feita de pecinhas em arco na ponta. Terror sem gore.
+-- Tambem fica na pasta SkinMonstroVisual: some na limpeza.
+local function attachScythe(folder, character)
+	local hand = character:FindFirstChild("RightHand") -- R15
+		or character:FindFirstChild("Right Arm") -- R6
+		or character:FindFirstChild("RightLowerArm")
+	if not hand then return end
+
+	local wood = Color3.fromRGB(92, 66, 40) -- madeira gasta
+	local bladeColor = Color3.fromRGB(158, 162, 168) -- metal gasto
+
+	-- Cabo comprido atravessando a mao, inclinado para frente.
+	local handle = skinPart(folder, "FoiceCabo",
+		Vector3.new(0.2, 4.4, 0.2), wood, Enum.PartType.Cylinder)
+	handle.Material = Enum.Material.Wood
+	weldTo(handle, hand, CFrame.new(0, 0.9, -0.5)
+		* CFrame.Angles(math.rad(55), 0, math.rad(90)))
+
+	-- Lamina curva: 5 pecinhas em arco na ponta de cima do cabo.
+	for i = 0, 4 do
+		local angle = i * 24 -- graus de curva de cada pedaco
+		local piece = skinPart(folder, "FoiceLamina",
+			Vector3.new(0.09, 0.34, 0.95), bladeColor)
+		piece.Material = Enum.Material.Metal
+		weldTo(piece, hand, CFrame.new(
+			0,
+			2.55 + math.sin(math.rad(angle)) * 0.85,
+			-0.5 - (1 - math.cos(math.rad(angle))) * 0.85 - i * 0.28
+		) * CFrame.Angles(math.rad(55 + angle), 0, 0))
+	end
+end
+
+-- ==========================================
+-- MOCHILAS (0.7, classificadas na 0.8)
+-- Mochila modelada por pecas e soldada nas costas.
+-- Sao 4 modelos, UM equipado por vez (atributo
+-- MochilaEquipada):
+-- * "MirrorBranca" / "MirrorPreta": Mirror Backpack de
+--   ESPELHO, a lendaria EXCLUSIVA ROBUX. Corpo rigido,
+--   espelho grande de vidro atras e neon azul. A BRANCA
+--   e a principal (referencia de Junior); a PRETA e a
+--   variante do mesmo pacote premium.
+-- * "MochilaRetrovisor" (MOEDINHAS, 5.000): corpo preto
+--   com uma TELINHA nas costas, tipo retrovisor digital.
+-- * "MochilaCamera" (GRATIS, evento de login diario):
+--   corpo preto com CAMERA/LENTE azul nas costas.
+-- A funcao "ver atras" das tres NAO e reflexo de verdade
+-- (reflexo em tempo real pesa demais no Roblox): quem
+-- esta com QUALQUER mochila equipada ganha o botao
+-- ESPELHO na partida, que vira a camera para tras.
+-- ==========================================
+local function removeBackpack(player)
+	local character = player.Character
+	if not character then return end
+	local old = character:FindFirstChild("MirrorBackpackVisual")
+	if old then old:Destroy() end
+end
+
+local function attachBackpack(player)
+	removeBackpack(player)
+	local character = player.Character
+	if not character then return end
+	local torso = character:FindFirstChild("UpperTorso")
+		or character:FindFirstChild("Torso")
+	if not torso then return end
+
+	local variant = player:GetAttribute("MochilaEquipada")
+	-- So a Mirror BRANCA e clara; camera, retrovisor e a
+	-- variante PRETA da Mirror usam o corpo preto.
+	local isBlack = variant ~= "MirrorBranca"
+	local bodyColor = if isBlack
+		then Color3.fromRGB(24, 24, 32) else Color3.fromRGB(238, 240, 244)
+	local trimColor = if isBlack
+		then Color3.fromRGB(10, 10, 14) else Color3.fromRGB(198, 204, 214)
+	local neonBlue = Color3.fromRGB(70, 170, 255)
+
+	local folder = Instance.new("Folder")
+	folder.Name = "MirrorBackpackVisual"
+	folder.Parent = character
+
+	local backZ = torso.Size.Z / 2
+
+	-- Corpo rigido da mochila, grudado nas costas (+Z = costas).
+	local body = skinPart(folder, "MochilaCorpo",
+		Vector3.new(1.7, 2.0, 0.65), bodyColor)
+	weldTo(body, torso, CFrame.new(0, 0.05, backZ + 0.4))
+
+	if variant == "MochilaCamera" then
+		-- CAMERA: placa escura atras, lente redonda de
+		-- vidro azul no alto e anel de neon em volta dela.
+		local plate = skinPart(folder, "MochilaPlacaCamera",
+			Vector3.new(1.28, 1.62, 0.08), trimColor)
+		weldTo(plate, torso, CFrame.new(0, 0.12, backZ + 0.74))
+		local ring = skinPart(folder, "MochilaCameraAnel",
+			Vector3.new(0.78, 0.1, 0.78), neonBlue, Enum.PartType.Cylinder)
+		ring.Material = Enum.Material.Neon
+		weldTo(ring, torso, CFrame.new(0, 0.52, backZ + 0.8)
+			* CFrame.Angles(math.rad(90), 0, 0))
+		local lens = skinPart(folder, "MochilaCameraLente",
+			Vector3.new(0.58, 0.16, 0.58), Color3.fromRGB(30, 60, 110),
+			Enum.PartType.Cylinder)
+		lens.Material = Enum.Material.Glass
+		weldTo(lens, torso, CFrame.new(0, 0.52, backZ + 0.82)
+			* CFrame.Angles(math.rad(90), 0, 0))
+		local dot = skinPart(folder, "MochilaCameraPonto",
+			Vector3.new(0.16, 0.16, 0.16), Color3.fromRGB(200, 40, 50),
+			Enum.PartType.Ball)
+		dot.Material = Enum.Material.Neon
+		weldTo(dot, torso, CFrame.new(0.45, -0.45, backZ + 0.8))
+	elseif variant == "MochilaRetrovisor" then
+		-- RETROVISOR: TELINHA acesa nas costas com moldura
+		-- de neon azul e uma camerazinha no topo.
+		local screen = skinPart(folder, "MochilaTela",
+			Vector3.new(1.2, 1.0, 0.1), Color3.fromRGB(150, 205, 255))
+		screen.Material = Enum.Material.Glass
+		screen.Transparency = 0.15
+		weldTo(screen, torso, CFrame.new(0, 0.05, backZ + 0.76))
+		for _, y in ipairs({ 0.6, -0.5 }) do
+			local strip = skinPart(folder, "MochilaNeon",
+				Vector3.new(1.32, 0.09, 0.12), neonBlue)
+			strip.Material = Enum.Material.Neon
+			weldTo(strip, torso, CFrame.new(0, y, backZ + 0.76))
+		end
+		for _, x in ipairs({ -0.66, 0.66 }) do
+			local strip = skinPart(folder, "MochilaNeon",
+				Vector3.new(0.09, 1.02, 0.12), neonBlue)
+			strip.Material = Enum.Material.Neon
+			weldTo(strip, torso, CFrame.new(x, 0.05, backZ + 0.76))
+		end
+		local cam = skinPart(folder, "MochilaRetrovisorCamera",
+			Vector3.new(0.3, 0.22, 0.3), trimColor, Enum.PartType.Cylinder)
+		weldTo(cam, torso, CFrame.new(0, 0.88, backZ + 0.72)
+			* CFrame.Angles(math.rad(90), 0, 0))
+	else
+		-- MIRROR (branca ou preta): o ESPELHO grande, placa
+		-- de vidro claro na parte de tras.
+		local mirror = skinPart(folder, "MochilaEspelho",
+			Vector3.new(1.28, 1.62, 0.1), Color3.fromRGB(178, 222, 255))
+		mirror.Material = Enum.Material.Glass
+		mirror.Transparency = 0.25
+		weldTo(mirror, torso, CFrame.new(0, 0.12, backZ + 0.76))
+
+		-- Moldura de neon azul em volta do espelho.
+		for _, y in ipairs({ 0.95, -0.71 }) do
+			local strip = skinPart(folder, "MochilaNeon",
+				Vector3.new(1.4, 0.1, 0.12), neonBlue)
+			strip.Material = Enum.Material.Neon
+			weldTo(strip, torso, CFrame.new(0, y, backZ + 0.76))
+		end
+		for _, x in ipairs({ -0.7, 0.7 }) do
+			local strip = skinPart(folder, "MochilaNeon",
+				Vector3.new(0.1, 1.56, 0.12), neonBlue)
+			strip.Material = Enum.Material.Neon
+			weldTo(strip, torso, CFrame.new(x, 0.12, backZ + 0.76))
+		end
+	end
+
+	-- Bolsinhos laterais e alcinha de cima.
+	for _, x in ipairs({ -0.98, 0.98 }) do
+		local pocket = skinPart(folder, "MochilaBolso",
+			Vector3.new(0.36, 0.95, 0.55), trimColor)
+		weldTo(pocket, torso, CFrame.new(x, -0.25, backZ + 0.4))
+	end
+	local handle = skinPart(folder, "MochilaAlca",
+		Vector3.new(0.7, 0.18, 0.3), trimColor)
+	weldTo(handle, torso, CFrame.new(0, 1.22, backZ + 0.4))
+
+	-- Alcas nos ombros, na frente do peito.
+	for _, x in ipairs({ -0.55, 0.55 }) do
+		local strap = skinPart(folder, "MochilaAlcaOmbro",
+			Vector3.new(0.3, 1.7, 0.12), trimColor)
+		weldTo(strap, torso, CFrame.new(x, 0.1, -(backZ + 0.08)))
+	end
+end
+
+-- ==========================================
+-- PERSONAGEM DE INCLUSAO: "Inclusao TEA" (0.8)
+-- Sobrevivente GRATIS para todo mundo, criado a pedido
+-- de Junior para falar de inclusao e respeito dentro do
+-- jogo. Tratamento serio: ele e um amiguinho jogando
+-- junto, NUNCA monstro e NUNCA piada.
+-- Visual por pecinhas, na pasta SkinVitimaVisual:
+-- * Cordao de GIRASSOL no pescoco/peito: cordao verde
+--   com florzinhas amarelas e um cartaozinho (cracha).
+--   O girassol e o simbolo das deficiencias ocultas.
+-- * FONE ABAFADOR sobre as orelhas: duas conchas com
+--   arco, em cor calma (verde-agua).
+-- * ROUPA de cores calmas: moletom azul claro por cima
+--   do tronco e calca neutra nas pernas, sem exagero.
+-- A pasta e destruida ao desequipar, ao virar monstro
+-- e na limpeza entre rodadas (e recolocada no lobby se
+-- continuar equipada). Nao mexe no sistema de monstro.
+-- ==========================================
+local function removeInclusionSkin(player)
+	local character = player.Character
+	if not character then return end
+	local old = character:FindFirstChild("SkinVitimaVisual")
+	if old then old:Destroy() end
+end
+
+local function attachInclusionSkin(player)
+	removeInclusionSkin(player)
+	local character = player.Character
+	if not character then return end
+	local head = character:FindFirstChild("Head")
+	local torso = character:FindFirstChild("UpperTorso")
+		or character:FindFirstChild("Torso")
+	if not head or not torso then return end
+
+	local folder = Instance.new("Folder")
+	folder.Name = "SkinVitimaVisual"
+	folder.Parent = character
+
+	local calmBlue = Color3.fromRGB(140, 190, 225) -- moletom azul claro
+	local calmTeal = Color3.fromRGB(110, 200, 185) -- verde-agua do fone
+	local pantsColor = Color3.fromRGB(105, 110, 120) -- calca neutra
+	local cordGreen = Color3.fromRGB(52, 148, 66) -- cordao verde
+	local flowerYellow = Color3.fromRGB(250, 205, 50) -- girassol
+	local flowerCenter = Color3.fromRGB(110, 74, 34)
+
+	-- MOLETOM: caixinha um pouco maior que o tronco,
+	-- vestida por cima dele.
+	local hoodie = skinPart(folder, "MoletomCalmo",
+		Vector3.new(torso.Size.X + 0.28, torso.Size.Y + 0.18, torso.Size.Z + 0.28),
+		calmBlue)
+	hoodie.Material = Enum.Material.Fabric
+	weldTo(hoodie, torso, CFrame.new(0, 0, 0))
+
+	-- CALCA NEUTRA: caixinha em cada perna (R6 e R15).
+	for _, legName in ipairs({
+		"LeftLeg", "RightLeg", -- R6
+		"LeftUpperLeg", "RightUpperLeg", -- R15
+	}) do
+		local leg = character:FindFirstChild(legName)
+		if leg then
+			local pants = skinPart(folder, "CalcaNeutra",
+				Vector3.new(leg.Size.X + 0.2, leg.Size.Y + 0.08, leg.Size.Z + 0.2),
+				pantsColor)
+			pants.Material = Enum.Material.Fabric
+			weldTo(pants, leg, CFrame.new(0, 0, 0))
+		end
+	end
+
+	-- FONE ABAFADOR: arco por cima da cabeca e uma
+	-- concha em cada orelha, em verde-agua tranquilo.
+	local band = skinPart(folder, "FoneArco",
+		Vector3.new(head.Size.X + 0.55, 0.24, 0.55), calmTeal)
+	weldTo(band, head, CFrame.new(0, head.Size.Y / 2 + 0.14, 0))
+	for _, side in ipairs({ -1, 1 }) do
+		-- Cilindro no Roblox tem o eixo no X: sem girar,
+		-- o disco ja fica de lado, tampando a orelha.
+		local shell = skinPart(folder, "FoneConcha",
+			Vector3.new(0.3, 0.9, 0.9), calmTeal, Enum.PartType.Cylinder)
+		weldTo(shell, head, CFrame.new(side * (head.Size.X / 2 + 0.14), 0.05, 0))
+		local cushion = skinPart(folder, "FoneAlmofada",
+			Vector3.new(0.16, 0.66, 0.66), Color3.fromRGB(70, 130, 122),
+			Enum.PartType.Cylinder)
+		weldTo(cushion, head, CFrame.new(side * (head.Size.X / 2 + 0.02), 0.05, 0))
+	end
+
+	-- CORDAO DE GIRASSOL: faixa verde atravessada na
+	-- frente do peito (a frente do tronco e o lado -Z).
+	local frontZ = -(torso.Size.Z / 2 + 0.2)
+	local strap = skinPart(folder, "CordaoGirassol",
+		Vector3.new(0.3, torso.Size.Y * 1.02, 0.1), cordGreen)
+	strap.Material = Enum.Material.Fabric
+	weldTo(strap, torso, CFrame.new(0, 0, frontZ)
+		* CFrame.Angles(0, 0, math.rad(28)))
+
+	-- Florzinhas amarelas ao longo do cordao: disquinho
+	-- amarelo com miolinho marrom, tudo simples.
+	for i = -2, 2 do
+		local t = i * 0.22 -- posicao ao longo da faixa
+		local flowerPos = CFrame.new(
+			-math.sin(math.rad(28)) * t * torso.Size.Y,
+			math.cos(math.rad(28)) * t * torso.Size.Y,
+			frontZ - 0.06)
+		-- Girar no Y poe o eixo do cilindro no Z:
+		-- o disquinho fica de frente, como uma flor.
+		local petals = skinPart(folder, "GirassolFlor",
+			Vector3.new(0.07, 0.34, 0.34), flowerYellow, Enum.PartType.Cylinder)
+		weldTo(petals, torso, flowerPos * CFrame.Angles(0, math.rad(90), 0))
+		local center = skinPart(folder, "GirassolMiolo",
+			Vector3.new(0.09, 0.17, 0.17), flowerCenter, Enum.PartType.Cylinder)
+		weldTo(center, torso, flowerPos * CFrame.Angles(0, math.rad(90), 0))
+	end
+
+	-- CRACHA/cartaozinho pendurado na ponta do cordao.
+	local badge = skinPart(folder, "CrachaInclusao",
+		Vector3.new(0.58, 0.78, 0.07), Color3.fromRGB(245, 245, 240))
+	weldTo(badge, torso, CFrame.new(0.42, -torso.Size.Y / 2 + 0.42, frontZ - 0.05)
+		* CFrame.Angles(0, 0, math.rad(-6)))
+	local badgeStripe = skinPart(folder, "CrachaFaixa",
+		Vector3.new(0.58, 0.2, 0.08), flowerYellow)
+	weldTo(badgeStripe, torso, CFrame.new(0.42, -torso.Size.Y / 2 + 0.68, frontZ - 0.05)
+		* CFrame.Angles(0, 0, math.rad(-6)))
+end
+
+-- Desbloqueio de CADA modelo de mochila:
+-- * Mirror (branca/preta): pacote lendario premium
+--   (atributo MirrorDesbloqueada; testadores incluidos).
+-- * MochilaCamera: evento de login diario de Natal.
+-- * MochilaRetrovisor: compra com moedinhas.
+local BACKPACK_NAMES = {
+	MirrorBranca = "Mirror Backpack BRANCA",
+	MirrorPreta = "Mirror Backpack PRETA",
+	MochilaCamera = "Mochila Câmera",
+	MochilaRetrovisor = "Mochila Retrovisor",
+}
+
+local function backpackVariantUnlocked(player, variant)
+	if variant == "MirrorBranca" or variant == "MirrorPreta" then
+		return player:GetAttribute("MirrorDesbloqueada") == true
+	elseif variant == "MochilaCamera" then
+		return player:GetAttribute("MochilaCameraDesbloqueada") == true
+	elseif variant == "MochilaRetrovisor" then
+		return player:GetAttribute("MochilaRetrovisorDesbloqueada") == true
+	end
+	return false
+end
+
+-- Verdade se a mochila EQUIPADA agora pode aparecer/usar:
+-- confere o desbloqueio do modelo que esta nas costas.
+local function backpackUnlocked(player)
+	local variant = player:GetAttribute("MochilaEquipada") or "NENHUMA"
+	return backpackVariantUnlocked(player, variant)
+end
+
 local function applyMonsterSkin(player)
 	local character = player.Character
 	if not character then return end
+	removeBackpack(player)
+	-- Quem vira monstro tira o visual de sobrevivente
+	-- (o Inclusao TEA nunca aparece como monstro).
+	removeInclusionSkin(player)
 
 	local oldFolder = character:FindFirstChild("SkinMonstroVisual")
 	if oldFolder then oldFolder:Destroy() end
@@ -1606,6 +2135,12 @@ local function applyMonsterSkin(player)
 
 	local head = character:FindFirstChild("Head")
 	local skin = player:GetAttribute("SkinMonstro") or "MascaradoDoLago"
+	-- Trava extra: Espantalho so entra se estiver desbloqueado
+	-- (5 missoes no total). Se algo vier errado, cai no gratis.
+	if skin == "EspantalhoDaColheita"
+		and player:GetAttribute("SkinEspantalhoDesbloqueada") ~= true then
+		skin = "MascaradoDoLago"
+	end
 
 	if skin == "VerdeNatalino" then
 		paintBody(player, Color3.fromRGB(38, 92, 48))
@@ -1646,6 +2181,147 @@ local function applyMonsterSkin(player)
 				Vector3.new(0.72, 0.52, 0.2), Color3.fromRGB(196, 158, 74))
 			weldTo(buckle, torso,
 				CFrame.new(0, -torso.Size.Y / 2 + 0.42, -(torso.Size.Z / 2 + 0.14)))
+		end
+	elseif skin == "VampiraDaLua" then
+		-- Vampira da Lua (moedinhas, visual pronto na 0.7):
+		-- corpo roxo escuro, capa atras e uma luazinha neon
+		-- no peito. Visual original nosso, sem copiar filme.
+		paintBody(player, Color3.fromRGB(58, 44, 74))
+		setHighlight(player, Color3.fromRGB(150, 110, 190))
+		local torsoV = character:FindFirstChild("UpperTorso")
+			or character:FindFirstChild("Torso")
+		if torsoV then
+			local cape = skinPart(folder, "CapaVampira",
+				Vector3.new(1.9, 2.7, 0.12), Color3.fromRGB(30, 24, 44))
+			weldTo(cape, torsoV, CFrame.new(0, -0.25, torsoV.Size.Z / 2 + 0.14))
+			local moon = skinPart(folder, "LuaVampira",
+				Vector3.new(0.5, 0.5, 0.5), Color3.fromRGB(220, 224, 255),
+				Enum.PartType.Ball)
+			moon.Material = Enum.Material.Neon
+			weldTo(moon, torsoV,
+				CFrame.new(0, 0.55, -(torsoV.Size.Z / 2 + 0.2)))
+		end
+		if head then
+			for _, x in ipairs({ -0.42, 0.42 }) do
+				local horn = skinPart(folder, "ChifreVampira",
+					Vector3.new(0.22, 0.55, 0.22), Color3.fromRGB(24, 20, 34))
+				weldTo(horn, head, CFrame.new(x, head.Size.Y / 2 + 0.22, 0)
+					* CFrame.Angles(0, 0, math.rad(if x < 0 then -18 else 18)))
+			end
+		end
+	elseif skin == "EspantalhoDaColheita" then
+		-- Espantalho da Colheita (GRATIS por 5 missoes no
+		-- total): visual ORIGINAL nosso inspirado na foto
+		-- de referencia do Junior (espantalho de milharal):
+		-- roupa velha marrom escura, rosto de saco de
+		-- estopa, chapeu alto pontudo gasto, palha saindo
+		-- do chapeu, do pescoco e das mangas. Sem gore.
+		paintBody(player, Color3.fromRGB(74, 58, 40)) -- roupa velha
+		setHighlight(player, Color3.fromRGB(196, 164, 92)) -- toque de palha, fraquinho
+		if head then
+			local burlap = Color3.fromRGB(186, 164, 120) -- saco de estopa
+			local straw = Color3.fromRGB(216, 178, 88) -- palha seca
+			local darkCloth = Color3.fromRGB(52, 42, 32) -- pano gasto do chapeu
+			local headHalfY = head.Size.Y / 2
+			local frontZ = -(head.Size.Z / 2 + 0.13)
+
+			-- Rosto de estopa: placa na frente + laterais.
+			local face = skinPart(folder, "EspantalhoRosto",
+				Vector3.new(1.34, 1.46, 0.24), burlap)
+			face.Material = Enum.Material.Fabric
+			weldTo(face, head, CFrame.new(0, 0.02, frontZ))
+			for _, side in ipairs({ -1, 1 }) do
+				local cheek = skinPart(folder, "EspantalhoRostoLateral",
+					Vector3.new(0.22, 1.38, 0.9), burlap)
+				cheek.Material = Enum.Material.Fabric
+				weldTo(cheek, head, CFrame.new(
+					side * (head.Size.X / 2 + 0.07), 0.02, -0.16))
+			end
+
+			-- Olhos escuros fundos.
+			for _, x in ipairs({ -0.32, 0.32 }) do
+				local eye = skinPart(folder, "EspantalhoOlho",
+					Vector3.new(0.27, 0.3, 0.08), Color3.fromRGB(16, 13, 10))
+				weldTo(eye, head, CFrame.new(x, 0.2, frontZ - 0.15))
+			end
+
+			-- Boca COSTURADA simples: linha escura + risquinhos
+			-- cruzando (os pontos da costura). Sem gore.
+			local mouth = skinPart(folder, "EspantalhoBoca",
+				Vector3.new(0.66, 0.1, 0.08), Color3.fromRGB(30, 24, 18))
+			weldTo(mouth, head, CFrame.new(0, -0.38, frontZ - 0.15))
+			for _, x in ipairs({ -0.22, 0, 0.22 }) do
+				local stitch = skinPart(folder, "EspantalhoPonto",
+					Vector3.new(0.09, 0.26, 0.08), Color3.fromRGB(30, 24, 18))
+				weldTo(stitch, head, CFrame.new(x, -0.38, frontZ - 0.16))
+			end
+
+			-- CHAPEU ALTO PONTUDO gasto: aba larga + cone
+			-- feito de aneis empilhados cada vez menores,
+			-- torto para o lado igual foto de referencia.
+			local brim = skinPart(folder, "EspantalhoChapeuAba",
+				Vector3.new(2.15, 0.16, 2.15), darkCloth, Enum.PartType.Cylinder)
+			weldTo(brim, head, CFrame.new(0.06, headHalfY + 0.16, 0)
+				* CFrame.Angles(0, 0, math.rad(94)))
+			local coneY = headHalfY + 0.24
+			for i = 0, 3 do
+				local diameter = 1.25 - i * 0.27
+				local ring = skinPart(folder, "EspantalhoChapeu",
+					Vector3.new(diameter, 0.55, diameter), darkCloth,
+					Enum.PartType.Cylinder)
+				weldTo(ring, head, CFrame.new(0.06 + i * 0.11, coneY + i * 0.48, 0)
+					* CFrame.Angles(0, 0, math.rad(90)))
+			end
+			local tip = skinPart(folder, "EspantalhoChapeuPonta",
+				Vector3.new(0.34, 0.34, 0.34), darkCloth, Enum.PartType.Ball)
+			weldTo(tip, head, CFrame.new(0.5, coneY + 4 * 0.48, 0))
+
+			-- CABELO DE PALHA caindo do chapeu dos dois lados
+			-- e atras: tirinhas finas de palha inclinadas.
+			for _, side in ipairs({ -1, 1 }) do
+				for i = 0, 2 do
+					local strand = skinPart(folder, "EspantalhoPalhaCabelo",
+						Vector3.new(0.11, 1.15, 0.11), straw)
+					weldTo(strand, head, CFrame.new(
+						side * (head.Size.X / 2 + 0.05),
+						headHalfY - 0.45 - i * 0.08,
+						-0.3 + i * 0.3
+					) * CFrame.Angles(math.rad(i * 4), 0, math.rad(side * 7)))
+				end
+			end
+			for i = 0, 2 do
+				local strand = skinPart(folder, "EspantalhoPalhaCabelo",
+					Vector3.new(0.11, 1.0, 0.11), straw)
+				weldTo(strand, head, CFrame.new(
+					-0.3 + i * 0.3, headHalfY - 0.4, head.Size.Z / 2 + 0.06
+				) * CFrame.Angles(math.rad(-6), 0, 0))
+			end
+
+			-- Palha saindo do PESCOCO (entre a cabeca e o tronco).
+			for i = 0, 5 do
+				local angle = math.rad(i * 60)
+				local tuft = skinPart(folder, "EspantalhoPalhaPescoco",
+					Vector3.new(0.1, 0.55, 0.1), straw)
+				weldTo(tuft, head, CFrame.new(
+					math.sin(angle) * 0.5, -headHalfY - 0.18, math.cos(angle) * 0.5
+				) * CFrame.Angles(math.cos(angle) * 0.5, 0, -math.sin(angle) * 0.5))
+			end
+		end
+
+		-- Palha saindo das MANGAS, perto das duas maos
+		-- (R15 usa a mao; R6 cai para o braco inteiro).
+		for _, sideName in ipairs({ "Left", "Right" }) do
+			local handPart = character:FindFirstChild(sideName .. "Hand")
+				or character:FindFirstChild(sideName .. "LowerArm")
+				or character:FindFirstChild(sideName .. " Arm")
+			if handPart then
+				for i = 0, 2 do
+					local tuft = skinPart(folder, "EspantalhoPalhaManga",
+						Vector3.new(0.09, 0.5, 0.09), Color3.fromRGB(216, 178, 88))
+					weldTo(tuft, handPart, CFrame.new(-0.18 + i * 0.18, -0.28, 0)
+						* CFrame.Angles(math.rad(18), 0, math.rad(-14 + i * 14)))
+				end
+			end
 		end
 	else
 		paintBody(player, DARK)
@@ -1695,8 +2371,13 @@ local function applyMonsterSkin(player)
 		end
 	end
 
-	-- Todo monstro segura a motosserra gasta durante a rodada.
-	attachChainsaw(folder, character)
+	-- Arma na mao: o Espantalho segura a FOICE dele;
+	-- os outros monstros seguram a motosserra gasta.
+	if skin == "EspantalhoDaColheita" then
+		attachScythe(folder, character)
+	else
+		attachChainsaw(folder, character)
+	end
 end
 
 local function restoreBody(player)
@@ -1759,6 +2440,9 @@ local function resetPlayer(player)
 
 	clearDownEffects(player)
 	restoreBody(player)
+	removeBackpack(player)
+	removeInclusionSkin(player)
+	player:SetAttribute("EmPartida", false)
 	setLimp(player, false)
 
 	local humanoid, root = getHumanoid(player)
@@ -1775,6 +2459,12 @@ local function resetPlayer(player)
 	setRole(player, "NENHUM")
 	setState(player, "NORMAL")
 	applySpeed(player)
+
+	-- De volta ao lobby: quem esta com o personagem de
+	-- inclusao equipado ja aparece com ele no lobby.
+	if player:GetAttribute("SkinVitima") == "InclusaoTEA" then
+		attachInclusionSkin(player)
+	end
 end
 
 -- ==========================================
@@ -1810,6 +2500,18 @@ local function savePlayerData(player)
 		Diarias = daily,
 		SkinMonstro = player:GetAttribute("SkinMonstro") or "MascaradoDoLago",
 		SkinVerdeDesbloqueada = player:GetAttribute("SkinVerdeDesbloqueada") == true,
+		SkinVampiraDesbloqueada = player:GetAttribute("SkinVampiraDesbloqueada") == true,
+		SkinEspantalhoDesbloqueada = player:GetAttribute("SkinEspantalhoDesbloqueada") == true,
+		MissoesConcluidasTotal = player:GetAttribute("MissoesConcluidasTotal") or 0,
+		MirrorDesbloqueada = player:GetAttribute("MirrorDesbloqueada") == true,
+		MochilaEquipada = player:GetAttribute("MochilaEquipada") or "NENHUMA",
+		-- Evento de login diario de Natal (0.8).
+		EventoDiasLogin = player:GetAttribute("LoginEventoDias") or 0,
+		EventoUltimoDia = player:GetAttribute("LoginEventoUltimoDia") or "",
+		MochilaCameraDesbloqueada = player:GetAttribute("MochilaCameraDesbloqueada") == true,
+		MochilaRetrovisorDesbloqueada = player:GetAttribute("MochilaRetrovisorDesbloqueada") == true,
+		-- Personagem de sobrevivente escolhido (inclusao).
+		SkinVitima = player:GetAttribute("SkinVitima") or "NENHUMA",
 	}
 
 	local ok = pcall(function()
@@ -1837,6 +2539,88 @@ game:BindToClose(function()
 	end
 end)
 
+-- ==========================================
+-- LOGIN DIARIO DO EVENTO DE NATAL (0.8)
+-- Chamado quando o jogador entra, DEPOIS de carregar os
+-- dados salvos. Se hoje (Brasilia) ainda nao contou,
+-- soma 1 dia de login, paga as moedas daquele dia e
+-- confere a meta da Mochila Camera. Um dia so conta
+-- UMA vez: sair e voltar no mesmo dia nao adianta.
+-- ==========================================
+local function processDailyLogin(player, saved)
+	local dias = 0
+	local ultimoDia = ""
+	if type(saved) == "table" then
+		if type(saved.EventoDiasLogin) == "number" then
+			dias = math.max(0, math.floor(saved.EventoDiasLogin))
+		end
+		if type(saved.EventoUltimoDia) == "string" then
+			ultimoDia = saved.EventoUltimoDia
+		end
+		if saved.MochilaCameraDesbloqueada == true then
+			player:SetAttribute("MochilaCameraDesbloqueada", true)
+		end
+		if saved.MochilaRetrovisorDesbloqueada == true then
+			player:SetAttribute("MochilaRetrovisorDesbloqueada", true)
+		end
+	end
+
+	local ativo = eventActive()
+	local hoje = eventDayKey()
+	player:SetAttribute("LoginEventoDias", dias)
+	player:SetAttribute("LoginEventoUltimoDia", ultimoDia)
+	player:SetAttribute("LoginEventoAtivo", ativo)
+	player:SetAttribute("LoginRecompensaHoje", 0)
+	player:SetAttribute("LoginHojeColetado", ultimoDia == hoje)
+
+	if not ativo then return end
+
+	local contouAgora = false
+	local ganhou = 0
+	if ultimoDia == hoje then
+		-- Ja contou hoje: o painel mostra quanto ele ganhou.
+		player:SetAttribute("LoginRecompensaHoje",
+			eventDayReward(math.max(dias, 1)))
+	else
+		dias += 1
+		ganhou = eventDayReward(dias)
+		reward(player, ganhou)
+		player:SetAttribute("LoginEventoDias", dias)
+		player:SetAttribute("LoginEventoUltimoDia", hoje)
+		player:SetAttribute("LoginRecompensaHoje", ganhou)
+		player:SetAttribute("LoginHojeColetado", true)
+		dataDirty[player] = true
+		contouAgora = true
+	end
+
+	-- Meta batida e a mochila ainda nao liberou? Libera
+	-- agora, UMA vez so (o atributo trava a duplicacao).
+	local desbloqueouAgora = false
+	if dias >= EVENTO_DIAS_META
+		and player:GetAttribute("MochilaCameraDesbloqueada") ~= true then
+		player:SetAttribute("MochilaCameraDesbloqueada", true)
+		dataDirty[player] = true
+		desbloqueouAgora = true
+	end
+
+	-- Avisos na tela com um atrasinho, para o jogador ja
+	-- estar no lobby quando a mensagem aparecer.
+	if contouAgora or desbloqueouAgora then
+		task.delay(3, function()
+			if player.Parent ~= Players then return end
+			if contouAgora then
+				showStatus(player, "🎄 LOGIN DIARIO DE NATAL: dia "
+					.. dias .. "/" .. EVENTO_DIAS_META
+					.. "! +" .. ganhou .. " moedas", true)
+			end
+			if desbloqueouAgora then
+				showStatus(player, "🎒 MOCHILA CAMERA DESBLOQUEADA! "
+					.. "Equipa na aba ITENS do painel Classes!", true)
+			end
+		end)
+	end
+end
+
 local function setupPlayer(player)
 	if not player:FindFirstChild("leaderstats") then
 		local stats = Instance.new("Folder")
@@ -1854,6 +2638,27 @@ local function setupPlayer(player)
 	player:SetAttribute("JaResgatado", false)
 	player:SetAttribute("SkinMonstro", "MascaradoDoLago")
 	player:SetAttribute("SkinVerdeDesbloqueada", false)
+	player:SetAttribute("SkinVampiraDesbloqueada", false)
+	player:SetAttribute("SkinEspantalhoDesbloqueada", false)
+	player:SetAttribute("MissoesConcluidasTotal", 0)
+	player:SetAttribute("MirrorDesbloqueada", false)
+	player:SetAttribute("SkinVitima", "NENHUMA")
+	player:SetAttribute("MochilaEquipada", "NENHUMA")
+	player:SetAttribute("MochilaCameraDesbloqueada", false)
+	player:SetAttribute("MochilaRetrovisorDesbloqueada", false)
+	player:SetAttribute("LoginEventoDias", 0)
+	player:SetAttribute("LoginEventoUltimoDia", "")
+	player:SetAttribute("LoginEventoAtivo", false)
+	player:SetAttribute("LoginRecompensaHoje", 0)
+	player:SetAttribute("LoginHojeColetado", false)
+	player:SetAttribute("EmPartida", false)
+	-- Testador da Mirror Backpack: quem esta na lista do topo
+	-- do script ja entra com a mochila lendaria liberada.
+	for _, testerId in ipairs(TESTER_USER_IDS) do
+		if player.UserId == testerId then
+			player:SetAttribute("MirrorDesbloqueada", true)
+		end
+	end
 	healthPoints[player] = HEALTH_VICTIM
 	healthMax[player] = HEALTH_VICTIM
 	resetStamina(player, STAMINA_MAX)
@@ -1861,11 +2666,13 @@ local function setupPlayer(player)
 
 	-- Carrega moedas/missoes diarias/skin salvos (se existirem).
 	missionState[player] = freshMissionState()
+	local saved = nil
 	if dataStore then
-		local ok, saved = pcall(function()
+		local ok, loaded = pcall(function()
 			return dataStore:GetAsync("jogador_" .. player.UserId)
 		end)
-		if ok and type(saved) == "table" then
+		if ok and type(loaded) == "table" then
+			saved = loaded
 			playerData[player] = saved
 			local coins = player.leaderstats:FindFirstChild("Moedas")
 			if coins and type(saved.Moedas) == "number" then
@@ -1876,6 +2683,29 @@ local function setupPlayer(player)
 			end
 			player:SetAttribute("SkinVerdeDesbloqueada",
 				saved.SkinVerdeDesbloqueada == true)
+			player:SetAttribute("SkinVampiraDesbloqueada",
+				saved.SkinVampiraDesbloqueada == true)
+			-- Espantalho: contador total de missoes salvo.
+			-- Quem ja completou 5+ entra com ele desbloqueado.
+			if type(saved.MissoesConcluidasTotal) == "number" then
+				player:SetAttribute("MissoesConcluidasTotal",
+					math.max(0, math.floor(saved.MissoesConcluidasTotal)))
+			end
+			if saved.SkinEspantalhoDesbloqueada == true
+				or (player:GetAttribute("MissoesConcluidasTotal") or 0)
+					>= ESPANTALHO_MISSIONS_NEEDED then
+				player:SetAttribute("SkinEspantalhoDesbloqueada", true)
+			end
+			if saved.MirrorDesbloqueada == true then
+				player:SetAttribute("MirrorDesbloqueada", true)
+			end
+			if type(saved.MochilaEquipada) == "string" then
+				player:SetAttribute("MochilaEquipada", saved.MochilaEquipada)
+			end
+			-- Personagem de sobrevivente salvo (inclusao).
+			if saved.SkinVitima == "InclusaoTEA" then
+				player:SetAttribute("SkinVitima", "InclusaoTEA")
+			end
 			-- Missoes diarias so valem se forem de hoje.
 			if saved.Dia == todayKey() and type(saved.Diarias) == "table" then
 				for id, entry in pairs(saved.Diarias) do
@@ -1888,6 +2718,11 @@ local function setupPlayer(player)
 			end
 		end
 	end
+
+	-- Evento de Natal: conta o login diario de hoje
+	-- (moedas do dia + progresso da Mochila Camera).
+	processDailyLogin(player, saved)
+
 	task.defer(function()
 		if player.Parent == Players then
 			sendMissions(player)
@@ -1898,6 +2733,20 @@ local function setupPlayer(player)
 		local root = character:WaitForChild("HumanoidRootPart", 10)
 		if not root then return end
 		task.wait(0.2)
+
+		-- No lobby, quem tem a Mirror Backpack equipada ja
+		-- aparece com ela nas costas (so visual).
+		if not roundActive and backpackUnlocked(player)
+			and (player:GetAttribute("MochilaEquipada") or "NENHUMA") ~= "NENHUMA" then
+			attachBackpack(player)
+		end
+
+		-- Personagem de inclusao equipado aparece no lobby
+		-- e continua como vitima na partida (nunca monstro).
+		if player:GetAttribute("SkinVitima") == "InclusaoTEA"
+			and roles[player] ~= "MONSTRO" then
+			attachInclusionSkin(player)
+		end
 
 		-- Quem nasce fora da rodada (ou ja eliminado) vai para o lobby.
 		if not roundActive or not participants[player]
@@ -2789,13 +3638,130 @@ powerEvent.OnServerEvent:Connect(function(player, powerName, extra)
 		dataDirty[player] = true
 		showStatus(player, "Skin escolhida: Mascarado do Lago")
 		return
+	elseif powerName == "Skin:EspantalhoDaColheita" then
+		-- GRATIS por missoes: o SERVIDOR confere o desbloqueio
+		-- (5 missoes no total) antes de deixar equipar.
+		if player:GetAttribute("SkinEspantalhoDesbloqueada") == true then
+			player:SetAttribute("SkinMonstro", "EspantalhoDaColheita")
+			dataDirty[player] = true
+			showStatus(player, "Skin escolhida: Espantalho da Colheita")
+		else
+			local total = player:GetAttribute("MissoesConcluidasTotal") or 0
+			showStatus(player, "Espantalho da Colheita: complete 5 missoes para desbloquear ("
+				.. total .. "/5)!")
+		end
+		return
+	elseif powerName == "Skin:VampiraDaLua" then
+		if player:GetAttribute("SkinVampiraDesbloqueada") == true then
+			player:SetAttribute("SkinMonstro", "VampiraDaLua")
+			dataDirty[player] = true
+			showStatus(player, "Skin escolhida: Vampira da Lua")
+		else
+			showStatus(player, "Vampira da Lua: compra com moedinhas no painel Classes!")
+		end
+		return
+	elseif powerName == "Comprar:VampiraDaLua" then
+		-- Compra com MOEDINHAS (dinheiro do jogo, nao Robux).
+		-- O servidor confere o preco e o saldo: sem moeda
+		-- suficiente, nao cobra nada.
+		if player:GetAttribute("SkinVampiraDesbloqueada") == true then
+			player:SetAttribute("SkinMonstro", "VampiraDaLua")
+			dataDirty[player] = true
+			showStatus(player, "Vampira da Lua ja e sua: skin escolhida!")
+			return
+		end
+		local price = COIN_SHOP.VampiraDaLua
+		local stats = player:FindFirstChild("leaderstats")
+		local coins = stats and stats:FindFirstChild("Moedas")
+		if coins and coins.Value >= price then
+			coins.Value -= price
+			player:SetAttribute("SkinVampiraDesbloqueada", true)
+			player:SetAttribute("SkinMonstro", "VampiraDaLua")
+			dataDirty[player] = true
+			showStatus(player, "Vampira da Lua comprada e escolhida!")
+		else
+			showStatus(player, "Moedas insuficientes para a Vampira da Lua!")
+		end
+		return
+	elseif powerName == "Comprar:MochilaRetrovisor" then
+		-- Compra com MOEDINHAS (dinheiro do jogo, nao Robux):
+		-- mesmo esquema da Vampira da Lua. O servidor confere
+		-- preco e saldo; sem moeda suficiente, nao cobra nada.
+		if player:GetAttribute("MochilaRetrovisorDesbloqueada") == true then
+			showStatus(player, "Mochila Retrovisor ja e sua: equipa na aba ITENS!")
+			return
+		end
+		local price = COIN_SHOP.MochilaRetrovisor
+		local stats = player:FindFirstChild("leaderstats")
+		local coins = stats and stats:FindFirstChild("Moedas")
+		if coins and coins.Value >= price then
+			coins.Value -= price
+			player:SetAttribute("MochilaRetrovisorDesbloqueada", true)
+			player:SetAttribute("MochilaEquipada", "MochilaRetrovisor")
+			if roles[player] ~= "MONSTRO" then
+				attachBackpack(player)
+			end
+			dataDirty[player] = true
+			showStatus(player, "Mochila Retrovisor comprada e equipada!")
+		else
+			showStatus(player, "Moedas insuficientes para a Mochila Retrovisor!")
+		end
+		return
+	elseif powerName:sub(1, 15) == "EquiparMochila:" then
+		-- Equipar/guardar mochila (uma por vez). Vale para
+		-- os 4 modelos; o SERVIDOR confere o desbloqueio
+		-- de cada um antes de deixar colocar nas costas.
+		local variant = powerName:sub(16)
+		if not BACKPACK_NAMES[variant] then return end
+		if not backpackVariantUnlocked(player, variant) then
+			if variant == "MochilaCamera" then
+				showStatus(player, "Mochila Camera e do EVENTO DE NATAL: "
+					.. "entra todo dia e junta 12 dias de login!")
+			elseif variant == "MochilaRetrovisor" then
+				showStatus(player, "Mochila Retrovisor: compra com moedinhas no painel Classes!")
+			else
+				showStatus(player, "Mirror Backpack e LENDARIA: desbloqueia na loja premium (em breve)!")
+			end
+			return
+		end
+		if player:GetAttribute("MochilaEquipada") == variant then
+			player:SetAttribute("MochilaEquipada", "NENHUMA")
+			removeBackpack(player)
+			showStatus(player, BACKPACK_NAMES[variant] .. " guardada.")
+		else
+			player:SetAttribute("MochilaEquipada", variant)
+			if roles[player] ~= "MONSTRO" then
+				attachBackpack(player)
+			end
+			showStatus(player, BACKPACK_NAMES[variant] .. " equipada!")
+		end
+		dataDirty[player] = true
+		return
+	elseif powerName == "Vitima:InclusaoTEA" then
+		-- Personagem de INCLUSAO: GRATIS para todo mundo,
+		-- sem desbloqueio e sem moeda. O servidor so
+		-- alterna equipar/guardar e aplica o visual se o
+		-- jogador nao for o monstro da rodada.
+		if player:GetAttribute("SkinVitima") == "InclusaoTEA" then
+			player:SetAttribute("SkinVitima", "NENHUMA")
+			removeInclusionSkin(player)
+			showStatus(player, "Personagem Inclusao TEA guardado.")
+		else
+			player:SetAttribute("SkinVitima", "InclusaoTEA")
+			if roles[player] ~= "MONSTRO" then
+				attachInclusionSkin(player)
+			end
+			showStatus(player, "Inclusao TEA equipado! Respeite todos os amiguinhos.")
+		end
+		dataDirty[player] = true
+		return
 	elseif powerName == "Skin:VerdeNatalino" then
 		if player:GetAttribute("SkinVerdeDesbloqueada") == true then
 			player:SetAttribute("SkinMonstro", "VerdeNatalino")
 			dataDirty[player] = true
-			showStatus(player, "Skin escolhida: Verde Natalino")
+			showStatus(player, "Skin escolhida: Green")
 		else
-			showStatus(player, "Verde Natalino e PREMIUM: desbloqueia na loja (em breve)!")
+			showStatus(player, "Green e PREMIUM: desbloqueia na loja (em breve)!")
 		end
 		return
 	end
@@ -2884,6 +3850,7 @@ while true do
 			end
 			addMissionProgress(player, "JogouRodada", 1)
 			participants[player] = true
+			player:SetAttribute("EmPartida", true)
 			rescuedOnce[player] = false
 			player:SetAttribute("JaResgatado", false)
 			setState(player, "NORMAL")
@@ -2908,6 +3875,23 @@ while true do
 		-- Visual do monstro conforme a skin escolhida no lobby.
 		applyMonsterSkin(monster)
 		applySpeed(monster)
+
+		-- Fugitivo com Mirror Backpack equipada entra na
+		-- arena com ela nas costas (botao ESPELHO libera a
+		-- visao traseira). Sem desbloquear, nada aparece.
+		for player in pairs(participants) do
+			if roles[player] == "FUGITIVO" and backpackUnlocked(player)
+				and (player:GetAttribute("MochilaEquipada") or "NENHUMA") ~= "NENHUMA" then
+				attachBackpack(player)
+			end
+			-- Fugitivo com o personagem de inclusao equipado
+			-- entra na arena com o visual dele (cordao de
+			-- girassol, fone abafador e roupa calma).
+			if roles[player] == "FUGITIVO"
+				and player:GetAttribute("SkinVitima") == "InclusaoTEA" then
+				attachInclusionSkin(player)
+			end
+		end
 
 		-- Morte fora das regras (queda etc.): fugitivo e
 		-- eliminado; se o assassino morrer, inocentes vencem.

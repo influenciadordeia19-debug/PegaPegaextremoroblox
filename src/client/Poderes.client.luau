@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - PODERES (cliente)
--- VERSAO 0.5
+-- VERSAO 0.9
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Direcao de arte: TERROR de verdade, interface limpa e
@@ -22,6 +22,23 @@
 -- Quem decide se o poder vale e o SERVIDOR. A visao atraves
 -- das paredes e desenhada so neste cliente: nenhum outro
 -- jogador ve o destaque.
+--
+-- Novidades da 0.9 neste arquivo (Junior e o filho):
+-- * CAMERA EM PRIMEIRA PESSOA durante a partida, para o
+--   terror ficar mais realista: quem esta jogando (monstro
+--   ou inocente) fica travado em primeira pessoa. No LOBBY
+--   a camera fica LIVRE (terceira pessoa), porque la o
+--   jogador mexe nos paineis, ve a propria skin e assiste
+--   aos outros. O botao ESPELHO (visao traseira) e o modo
+--   ASSISTIR continuam funcionando do mesmo jeito.
+-- * TENSAO POR PROXIMIDADE: quando o assassino chega
+--   perto, o inocente sente o coracao acelerar: som de
+--   tensao/coracao (se tiver audio configurado, ver a
+--   tabela CONFIG_SONS aqui embaixo) e uma VINHETA
+--   VERMELHA PULSANTE nas bordas da tela, que aperta
+--   conforme ele se aproxima. A vinheta funciona SEMPRE,
+--   mesmo sem nenhum audio configurado. Volume contido,
+--   nada de som alto nem estridente.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -34,10 +51,120 @@ local powerEvent = ReplicatedStorage:WaitForChild("PoderesEvento")
 
 local POWER_COOLDOWN = 15 -- igual ao servidor, so para pintar o botao
 
+-- ==========================================
+-- CONFIGURACAO DOS SONS DE TENSAO (0.9) - LEIA AQUI
+-- ==========================================
+-- Quando o assassino se aproxima, o jogo toca dois sons
+-- em loop no ouvido do inocente:
+-- * Coracao: batimento que ACELERA conforme ele chega perto.
+-- * Tensao: um fundo grave de suspense que sobe de volume.
+--
+-- COMO ESTA AGORA: os IDs estao VAZIOS (""), entao NENHUM
+-- som toca e quem avisa da aproximacao e a VINHETA
+-- VERMELHA nas bordas da tela (ela funciona sempre).
+-- Fizemos assim porque nao da para inventar ID de audio:
+-- ID errado nao toca nada ou toca outra coisa.
+--
+-- PARA LIGAR OS SONS DEPOIS (Junior, passo a passo):
+-- 1. Abra o site do Roblox > Criar > Marketplace de
+--    Criadores (create.roblox.com > Marketplace) e procure
+--    audios GRATUITOS de "heartbeat" (coracao) e de
+--    "horror tension drone" (tensao).
+-- 2. Clique no audio e copie o numero (ID) que aparece
+--    no endereco da pagina (ex.: .../audio/123456789).
+-- 3. Cole o numero entre as aspas aqui embaixo, no lugar
+--    do "" (pode colar o endereco inteiro "rbxassetid://..."
+--    tambem, o codigo aceita dos dois jeitos).
+-- 4. Salve, sincronize pelo Rojo e teste no Studio.
+-- Dica: escolha audios curtos que repitam bem (loop) e
+-- NAO muito altos: o volume aqui ja e limitado por codigo
+-- (coracao no maximo 0,35 e tensao no maximo 0,23, de
+-- proposito, para nao assustar demais nem doer o ouvido).
+local CONFIG_SONS = {
+	Coracao = "", -- ex.: "123456789" (batimento de coracao, em loop)
+	Tensao = "", -- ex.: "987654321" (fundo grave de suspense, em loop)
+}
+
+-- Distancias da tensao (em studs, a "regua" do Roblox):
+-- o assassino comecou a ser "sentido" nesta distancia e
+-- o coracao esta no maximo quando ele chega nesta outra.
+local TENSAO_DISTANCIA_MAX = 45 -- longe: nenhuma tensao
+local TENSAO_DISTANCIA_MIN = 10 -- colado: tensao maxima
+
 local gui = Instance.new("ScreenGui")
 gui.Name = "PoderesHUD"
 gui.ResetOnSpawn = false
 gui.Parent = player:WaitForChild("PlayerGui")
+
+-- ==========================================
+-- VINHETA VERMELHA DA TENSAO (0.9)
+-- Quatro faixas vermelhas nas bordas da tela. Elas ficam
+-- invisiveis com o assassino longe e vao aparecendo e
+-- PULSANDO (no ritmo do "coracao") conforme ele chega
+-- perto. E o aviso garantido da aproximacao: funciona
+-- mesmo sem nenhum audio configurado na CONFIG_SONS.
+-- ==========================================
+local vignetteEdges = {}
+local function makeVignetteEdge(name, size, position)
+	local edge = Instance.new("Frame")
+	edge.Name = name
+	edge.Size = size
+	edge.Position = position
+	edge.BackgroundColor3 = Color3.fromRGB(178, 26, 34)
+	edge.BackgroundTransparency = 1 -- comeca invisivel
+	edge.BorderSizePixel = 0
+	edge.ZIndex = 5
+	edge.Parent = gui
+	table.insert(vignetteEdges, edge)
+	return edge
+end
+makeVignetteEdge("VinhetaTopo",
+	UDim2.new(1, 0, 0, 52), UDim2.new(0, 0, 0, 0))
+makeVignetteEdge("VinhetaBaixo",
+	UDim2.new(1, 0, 0, 52), UDim2.new(0, 0, 1, -52))
+makeVignetteEdge("VinhetaEsquerda",
+	UDim2.new(0, 52, 1, 0), UDim2.new(0, 0, 0, 0))
+makeVignetteEdge("VinhetaDireita",
+	UDim2.new(0, 52, 1, 0), UDim2.new(1, -52, 0, 0))
+
+-- ==========================================
+-- SONS DA TENSAO (0.9)
+-- Cria os dois sons em loop a partir da CONFIG_SONS.
+-- Se o ID estiver vazio ou nao carregar, o som fica
+-- desligado e a vinheta acima continua avisando sozinha.
+-- ==========================================
+local SoundService = game:GetService("SoundService")
+
+local function makeTensionSound(configId)
+	if type(configId) ~= "string" or configId == "" then
+		return nil -- sem ID configurado: sem som, so vinheta
+	end
+	local sound = Instance.new("Sound")
+	sound.Name = "SomTensaoPegaPega"
+	sound.SoundId = if configId:sub(1, 13) == "rbxassetid://"
+		then configId else "rbxassetid://" .. configId
+	sound.Looped = true
+	sound.Volume = 0
+	sound.Parent = SoundService
+	return sound
+end
+
+local heartSound = makeTensionSound(CONFIG_SONS.Coracao)
+local tensionSound = makeTensionSound(CONFIG_SONS.Tensao)
+
+local function setTensionSound(sound, volume, speed)
+	if not sound then return end
+	if volume <= 0.01 then
+		if sound.IsPlaying then sound:Stop() end
+		return
+	end
+	-- Audio que nao carregou (ID invalido/removido) nao
+	-- toca: a vinheta segue avisando sozinha.
+	if not sound.IsLoaded then return end
+	sound.Volume = volume
+	if speed then sound.PlaybackSpeed = speed end
+	if not sound.IsPlaying then sound:Play() end
+end
 
 -- ==========================================
 -- BOTOES DE PODER (pequenos, legiveis, clima de terror)
@@ -303,6 +430,134 @@ player:GetAttributeChangedSignal("Papel"):Connect(refreshButtons)
 player:GetAttributeChangedSignal("Estado"):Connect(refreshButtons)
 player:GetAttributeChangedSignal("Tonto"):Connect(refreshButtons)
 refreshButtons()
+
+-- ==========================================
+-- CAMERA EM PRIMEIRA PESSOA NA PARTIDA (0.9)
+-- Escolha documentada no PROJETO.md: primeira pessoa
+-- OBRIGATORIA para quem esta jogando a partida (monstro
+-- e inocentes), porque deixa o terror mais realista.
+-- No LOBBY a camera fica LIVRE (terceira pessoa): la o
+-- jogador precisa ver o proprio personagem (skin,
+-- mochila), mexer no painel de Classes e usar o modo
+-- ASSISTIR, que tem camera de espectador propria.
+-- Em primeira pessoa o Roblox ja esconde o corpo do
+-- proprio jogador (cabeca, skin e mochila nao tampam a
+-- tela), entao nada atrapalha a visao. O botao ESPELHO
+-- (visao traseira das mochilas) continua funcionando:
+-- ele usa camera Scriptable por cima e, ao desligar,
+-- volta para a primeira pessoa sozinho.
+-- ==========================================
+local originalZoomMin = player.CameraMinZoomDistance
+local originalZoomMax = player.CameraMaxZoomDistance
+
+local function refreshCameraMode()
+	local inMatch = player:GetAttribute("EmPartida") == true
+		and player:GetAttribute("Estado") ~= "ELIMINADO"
+		and (myRole() == "MONSTRO" or myRole() == "FUGITIVO")
+	if inMatch then
+		player.CameraMode = Enum.CameraMode.LockFirstPerson
+		player.CameraMinZoomDistance = 0.5
+		player.CameraMaxZoomDistance = 0.5
+	else
+		-- Lobby, eliminado ou assistindo: camera livre.
+		player.CameraMode = Enum.CameraMode.Classic
+		player.CameraMinZoomDistance = originalZoomMin
+		player.CameraMaxZoomDistance = originalZoomMax
+	end
+end
+
+player:GetAttributeChangedSignal("EmPartida"):Connect(refreshCameraMode)
+player:GetAttributeChangedSignal("Estado"):Connect(refreshCameraMode)
+player:GetAttributeChangedSignal("Papel"):Connect(refreshCameraMode)
+player.CharacterAdded:Connect(function()
+	task.defer(refreshCameraMode)
+end)
+refreshCameraMode()
+
+-- ==========================================
+-- TENSAO POR PROXIMIDADE (0.9)
+-- So o INOCENTE sente: de tempos em tempos medimos a
+-- distancia ate o assassino e viramos um numero de 0 a 1
+-- (0 = longe/seguro, 1 = ele esta colado em voce). Esse
+-- numero manda no volume/velocidade dos sons e na forca
+-- da vinheta pulsante. Caido tambem sente (o assassino
+-- rondando o resgate acelera o coracao). O assassino nao
+-- recebe tensao nenhuma. Fora da partida, zera tudo.
+-- ==========================================
+local tensionIntensity = 0 -- 0 a 1, suavizado (nao pula de uma vez)
+
+local function tensionTarget()
+	if myRole() ~= "FUGITIVO" then return 0 end
+	if player:GetAttribute("EmPartida") ~= true then return 0 end
+	local state = player:GetAttribute("Estado")
+	if state ~= "NORMAL" and state ~= "FERIDO" and state ~= "CAIDO" then
+		return 0
+	end
+	local myCharacter = player.Character
+	local myRoot = myCharacter
+		and myCharacter:FindFirstChild("HumanoidRootPart")
+	if not myRoot then return 0 end
+
+	for _, other in ipairs(Players:GetPlayers()) do
+		if other ~= player
+			and other:GetAttribute("Papel") == "MONSTRO"
+			and other:GetAttribute("Estado") ~= "ELIMINADO"
+			and other.Character then
+			local monsterRoot = other.Character
+				:FindFirstChild("HumanoidRootPart")
+			if monsterRoot then
+				local distance = (monsterRoot.Position
+					- myRoot.Position).Magnitude
+				if distance >= TENSAO_DISTANCIA_MAX then return 0 end
+				return math.clamp(
+					(TENSAO_DISTANCIA_MAX - distance)
+					/ (TENSAO_DISTANCIA_MAX - TENSAO_DISTANCIA_MIN),
+					0, 1)
+			end
+		end
+	end
+	return 0
+end
+
+task.spawn(function()
+	while true do
+		task.wait(0.15)
+		-- Suaviza: a tensao sobe e desce aos poucos, sem
+		-- tranco no som nem na vinheta.
+		local target = tensionTarget()
+		tensionIntensity += (target - tensionIntensity) * 0.45
+		if tensionIntensity < 0.01 and target == 0 then
+			tensionIntensity = 0
+		end
+
+		-- Sons contidos de proposito (ouvido sensivel):
+		-- coracao no maximo 0,35 de volume, acelerando de
+		-- 0,85x ate 1,6x; tensao no maximo 0,23.
+		setTensionSound(heartSound,
+			if tensionIntensity > 0 then 0.05 + 0.30 * tensionIntensity else 0,
+			0.85 + 0.75 * tensionIntensity)
+		setTensionSound(tensionSound,
+			if tensionIntensity > 0 then 0.03 + 0.20 * tensionIntensity else 0)
+	end
+end)
+
+-- A vinheta pulsa no "ritmo do coracao": quanto maior a
+-- tensao, mais forte e mais rapida a pulsacao.
+RunService.RenderStepped:Connect(function()
+	if tensionIntensity <= 0 then
+		for _, edge in ipairs(vignetteEdges) do
+			edge.BackgroundTransparency = 1
+		end
+		return
+	end
+	local beatRate = 4 + tensionIntensity * 7 -- pulsos por segundo (aprox.)
+	local pulse = 0.55 + 0.45 * math.sin(os.clock() * beatRate * math.pi)
+	local alpha = (0.16 + 0.48 * tensionIntensity) * pulse
+	local transparency = math.clamp(1 - alpha, 0.35, 1)
+	for _, edge in ipairs(vignetteEdges) do
+		edge.BackgroundTransparency = transparency
+	end
+end)
 
 -- Recarga visual de 15s: botao apagado, numero no icone e
 -- barrinha enchendo. Apertar de novo nao reinicia a contagem.

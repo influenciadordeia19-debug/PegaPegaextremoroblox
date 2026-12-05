@@ -1,12 +1,15 @@
 -- ==========================================
--- PEGA-PEGA EXTREMO - MISSOES E SKINS (cliente)
--- VERSAO 0.5
+-- PEGA-PEGA EXTREMO - MISSOES (cliente)
+-- VERSAO 0.8
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Direcao de arte: TERROR de verdade. Interface limpa,
 -- bonita e escura, vermelho contido, letra forte e legivel.
--- Painel de missoes pequeno e recolhivel, aviso curto,
--- escolha de monstro discreta. Pouco texto, mais jogo.
+-- Painel de missoes pequeno e recolhivel e aviso curto.
+-- Pouco texto, mais jogo.
+-- Na 0.7 a escolha de monstros saiu daqui: agora fica no
+-- botao CLASSES do lobby (arquivo Lobby.client.luau), que
+-- tambem cuida do botao ASSISTIR e da Mirror Backpack.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,7 +17,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 local missionsEvent = ReplicatedStorage:WaitForChild("MissoesEvento")
-local powerEvent = ReplicatedStorage:WaitForChild("PoderesEvento")
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "MissoesHUD"
@@ -147,86 +149,15 @@ missionsEvent.OnClientEvent:Connect(function(action, data)
 end)
 
 -- ==========================================
--- ESCOLHA DA SKIN DO MONSTRO (so no lobby, discreta)
--- Personagens ORIGINAIS nossos, sem copiar filme nenhum.
+-- RECOLHER NA PARTIDA, ABRIR NO LOBBY
+-- O painel de missoes fecha sozinho quando a partida
+-- comeca e volta a abrir no lobby, para nao tapar o jogo.
 -- ==========================================
-local skinPanel = Instance.new("Frame")
-skinPanel.Name = "PainelSkins"
-skinPanel.Size = UDim2.new(0, 198, 0, 96)
-skinPanel.Position = UDim2.new(0, 10, 1, -106)
-skinPanel.BackgroundColor3 = PANEL_COLOR
-skinPanel.BackgroundTransparency = 0.18
-skinPanel.BorderSizePixel = 0
-skinPanel.Parent = gui
-rounded(skinPanel, 8)
-
-local skinStroke = Instance.new("UIStroke")
-skinStroke.Color = Color3.fromRGB(150, 44, 52)
-skinStroke.Thickness = 2
-skinStroke.Parent = skinPanel
-
-local skinTitle = Instance.new("TextLabel")
-skinTitle.Size = UDim2.new(1, -14, 0, 20)
-skinTitle.Position = UDim2.new(0, 7, 0, 3)
-skinTitle.BackgroundTransparency = 1
-skinTitle.Text = "SEU MONSTRO"
-skinTitle.TextColor3 = Color3.fromRGB(238, 232, 222)
-skinTitle.Font = Enum.Font.GothamBlack
-skinTitle.TextSize = 12
-skinTitle.TextXAlignment = Enum.TextXAlignment.Left
-skinTitle.Parent = skinPanel
-
-local function skinButton(name, text, y, color)
-	local button = Instance.new("TextButton")
-	button.Name = name
-	button.Size = UDim2.new(1, -14, 0, 31)
-	button.Position = UDim2.new(0, 7, 0, y)
-	button.BackgroundColor3 = color
-	button.BackgroundTransparency = 0.1
-	button.Text = text
-	button.TextColor3 = Color3.new(1, 1, 1)
-	button.TextStrokeTransparency = 0.5
-	button.Font = Enum.Font.GothamBlack
-	button.TextSize = 11
-	button.AutoButtonColor = true
-	button.Parent = skinPanel
-	rounded(button, 9)
-	return button
-end
-
-local maskedButton = skinButton("SkinMascarado", "Mascarado do Lago (GRATIS)",
-	24, Color3.fromRGB(34, 32, 42))
-local greenButton = skinButton("SkinVerde", "Verde Natalino (PREMIUM)",
-	59, Color3.fromRGB(24, 48, 32))
-
-maskedButton.MouseButton1Click:Connect(function()
-	powerEvent:FireServer("Skin:MascaradoDoLago")
-end)
-
-greenButton.MouseButton1Click:Connect(function()
-	-- O servidor confere se esta desbloqueado.
-	powerEvent:FireServer("Skin:VerdeNatalino")
-end)
-
--- Marca a skin escolhida; painel de skins so no lobby e
--- painel de missoes recolhe sozinho quando a partida comeca.
-local function refreshPanels()
-	local chosen = player:GetAttribute("SkinMonstro")
-	local unlocked = player:GetAttribute("SkinVerdeDesbloqueada") == true
+local function refreshPanel()
 	local role = player:GetAttribute("Papel")
 	local inLobby = role == "NENHUM" or role == nil
-
-	maskedButton.Text = (if chosen == "MascaradoDoLago" then "✓ " else "")
-		.. "Mascarado do Lago (GRATIS)"
-	greenButton.Text = (if chosen == "VerdeNatalino" then "✓ " else "")
-		.. "Verde Natalino "
-		.. (if unlocked then "(PREMIUM)" else "(BLOQUEADO)")
-
-	skinPanel.Visible = inLobby
 	setPanelOpen(inLobby)
 end
 
-player:GetAttributeChangedSignal("SkinMonstro"):Connect(refreshPanels)
-player:GetAttributeChangedSignal("SkinVerdeDesbloqueada"):Connect(refreshPanels)
-player:GetAttributeChangedSignal("Papel"):Connect(refreshPanels)
-refreshPanels()
+player:GetAttributeChangedSignal("Papel"):Connect(refreshPanel)
+refreshPanel()
