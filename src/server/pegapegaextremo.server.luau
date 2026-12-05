@@ -1,7 +1,7 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO
 -- EXTREMO GAME BR SP
--- VERSAO 0.3
+-- VERSAO 0.4
 -- ServerScriptService
 -- ==========================================
 -- O que mudou na 0.3:
@@ -12,10 +12,22 @@
 --   nao pode salvar ninguem e, se for pego de novo, e ELIMINADO.
 -- * Poderes: rasteira do monstro, correr rapido e pulo duplo das vitimas.
 -- Os botoes dos poderes ficam no script do cliente: Poderes.client.luau
+-- O que mudou na 0.4:
+-- * MISSOES de partida e diarias que pagam moedas (lista em
+--   src/shared/Missoes.luau) com painel na tela do jogador.
+-- * MOEDAS SALVAS: o total fica guardado na DataStore do Roblox,
+--   entao nao some quando o jogador sai e volta.
+-- * Ambiente de terror divertido: noite, neblina, letreiros novos,
+--   lapides, aboboras e tochas no lobby e na arena.
+-- * Skins ORIGINAIS do monstro: "Mascarado do Lago" (gratis) e
+--   "Verde Natalino" (premium, bloqueado ate a loja existir).
+--   Nada de copiar personagem de filme: nome e visual sao nossos.
 
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Lighting = game:GetService("Lighting")
+local DataStoreService = game:GetService("DataStoreService")
 
 -- ==========================================
 -- CONFIGURACOES DO JOGO (mexa aqui para equilibrar)
@@ -64,8 +76,38 @@ if not powerEvent then
 	powerEvent.Parent = ReplicatedStorage
 end
 
+-- Evento das missoes: servidor manda a lista e os avisos de "+moedas".
+local missionsEvent = ReplicatedStorage:FindFirstChild("MissoesEvento")
+if not missionsEvent then
+	missionsEvent = Instance.new("RemoteEvent")
+	missionsEvent.Name = "MissoesEvento"
+	missionsEvent.Parent = ReplicatedStorage
+end
+
+local MISSION_DEFS = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Missoes"))
+
 -- ==========================================
--- MAPA (igual ao da versao 0.2)
+-- CLIMA DE TERROR DIVERTIDO (noite + neblina)
+-- ==========================================
+Lighting.ClockTime = 0.2 -- meia-noite
+Lighting.Brightness = 1.4
+Lighting.Ambient = Color3.fromRGB(45, 45, 80)
+Lighting.OutdoorAmbient = Color3.fromRGB(55, 55, 95)
+Lighting.FogColor = Color3.fromRGB(25, 25, 45)
+Lighting.FogStart = 60
+Lighting.FogEnd = 220
+
+local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
+if not atmosphere then
+	atmosphere = Instance.new("Atmosphere")
+	atmosphere.Parent = Lighting
+end
+atmosphere.Density = 0.35
+atmosphere.Color = Color3.fromRGB(90, 90, 140)
+atmosphere.Decay = Color3.fromRGB(30, 30, 60)
+
+-- ==========================================
+-- MAPA (base da 0.2, decoracao nova na 0.4)
 -- ==========================================
 
 -- LIMPAR MAPA ANTIGO
@@ -99,8 +141,8 @@ local function part(name, size, pos, color, material, shape)
 end
 
 -- PLACA
-local function sign(message, pos, color)
-	local p = part("Placa", Vector3.new(28, 10, 2), pos, color)
+local function sign(message, pos, color, size)
+	local p = part("Placa", size or Vector3.new(28, 10, 2), pos, color)
 
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = Enum.NormalId.Front
@@ -120,20 +162,20 @@ end
 
 -- ARENA
 part("Chao da Arena", Vector3.new(220, 4, 220),
-	Vector3.new(0, -2, 0), GREEN, Enum.Material.Grass)
+	Vector3.new(0, -2, 0), Color3.fromRGB(40, 95, 55), Enum.Material.Grass)
 
 -- PAREDES
 part("Parede Norte", Vector3.new(220, 20, 4),
-	Vector3.new(0, 10, -112), BLUE)
+	Vector3.new(0, 10, -112), Color3.fromRGB(45, 40, 90))
 
 part("Parede Sul", Vector3.new(220, 20, 4),
-	Vector3.new(0, 10, 112), BLUE)
+	Vector3.new(0, 10, 112), Color3.fromRGB(45, 40, 90))
 
 part("Parede Leste", Vector3.new(4, 20, 220),
-	Vector3.new(112, 10, 0), BLUE)
+	Vector3.new(112, 10, 0), Color3.fromRGB(45, 40, 90))
 
 part("Parede Oeste", Vector3.new(4, 20, 220),
-	Vector3.new(-112, 10, 0), BLUE)
+	Vector3.new(-112, 10, 0), Color3.fromRGB(45, 40, 90))
 
 -- OBSTACULOS
 part("Bloco Amarelo", Vector3.new(18, 12, 18),
@@ -186,6 +228,69 @@ part("Palco", Vector3.new(35, 3, 20),
 
 sign("PEGA-PEGA EXTREMO!", Vector3.new(300, 12, -48), RED)
 sign("AGUARDE A PROXIMA RODADA", Vector3.new(300, 12, 48), PURPLE)
+sign("MISSOES = MOEDAS!", Vector3.new(252, 10, 0), Color3.fromRGB(35, 120, 60),
+	Vector3.new(24, 8, 2))
+sign("LOJA (EM BREVE)", Vector3.new(348, 10, 0), Color3.fromRGB(150, 90, 20),
+	Vector3.new(24, 8, 2))
+sign("MONSTROS: ESCOLHA NO LOBBY", Vector3.new(300, 10, -34),
+	Color3.fromRGB(90, 30, 110), Vector3.new(30, 7, 2))
+sign("MIRROR BACKPACK - LENDARIA (EM BREVE)", Vector3.new(300, 8, 34),
+	Color3.fromRGB(20, 110, 130), Vector3.new(34, 6, 2))
+
+-- Decoracao simples feita de pecas (sem baixar nada de fora):
+-- lapides, aboboras, arvores secas, tochas e uma lua grande.
+local function gravestone(x, z, tilt)
+	local stone = part("Lapide", Vector3.new(3, 5, 1), Vector3.new(x, 2, z),
+		Color3.fromRGB(120, 120, 135), Enum.Material.Slate)
+	stone.CFrame = CFrame.new(x, 2, z) * CFrame.Angles(0, math.rad(tilt * 7), math.rad(tilt))
+end
+
+local function pumpkin(x, z)
+	part("Abobora", Vector3.new(3.4, 3, 3.4), Vector3.new(x, 1.4, z),
+		Color3.fromRGB(235, 120, 25), Enum.Material.SmoothPlastic, Enum.PartType.Ball)
+	part("Cabinho", Vector3.new(0.7, 1.2, 0.7), Vector3.new(x, 3.2, z),
+		Color3.fromRGB(45, 110, 45))
+end
+
+local function deadTree(x, z)
+	local trunk = part("ArvoreSeca", Vector3.new(2.4, 14, 2.4),
+		Vector3.new(x, 7, z), Color3.fromRGB(55, 40, 35), Enum.Material.Wood)
+	trunk.CFrame = CFrame.new(x, 7, z) * CFrame.Angles(0, 0, math.rad(4))
+	local branch = part("GalhoSeco", Vector3.new(9, 1.4, 1.4),
+		Vector3.new(x + 3, 12, z), Color3.fromRGB(55, 40, 35), Enum.Material.Wood)
+	branch.CFrame = CFrame.new(x + 3, 12, z) * CFrame.Angles(0, 0, math.rad(28))
+end
+
+local function torch(x, z)
+	part("PosteTocha", Vector3.new(1, 7, 1), Vector3.new(x, 3.5, z),
+		Color3.fromRGB(70, 50, 35), Enum.Material.Wood)
+	local flame = part("Chama", Vector3.new(2, 2.6, 2), Vector3.new(x, 8, z),
+		Color3.fromRGB(255, 150, 40), Enum.Material.Neon, Enum.PartType.Ball)
+	flame.CanCollide = false
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 160, 70)
+	light.Brightness = 1.6
+	light.Range = 26
+	light.Parent = flame
+end
+
+for _, pos in ipairs({{-95,-60,2},{-95,60,-3},{95,-60,-2},{95,60,3},{-60,95,1},{60,-95,-1}}) do
+	gravestone(pos[1], pos[2], pos[3])
+end
+for _, pos in ipairs({{-30,-85},{30,85},{-85,25},{85,-25},{275,-35},{325,35}}) do
+	pumpkin(pos[1], pos[2])
+end
+for _, pos in ipairs({{-70,-95},{70,95},{265,40},{335,-40}}) do
+	deadTree(pos[1], pos[2])
+end
+-- Poucas tochas com luz de verdade (luz demais pesa no celular).
+for _, pos in ipairs({{-100,-100},{100,100},{-100,100},{100,-100},{270,-45},{330,45}}) do
+	torch(pos[1], pos[2])
+end
+
+local moon = part("Lua", Vector3.new(36, 36, 36), Vector3.new(-260, 190, -320),
+	Color3.fromRGB(245, 245, 220), Enum.Material.Neon, Enum.PartType.Ball)
+moon.CanCollide = false
 
 -- POSICOES
 local lobbyPosition = Vector3.new(300, 4, 0)
@@ -276,6 +381,9 @@ local sprintUntil = {} -- [player] = quando acaba o correr rapido
 local powerCooldowns = {} -- [player] = { Rasteira = tempo, Correr = tempo }
 local originalColors = {} -- [player] = cores originais do corpo (para restaurar)
 local roundConnections = {} -- conexoes de toque/morte da rodada
+local missionState = {} -- [player] = { Partida = {[id]={Progresso,Concluida}}, Diaria = {...} }
+local playerData = {} -- [player] = dados salvos (moedas, dia, missoes diarias, skin)
+local dataDirty = {} -- [player] = true quando precisa salvar na DataStore
 
 local function setRole(player, role)
 	roles[player] = role
@@ -298,7 +406,102 @@ end
 local function reward(player, amount)
 	local stats = player:FindFirstChild("leaderstats")
 	local coins = stats and stats:FindFirstChild("Moedas")
-	if coins then coins.Value += amount end
+	if coins then
+		coins.Value += amount
+		dataDirty[player] = true -- salvar o novo total depois
+	end
+end
+
+-- ==========================================
+-- MOEDAS E MISSOES
+-- Moeda e dinheiro de mentirinha criado pelo codigo: o servidor
+-- soma quando o jogador faz algo bom (sobreviver, salvar, missao)
+-- e guarda o total na DataStore, que e o "cofrinho" do Roblox.
+-- Ninguem paga moeda de verdade; quem quiser gastar Robux de
+-- verdade usa a loja depois (gamepass), que e outra coisa.
+-- ==========================================
+local function todayKey()
+	-- Dia em UTC. Quando muda o dia, as missoes diarias zeram.
+	return os.date("!%Y-%m-%d")
+end
+
+local function freshMissionState()
+	local state = { Partida = {}, Diaria = {} }
+	for _, def in ipairs(MISSION_DEFS) do
+		state[def.Tipo][def.Id] = { Progresso = 0, Concluida = false }
+	end
+	return state
+end
+
+-- Manda para a tela do jogador as 3 missoes mais perto de completar
+-- (incompletas primeiro), para o painel ficar pequeno no celular.
+local function sendMissions(player)
+	local state = missionState[player]
+	if not state then return end
+
+	local list = {}
+	for _, def in ipairs(MISSION_DEFS) do
+		local entry = state[def.Tipo][def.Id]
+		table.insert(list, {
+			Titulo = def.Titulo,
+			Tipo = def.Tipo,
+			Progresso = math.min(entry.Progresso, def.Meta),
+			Meta = def.Meta,
+			Recompensa = def.Recompensa,
+			Concluida = entry.Concluida,
+		})
+	end
+	table.sort(list, function(a, b)
+		if a.Concluida ~= b.Concluida then return not a.Concluida end
+		return (a.Progresso / a.Meta) > (b.Progresso / b.Meta)
+	end)
+
+	local top = {}
+	for i = 1, math.min(3, #list) do
+		top[i] = list[i]
+	end
+	missionsEvent:FireClient(player, "Lista", top)
+end
+
+-- Avisa que algo aconteceu ("Resgate", "Derrubou", ...) e soma
+-- progresso em todas as missoes daquele evento. Completou? Paga
+-- as moedas UMA vez so (Concluida trava recompensa duplicada).
+local function addMissionProgress(player, eventName, amount)
+	local state = missionState[player]
+	if not state or player.Parent ~= Players then return end
+	amount = amount or 1
+	local changed = false
+	local completedAny = false
+
+	for _, def in ipairs(MISSION_DEFS) do
+		if def.Evento == eventName then
+			local entry = state[def.Tipo][def.Id]
+			if entry and not entry.Concluida then
+				entry.Progresso += amount
+				changed = true
+				if entry.Progresso >= def.Meta then
+					entry.Progresso = def.Meta
+					entry.Concluida = true
+					completedAny = true
+					reward(player, def.Recompensa)
+					missionsEvent:FireClient(player, "Completou", {
+						Titulo = def.Titulo,
+						Recompensa = def.Recompensa,
+					})
+					showStatus(player, "MISSAO COMPLETA! +" .. def.Recompensa .. " moedas")
+				end
+			end
+		end
+	end
+
+	if changed then
+		dataDirty[player] = true
+		-- Sobreviver soma a cada segundo: atualiza a tela de 5 em 5
+		-- para nao ficar mandando mensagem sem parar.
+		if eventName ~= "SobreviveuSegundo" or completedAny then
+			sendMissions(player)
+		end
+	end
 end
 
 local function teleport(player, position)
@@ -368,23 +571,112 @@ local function setHighlight(player, color)
 	highlight.Parent = character
 end
 
--- Escurece o corpo do monstro guardando as cores originais,
--- para devolver o avatar do jeitinho que estava depois.
-local function darkenBody(player)
+-- Pinta o corpo guardando as cores originais, para devolver o
+-- avatar do jeitinho que estava depois da rodada.
+local function paintBody(player, color)
 	local character = player.Character
 	if not character then return end
 
 	local saved = {}
+	local skinFolder = character:FindFirstChild("SkinMonstroVisual")
 	for _, object in ipairs(character:GetDescendants()) do
-		if object:IsA("BasePart") and object.Name ~= "HumanoidRootPart" then
-			saved[object] = object.Color
-			object.Color = DARK
+		if object:IsA("BasePart") and object.Name ~= "HumanoidRootPart"
+			and not (skinFolder and object:IsDescendantOf(skinFolder)) then
+			if not originalColors[player] or not originalColors[player][object] then
+				saved[object] = object.Color
+			end
+			object.Color = color
 		end
 	end
-	originalColors[player] = saved
+	if originalColors[player] then
+		for object, original in pairs(saved) do
+			originalColors[player][object] = original
+		end
+	else
+		originalColors[player] = saved
+	end
+end
+
+-- Pecinha grudada no personagem (mascara, gorro...) com WeldConstraint.
+local function skinPart(folder, name, size, color, shape)
+	local piece = Instance.new("Part")
+	piece.Name = name
+	piece.Size = size
+	piece.Color = color
+	piece.Material = Enum.Material.SmoothPlastic
+	piece.CanCollide = false
+	piece.CanQuery = false
+	piece.Massless = true
+	if shape then piece.Shape = shape end
+	piece.Parent = folder
+	return piece
+end
+
+local function weldTo(piece, target, offset)
+	piece.CFrame = target.CFrame * offset
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = target
+	weld.Part1 = piece
+	weld.Parent = piece
+end
+
+-- SKINS ORIGINAIS do monstro (nome e visual criados por nos,
+-- sem copiar personagem de filme):
+-- * MascaradoDoLago (gratis): corpo escuro + mascara clara simples.
+-- * VerdeNatalino (premium/bloqueado): corpo verde + gorro vermelho.
+local function applyMonsterSkin(player)
+	local character = player.Character
+	if not character then return end
+
+	local oldFolder = character:FindFirstChild("SkinMonstroVisual")
+	if oldFolder then oldFolder:Destroy() end
+
+	local folder = Instance.new("Folder")
+	folder.Name = "SkinMonstroVisual"
+	folder.Parent = character
+
+	local head = character:FindFirstChild("Head")
+	local skin = player:GetAttribute("SkinMonstro") or "MascaradoDoLago"
+
+	if skin == "VerdeNatalino" then
+		paintBody(player, Color3.fromRGB(55, 150, 65))
+		setHighlight(player, Color3.fromRGB(80, 230, 110))
+		if head then
+			local hat = skinPart(folder, "Gorro", Vector3.new(1.5, 1.1, 1.5),
+				Color3.fromRGB(200, 40, 50), Enum.PartType.Cylinder)
+			weldTo(hat, head, CFrame.new(0, 0.95, 0) * CFrame.Angles(0, 0, math.rad(90)))
+			local pompom = skinPart(folder, "Pompom", Vector3.new(0.65, 0.65, 0.65),
+				Color3.fromRGB(250, 250, 250), Enum.PartType.Ball)
+			weldTo(pompom, head, CFrame.new(0.45, 1.55, 0))
+			local brim = skinPart(folder, "BarraGorro", Vector3.new(1.55, 0.35, 1.55),
+				Color3.fromRGB(250, 250, 250))
+			weldTo(brim, head, CFrame.new(0, 0.5, 0))
+		end
+	else
+		paintBody(player, DARK)
+		setHighlight(player, RED)
+		if head then
+			local mask = skinPart(folder, "Mascara", Vector3.new(1.15, 1.25, 0.22),
+				Color3.fromRGB(232, 228, 215))
+			weldTo(mask, head, CFrame.new(0, 0.05, -0.62))
+			for _, x in ipairs({ -0.28, 0.28 }) do
+				local eye = skinPart(folder, "Olho", Vector3.new(0.22, 0.3, 0.06),
+					Color3.fromRGB(15, 15, 20))
+				weldTo(eye, head, CFrame.new(x, 0.18, -0.75))
+			end
+			local stripe = skinPart(folder, "Faixa", Vector3.new(1.17, 0.22, 0.24),
+				Color3.fromRGB(180, 35, 45))
+			weldTo(stripe, head, CFrame.new(0, 0.48, -0.62))
+		end
+	end
 end
 
 local function restoreBody(player)
+	local character = player.Character
+	if character then
+		local folder = character:FindFirstChild("SkinMonstroVisual")
+		if folder then folder:Destroy() end
+	end
 	local saved = originalColors[player]
 	if saved then
 		for object, color in pairs(saved) do
@@ -454,8 +746,65 @@ local function resetPlayer(player)
 end
 
 -- ==========================================
--- MOEDAS E ENTRADA DO JOGADOR
+-- MOEDAS SALVAS (DataStore) E ENTRADA DO JOGADOR
+-- DataStore e o cofrinho do Roblox: guarda moedas, missoes
+-- diarias e skin escolhida mesmo depois que o jogador sai.
+-- No Studio, sem acesso a API ligado, salvar pode falhar:
+-- por isso tudo usa pcall e o jogo continua com o valor da sessao.
 -- ==========================================
+local dataStore = nil
+do
+	local ok, store = pcall(function()
+		return DataStoreService:GetDataStore("PegaPegaExtremo_v1")
+	end)
+	if ok then dataStore = store end
+end
+
+local function savePlayerData(player)
+	if not dataStore or not dataDirty[player] then return end
+	local stats = player:FindFirstChild("leaderstats")
+	local coins = stats and stats:FindFirstChild("Moedas")
+	local state = missionState[player]
+	if not coins or not state then return end
+
+	local daily = {}
+	for id, entry in pairs(state.Diaria) do
+		daily[id] = { Progresso = entry.Progresso, Concluida = entry.Concluida }
+	end
+
+	local data = {
+		Moedas = coins.Value,
+		Dia = todayKey(),
+		Diarias = daily,
+		SkinMonstro = player:GetAttribute("SkinMonstro") or "MascaradoDoLago",
+		SkinVerdeDesbloqueada = player:GetAttribute("SkinVerdeDesbloqueada") == true,
+	}
+
+	local ok = pcall(function()
+		dataStore:SetAsync("jogador_" .. player.UserId, data)
+	end)
+	if ok then
+		dataDirty[player] = nil
+	end
+end
+
+-- Salva todo mundo de tempos em tempos e quando o servidor fecha.
+task.spawn(function()
+	while true do
+		task.wait(60)
+		for _, player in ipairs(Players:GetPlayers()) do
+			savePlayerData(player)
+		end
+	end
+end)
+
+game:BindToClose(function()
+	for _, player in ipairs(Players:GetPlayers()) do
+		dataDirty[player] = true
+		savePlayerData(player)
+	end
+end)
+
 local function setupPlayer(player)
 	if not player:FindFirstChild("leaderstats") then
 		local stats = Instance.new("Folder")
@@ -471,6 +820,43 @@ local function setupPlayer(player)
 	player:SetAttribute("Papel", "NENHUM")
 	player:SetAttribute("Estado", "NORMAL")
 	player:SetAttribute("JaResgatado", false)
+	player:SetAttribute("SkinMonstro", "MascaradoDoLago")
+	player:SetAttribute("SkinVerdeDesbloqueada", false)
+
+	-- Carrega moedas/missoes diarias/skin salvos (se existirem).
+	missionState[player] = freshMissionState()
+	if dataStore then
+		local ok, saved = pcall(function()
+			return dataStore:GetAsync("jogador_" .. player.UserId)
+		end)
+		if ok and type(saved) == "table" then
+			playerData[player] = saved
+			local coins = player.leaderstats:FindFirstChild("Moedas")
+			if coins and type(saved.Moedas) == "number" then
+				coins.Value = math.max(0, math.floor(saved.Moedas))
+			end
+			if type(saved.SkinMonstro) == "string" then
+				player:SetAttribute("SkinMonstro", saved.SkinMonstro)
+			end
+			player:SetAttribute("SkinVerdeDesbloqueada",
+				saved.SkinVerdeDesbloqueada == true)
+			-- Missoes diarias so valem se forem de hoje.
+			if saved.Dia == todayKey() and type(saved.Diarias) == "table" then
+				for id, entry in pairs(saved.Diarias) do
+					local target = missionState[player].Diaria[id]
+					if target and type(entry) == "table" then
+						target.Progresso = tonumber(entry.Progresso) or 0
+						target.Concluida = entry.Concluida == true
+					end
+				end
+			end
+		end
+	end
+	task.defer(function()
+		if player.Parent == Players then
+			sendMissions(player)
+		end
+	end)
 
 	player.CharacterAdded:Connect(function(character)
 		local root = character:WaitForChild("HumanoidRootPart", 10)
@@ -506,7 +892,12 @@ for _, player in ipairs(Players:GetPlayers()) do
 end
 
 Players.PlayerRemoving:Connect(function(player)
+	dataDirty[player] = true
+	savePlayerData(player)
 	participants[player] = nil
+	missionState[player] = nil
+	playerData[player] = nil
+	dataDirty[player] = nil
 	roles[player] = nil
 	states[player] = nil
 	rescuedOnce[player] = nil
@@ -612,6 +1003,7 @@ local function tryRescue(rescuer, target)
 
 	applySpeed(target)
 	reward(rescuer, COINS_RESCUE)
+	addMissionProgress(rescuer, "Resgate", 1)
 	broadcast(rescuer.Name .. " resgatou " .. target.Name .. "! (+" .. COINS_RESCUE .. " moedas)")
 end
 
@@ -733,6 +1125,9 @@ local function capture(target)
 	if roles[target] ~= "FUGITIVO" then return end
 	if states[target] == "CAIDO" or states[target] == "ELIMINADO" then return end
 
+	if monster then
+		addMissionProgress(monster, "Derrubou", 1)
+	end
 	if rescuedOnce[target] or states[target] == "FERIDO" then
 		eliminate(target, "O monstro pegou " .. target.Name .. " de novo! Eliminado!")
 	else
@@ -813,6 +1208,7 @@ local function monsterDash(player)
 
 	local humanoid, root = getHumanoid(player)
 	if not humanoid or not root then return end
+	addMissionProgress(player, "UsouPoder", 1)
 
 	-- Direcao do deslize: para onde o monstro esta olhando (sem voar).
 	local look = root.CFrame.LookVector
@@ -850,6 +1246,7 @@ local function victimSprint(player)
 
 	sprintUntil[player] = os.clock() + SPRINT_TIME
 	applySpeed(player)
+	addMissionProgress(player, "UsouPoder", 1)
 
 	task.delay(SPRINT_TIME, function()
 		-- Volta para a velocidade certa do estado atual.
@@ -861,8 +1258,27 @@ local function victimSprint(player)
 end
 
 powerEvent.OnServerEvent:Connect(function(player, powerName)
-	if not roundActive or not participants[player] then return end
 	if type(powerName) ~= "string" then return end
+
+	-- Escolha da skin do monstro (vale para a proxima vez que
+	-- o jogador for o monstro; nao troca no meio da rodada).
+	if powerName == "Skin:MascaradoDoLago" then
+		player:SetAttribute("SkinMonstro", "MascaradoDoLago")
+		dataDirty[player] = true
+		showStatus(player, "Skin escolhida: Mascarado do Lago")
+		return
+	elseif powerName == "Skin:VerdeNatalino" then
+		if player:GetAttribute("SkinVerdeDesbloqueada") == true then
+			player:SetAttribute("SkinMonstro", "VerdeNatalino")
+			dataDirty[player] = true
+			showStatus(player, "Skin escolhida: Verde Natalino")
+		else
+			showStatus(player, "Verde Natalino e PREMIUM: desbloqueia na loja (em breve)!")
+		end
+		return
+	end
+
+	if not roundActive or not participants[player] then return end
 	-- Caido e eliminado nao usam poder.
 	if states[player] == "CAIDO" or states[player] == "ELIMINADO" then return end
 
@@ -911,6 +1327,16 @@ while true do
 		roundActive = true
 
 		for i, player in ipairs(playerList) do
+			-- Missoes de partida comecam do zero a cada rodada.
+			if missionState[player] then
+				for _, def in ipairs(MISSION_DEFS) do
+					if def.Tipo == "Partida" then
+						missionState[player].Partida[def.Id] =
+							{ Progresso = 0, Concluida = false }
+					end
+				end
+			end
+			addMissionProgress(player, "JogouRodada", 1)
 			participants[player] = true
 			rescuedOnce[player] = false
 			player:SetAttribute("JaResgatado", false)
@@ -926,9 +1352,8 @@ while true do
 			applySpeed(player)
 		end
 
-		-- Visual do monstro: corpo escuro + destaque vermelho.
-		darkenBody(monster)
-		setHighlight(monster, RED)
+		-- Visual do monstro conforme a skin escolhida no lobby.
+		applyMonsterSkin(monster)
 		applySpeed(monster)
 
 		-- Se um fugitivo morrer de outro jeito (queda, etc.), elimina.
@@ -968,6 +1393,13 @@ while true do
 
 			broadcast("TEMPO: " .. seconds .. "s | VIVOS: " .. alive
 				.. " | CAIDOS: " .. down)
+			-- Cada segundo vivo conta para a missao de sobreviver.
+			for player in pairs(participants) do
+				if roles[player] == "FUGITIVO"
+					and (states[player] == "NORMAL" or states[player] == "FERIDO") then
+					addMissionProgress(player, "SobreviveuSegundo", 1)
+				end
+			end
 			task.wait(1)
 		end
 
@@ -985,15 +1417,23 @@ while true do
 			broadcast("O MONSTRO VENCEU!")
 		end
 
-		-- Recompensas em moedas.
+		-- Recompensas em moedas + missoes de fim de rodada.
 		for player in pairs(participants) do
 			if player.Parent == Players then
 				if winner == "FUGITIVOS" and roles[player] == "FUGITIVO"
 					and (states[player] == "NORMAL" or states[player] == "FERIDO") then
 					reward(player, COINS_SURVIVOR)
+					addMissionProgress(player, "SobreviveuRodada", 1)
+					addMissionProgress(player, "VenceuRodada", 1)
+					if rescuedOnce[player] then
+						addMissionProgress(player, "ResgatadoSobreviveu", 1)
+					end
 				elseif winner == "MONSTRO" and roles[player] == "MONSTRO" then
 					reward(player, COINS_MONSTER_WIN)
+					addMissionProgress(player, "VenceuMonstro", 1)
+					addMissionProgress(player, "VenceuRodada", 1)
 				end
+				sendMissions(player)
 			end
 		end
 

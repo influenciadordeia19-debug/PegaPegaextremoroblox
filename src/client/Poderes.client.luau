@@ -1,12 +1,15 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - PODERES (cliente)
--- VERSAO 0.3
+-- VERSAO 0.4
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Este script roda no aparelho de cada jogador.
 -- Ele mostra os botoes de poder na tela (bom para celular),
 -- escuta as teclas no computador e faz o pulo duplo.
 -- Quem decide se o poder vale e o SERVIDOR (script principal).
+-- Na 0.4 os botoes ganharam icone, tecla, barrinha de recarga
+-- e brilho quando o poder esta ativo. Ficam no canto inferior
+-- direito, acima do botao de pulo do celular, sem tapar a acao.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -49,20 +52,38 @@ local function makeButton(name, text, position, color)
 	corner.Parent = button
 
 	local stroke = Instance.new("UIStroke")
+	stroke.Name = "Borda"
 	stroke.Color = Color3.new(1, 1, 1)
 	stroke.Thickness = 3
 	stroke.Parent = button
+
+	-- Barrinha de recarga embaixo do botao: enche ate poder usar de novo.
+	local barBackground = Instance.new("Frame")
+	barBackground.Name = "RecargaFundo"
+	barBackground.Size = UDim2.new(1, -16, 0, 8)
+	barBackground.Position = UDim2.new(0, 8, 1, -14)
+	barBackground.BackgroundColor3 = Color3.fromRGB(20, 20, 30)
+	barBackground.BackgroundTransparency = 0.35
+	barBackground.BorderSizePixel = 0
+	barBackground.Parent = button
+
+	local barFill = Instance.new("Frame")
+	barFill.Name = "Recarga"
+	barFill.Size = UDim2.fromScale(1, 1)
+	barFill.BackgroundColor3 = Color3.fromRGB(255, 230, 90)
+	barFill.BorderSizePixel = 0
+	barFill.Parent = barBackground
 
 	return button
 end
 
 -- Canto inferior direito, um do lado do outro.
-local dashButton = makeButton("BotaoRasteira", "RASTEIRA",
-	UDim2.new(1, -20, 1, -20), Color3.fromRGB(200, 50, 60))
-local sprintButton = makeButton("BotaoCorrer", "CORRER",
-	UDim2.new(1, -145, 1, -20), Color3.fromRGB(45, 155, 230))
-local jumpButton = makeButton("BotaoPuloDuplo", "PULO\nDUPLO",
-	UDim2.new(1, -270, 1, -20), Color3.fromRGB(85, 190, 105))
+local dashButton = makeButton("BotaoRasteira", ">> RASTEIRA\n[Q]",
+	UDim2.new(1, -16, 1, -96), Color3.fromRGB(200, 50, 60))
+local sprintButton = makeButton("BotaoCorrer", ">> CORRER\n[SHIFT]",
+	UDim2.new(1, -140, 1, -96), Color3.fromRGB(45, 155, 230))
+local jumpButton = makeButton("BotaoPuloDuplo", "^^ PULO\nDUPLO [2x]",
+	UDim2.new(1, -264, 1, -96), Color3.fromRGB(85, 190, 105))
 
 -- ==========================================
 -- QUEM SOU EU AGORA? (atributos que o servidor coloca no Player)
@@ -94,18 +115,41 @@ player:GetAttributeChangedSignal("Papel"):Connect(refreshButtons)
 player:GetAttributeChangedSignal("Estado"):Connect(refreshButtons)
 refreshButtons()
 
--- Pinta o botao de cinza enquanto o poder recarrega.
-local function showCooldown(button, text, cooldown)
+-- Recarga visual: botao apagado, contagem e barrinha enchendo.
+-- Quando o poder esta ATIVO (correndo/rasteira), a borda brilha
+-- amarela por um instante para o jogador perceber o efeito.
+local function showCooldown(button, text, cooldown, activeTime)
 	button.Text = text
-	button.BackgroundTransparency = 0.6
+	button.BackgroundTransparency = 0.55
+	local stroke = button:FindFirstChild("Borda")
+	local fill = button:FindFirstChild("Recarga", true)
+	if stroke then
+		stroke.Color = Color3.fromRGB(255, 230, 90)
+		stroke.Thickness = 5
+	end
 	task.spawn(function()
-		for remaining = cooldown, 1, -1 do
-			if not button.Parent then return end
-			button.Text = text .. "\n" .. remaining
-			task.wait(1)
+		local started = os.clock()
+		while button.Parent do
+			local elapsed = os.clock() - started
+			if elapsed >= cooldown then break end
+			if stroke and elapsed > (activeTime or 0.4) then
+				stroke.Color = Color3.new(1, 1, 1)
+				stroke.Thickness = 3
+			end
+			button.Text = text .. "\n" .. math.ceil(cooldown - elapsed)
+			if fill then
+				fill.Size = UDim2.fromScale(elapsed / cooldown, 1)
+			end
+			task.wait(0.1)
 		end
+		if not button.Parent then return end
 		button.Text = text
 		button.BackgroundTransparency = 0.15
+		if fill then fill.Size = UDim2.fromScale(1, 1) end
+		if stroke then
+			stroke.Color = Color3.new(1, 1, 1)
+			stroke.Thickness = 3
+		end
 	end)
 end
 
@@ -162,12 +206,12 @@ player.CharacterAdded:Connect(watchCharacter)
 -- ==========================================
 dashButton.MouseButton1Click:Connect(function()
 	powerEvent:FireServer("Rasteira")
-	showCooldown(dashButton, "RASTEIRA", DASH_COOLDOWN)
+	showCooldown(dashButton, ">> RASTEIRA\n[Q]", DASH_COOLDOWN, 0.35)
 end)
 
 sprintButton.MouseButton1Click:Connect(function()
 	powerEvent:FireServer("Correr")
-	showCooldown(sprintButton, "CORRER", SPRINT_COOLDOWN)
+	showCooldown(sprintButton, ">> CORRER\n[SHIFT]", SPRINT_COOLDOWN, 3)
 end)
 
 jumpButton.MouseButton1Click:Connect(function()
@@ -180,16 +224,16 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if input.KeyCode == Enum.KeyCode.Q or input.KeyCode == Enum.KeyCode.E then
 		if myRole() == "MONSTRO" then
 			powerEvent:FireServer("Rasteira")
-			showCooldown(dashButton, "RASTEIRA", DASH_COOLDOWN)
+			showCooldown(dashButton, ">> RASTEIRA\n[Q]", DASH_COOLDOWN, 0.35)
 		elseif myRole() == "FUGITIVO" then
 			powerEvent:FireServer("Correr")
-			showCooldown(sprintButton, "CORRER", SPRINT_COOLDOWN)
+			showCooldown(sprintButton, ">> CORRER\n[SHIFT]", SPRINT_COOLDOWN, 3)
 		end
 	elseif input.KeyCode == Enum.KeyCode.LeftShift
 		or input.KeyCode == Enum.KeyCode.RightShift then
 		if myRole() == "FUGITIVO" then
 			powerEvent:FireServer("Correr")
-			showCooldown(sprintButton, "CORRER", SPRINT_COOLDOWN)
+			showCooldown(sprintButton, ">> CORRER\n[SHIFT]", SPRINT_COOLDOWN, 3)
 		end
 	end
 end)
