@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - MISSOES (modulo compartilhado)
--- VERSAO 0.4
+-- VERSAO 0.5
 -- ReplicatedStorage/Shared (src/shared)
 -- ==========================================
 -- Aqui fica a LISTA de missoes. Servidor e cliente leem a mesma lista.
@@ -23,9 +23,11 @@ local Missoes = {
 	{ Id = "vencerMonstro", Tipo = "Partida", Evento = "VenceuMonstro",
 		Titulo = "Venca como monstro", Meta = 1, Recompensa = 100 },
 	{ Id = "usarPoder5", Tipo = "Partida", Evento = "UsouPoder",
-		Titulo = "Use poderes 5 vezes", Meta = 5, Recompensa = 30 },
+		Titulo = "Use seu poder 5 vezes", Meta = 5, Recompensa = 30 },
 	{ Id = "resgatadoSobreviver", Tipo = "Partida", Evento = "ResgatadoSobreviveu",
 		Titulo = "Seja resgatado e sobreviva", Meta = 1, Recompensa = 60 },
+	{ Id = "gerador1", Tipo = "Partida", Evento = "ConsertouGerador",
+		Titulo = "Conserte 1 gerador", Meta = 1, Recompensa = 60 },
 
 	-- ===== MISSOES DIARIAS (progresso salvo, zera no dia seguinte) =====
 	{ Id = "jogar3Dia", Tipo = "Diaria", Evento = "JogouRodada",
@@ -37,9 +39,11 @@ local Missoes = {
 	{ Id = "sobreviver2Dia", Tipo = "Diaria", Evento = "SobreviveuRodada",
 		Titulo = "Sobreviva 2 rodadas hoje", Meta = 2, Recompensa = 100 },
 	{ Id = "usarPoder15Dia", Tipo = "Diaria", Evento = "UsouPoder",
-		Titulo = "Use poderes 15 vezes hoje", Meta = 15, Recompensa = 60 },
+		Titulo = "Use seu poder 15 vezes hoje", Meta = 15, Recompensa = 60 },
 	{ Id = "vencer2Dia", Tipo = "Diaria", Evento = "VenceuRodada",
 		Titulo = "Venca 2 rodadas hoje", Meta = 2, Recompensa = 120 },
+	{ Id = "gerador3Dia", Tipo = "Diaria", Evento = "ConsertouGerador",
+		Titulo = "Conserte 3 geradores hoje", Meta = 3, Recompensa = 100 },
 }
 
 return Missoes
