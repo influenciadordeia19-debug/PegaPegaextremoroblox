@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - LOBBY (cliente)
--- VERSAO 1.0
+-- VERSAO 1.0.1
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Este arquivo cuida destas coisas do lobby/partida:
@@ -713,7 +713,7 @@ local PODERES_TEXTO = {
 	HackerX1 = "⚡ Visão + Correr + ATAQUE GLITCH (tela de erro nas vítimas!)",
 	Sobrevivente = "Sem poder especial (vale a rasteira)",
 	InclusaoTEA = "⚡ Foco Calmo: apaga a tensão por uns segundos",
-	Atleta = "⚡ Disparada: corrida turbo por 3s",
+	Atleta = "⚡ Disparada com drible: a bola quica e ele sai em corrida turbo",
 	Militar = "⚡ Escudo Tático: bloqueia 1 golpe",
 	SkatistaNeon = "⚡ Dash de Skate: arrancada rápida",
 	Anjo = "⚡ Bênção: cura amigos e levanta caído de longe",
@@ -848,6 +848,28 @@ local function montarBoneco(viewport, id, deCostas)
 		pecinha("Girassol", Vector3.new(0.12, 0.4, 0.4),
 			Vector3.new(0.45, 0.3, 0.56), Color3.fromRGB(255, 196, 40),
 			Enum.PartType.Cylinder, GIRO_FRENTE)
+	elseif id == "Atleta" then
+		-- FUTEBOL NORMAL (1.0.1): meiao vermelho nas
+		-- canelas, chuteirinhas pretas e a BOLA DE
+		-- FUTEBOL redonda ao lado do pe direito.
+		-- Nada de futebol americano nesta previa.
+		pecinha("MeiaoE", Vector3.new(0.62, 1.0, 0.62),
+			Vector3.new(-0.3, -2.5, 0), Color3.fromRGB(178, 24, 34))
+		pecinha("MeiaoD", Vector3.new(0.62, 1.0, 0.62),
+			Vector3.new(0.3, -2.5, 0), Color3.fromRGB(178, 24, 34))
+		pecinha("ChuteiraE", Vector3.new(0.68, 0.3, 0.95),
+			Vector3.new(-0.3, -3.05, 0.08), Color3.fromRGB(18, 18, 20))
+		pecinha("ChuteiraD", Vector3.new(0.68, 0.3, 0.95),
+			Vector3.new(0.3, -3.05, 0.08), Color3.fromRGB(18, 18, 20))
+		pecinha("Bola", Vector3.new(1.0, 1.0, 1.0),
+			Vector3.new(1.05, -2.55, 0.1), Color3.fromRGB(245, 245, 245),
+			Enum.PartType.Ball)
+		pecinha("BolaMancha", Vector3.new(0.3, 0.3, 0.3),
+			Vector3.new(1.05, -2.1, 0.1), Color3.fromRGB(20, 20, 22),
+			Enum.PartType.Ball)
+		pecinha("BolaMancha2", Vector3.new(0.3, 0.3, 0.3),
+			Vector3.new(1.48, -2.55, 0.32), Color3.fromRGB(20, 20, 22),
+			Enum.PartType.Ball)
 	elseif id == "Militar" then
 		pecinha("Capacete", Vector3.new(1.5, 0.75, 1.5),
 			Vector3.new(0, 2.05, 0), Color3.fromRGB(64, 74, 44),

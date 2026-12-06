@@ -1,7 +1,7 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO
 -- EXTREMO GAME BR SP
--- VERSAO 1.0
+-- VERSAO 1.0.1
 -- ServerScriptService
 -- ==========================================
 -- O que mudou na 0.3:
@@ -2537,6 +2537,131 @@ local function applySpeed(player)
 end
 
 -- ==========================================
+-- EFEITO MATRIX DO HACKER X1 (1.0.1)
+-- O brilho do Hacker X1 e DIFERENTE de todos os
+-- outros assassinos (pedido do Theo): nada de raios
+-- amarelos nem faiscas comuns -- quando ELE usa
+-- poderes (Visao, Correr, Glitch) e no brilho do
+-- golpe, sao NUMEROS VERDES estilo Matrix caindo e
+-- flutuando em volta dele. Implementacao leve, na
+-- mesma linha do efeito de raios: pecinhas
+-- transparentes com um SurfaceGui de UM digito verde
+-- (Font.Code) que nascem em volta do tronco, caem
+-- ~1,6 studs e somem em ~0,55s, mais uma PointLight
+-- verde pulsando ("FlashMatrix"). No maximo ~10
+-- pecinhas vivas por vez (1 a cada 0,09s). O efeito e
+-- do MUNDO (todo mundo ve os numeros em volta dele);
+-- a chuva de numeros na TELA da vitima do glitch e
+-- outra coisa: fica no cliente de Poderes dela.
+-- clearSpeedEffect tambem limpa este efeito (a
+-- tontura/reset cortam qualquer brilho do assassino).
+-- ==========================================
+local matrixEffectTokens = {} -- [player] = token do efeito ativo
+
+local MATRIX_DIGITS = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9" }
+
+local function clearMatrixEffect(player)
+	matrixEffectTokens[player] = nil
+	local character = player.Character
+	if not character then return end
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if root then
+		local flash = root:FindFirstChild("FlashMatrix")
+		if flash then flash:Destroy() end
+	end
+	for _, object in ipairs(character:GetChildren()) do
+		if object.Name == "NumeroMatrix" then
+			object:Destroy()
+		end
+	end
+end
+
+local function addMatrixEffect(player, duration)
+	local _, root = getHumanoid(player)
+	if not root then return end
+	clearMatrixEffect(player)
+
+	local token = {}
+	matrixEffectTokens[player] = token
+
+	-- Flash verde que pulsa junto com os numeros.
+	local flash = Instance.new("PointLight")
+	flash.Name = "FlashMatrix"
+	flash.Color = Color3.fromRGB(70, 255, 120)
+	flash.Brightness = 0
+	flash.Range = 8
+	flash.Parent = root
+
+	local endsAt = os.clock() + duration
+	task.spawn(function()
+		local pulse = false
+		while os.clock() < endsAt
+			and matrixEffectTokens[player] == token do
+			local character = player.Character
+			local charRoot = character
+				and character:FindFirstChild("HumanoidRootPart")
+			if not charRoot or not flash.Parent then break end
+
+			pulse = not pulse
+			flash.Brightness = if pulse then 1.4 else 0.25
+
+			-- Um numero por pulso: pecinha invisivel com
+			-- o digito verde na frente E atras (SurfaceGui
+			-- dos dois lados, para ler de qualquer angulo).
+			local piece = Instance.new("Part")
+			piece.Name = "NumeroMatrix"
+			piece.Size = Vector3.new(0.55, 0.75, 0.06)
+			piece.Transparency = 1
+			piece.Anchored = true
+			piece.CanCollide = false
+			piece.CanTouch = false
+			piece.CanQuery = false
+			piece.Massless = true
+			local startPos = charRoot.Position + Vector3.new(
+				math.random(-16, 16) / 10,
+				math.random(14, 26) / 10,
+				math.random(-16, 16) / 10)
+			piece.CFrame = CFrame.new(startPos)
+			piece.Parent = character
+			for _, face in ipairs({ Enum.NormalId.Front,
+				Enum.NormalId.Back }) do
+				local gui = Instance.new("SurfaceGui")
+				gui.Face = face
+				gui.Parent = piece
+				local label = Instance.new("TextLabel")
+				label.Size = UDim2.fromScale(1, 1)
+				label.BackgroundTransparency = 1
+				label.Text = MATRIX_DIGITS[math.random(#MATRIX_DIGITS)]
+				label.TextColor3 = Color3.fromRGB(90, 255, 140)
+				label.Font = Enum.Font.Code
+				label.TextScaled = true
+				label.Parent = gui
+			end
+			-- O numero CAI devagar e some (a chuva Matrix).
+			task.spawn(function()
+				local t0 = os.clock()
+				while piece.Parent and os.clock() - t0 < 0.55 do
+					local k = (os.clock() - t0) / 0.55
+					piece.CFrame = CFrame.new(startPos
+						- Vector3.new(0, 1.6 * k, 0))
+					task.wait()
+				end
+				if piece.Parent then piece:Destroy() end
+			end)
+			task.wait(0.09)
+		end
+		-- Acabou o tempo (ou foi cancelado): limpa o flash
+		-- e os numeros que sobraram, se este efeito ainda
+		-- for o atual do jogador.
+		if matrixEffectTokens[player] == token then
+			clearMatrixEffect(player)
+		elseif flash.Parent then
+			flash:Destroy()
+		end
+	end)
+end
+
+-- ==========================================
 -- EFEITO DE SUPERVELOCIDADE: RAIOS AMARELOS (0.9.8)
 -- O rastro azul SAIU (pedido do filho): quem esta com
 -- supervelocidade (poder Correr do assassino, Disparada
@@ -2554,6 +2679,9 @@ local speedEffectTokens = {} -- [player] = token do efeito ativo
 
 local function clearSpeedEffect(player)
 	speedEffectTokens[player] = nil
+	-- 1.0.1: o efeito Matrix do Hacker X1 e cortado
+	-- junto (tontura/reset cortam todo brilho dele).
+	clearMatrixEffect(player)
 	local character = player.Character
 	if not character then return end
 	local root = character:FindFirstChild("HumanoidRootPart")
@@ -3455,6 +3583,87 @@ local function attachSurvivorSkin(player)
 		numberLabel.Font = Enum.Font.GothamBlack
 		numberLabel.TextScaled = true
 		numberLabel.Parent = numberGui
+		-- FUTEBOL NORMAL (1.0.1, correcao da familia): o
+		-- XR7 NAO e de futebol americano -- nada de
+		-- capacete, ombreira ou bola oval. O uniforme e
+		-- de FUTEBOL: camisa vermelha 7 (paleta + numero
+		-- acima), CALCAO branco (a "calca" branca da
+		-- paleta cobre a coxa), MEIAO vermelho na canela
+		-- e CHUTEIRA preta no pe.
+		for _, side in ipairs({ "Left", "Right" }) do
+			local lower = character:FindFirstChild(side .. "LowerLeg")
+			local leg = character:FindFirstChild(side .. "Leg")
+			local foot = character:FindFirstChild(side .. "Foot")
+			-- MEIAO: R15 cobre a perna de baixo inteira;
+			-- R6 cobre a metade de baixo da perna unica.
+			if lower then
+				local sock = skinPart(folder, "MeiaoSkin",
+					Vector3.new(lower.Size.X + 0.22,
+						lower.Size.Y + 0.06, lower.Size.Z + 0.22),
+					Color3.fromRGB(178, 24, 34))
+				sock.Material = Enum.Material.Fabric
+				weldTo(sock, lower, CFrame.new(0, 0, 0))
+			elseif leg then
+				local sock = skinPart(folder, "MeiaoSkin",
+					Vector3.new(leg.Size.X + 0.22,
+						leg.Size.Y * 0.45, leg.Size.Z + 0.22),
+					Color3.fromRGB(178, 24, 34))
+				sock.Material = Enum.Material.Fabric
+				weldTo(sock, leg,
+					CFrame.new(0, -leg.Size.Y * 0.26, 0))
+			end
+			-- CHUTEIRA: caixinha preta no pe, um pouco
+			-- comprida para a frente (a frente e o -Z).
+			if foot then
+				local cleat = skinPart(folder, "ChuteiraSkin",
+					Vector3.new(foot.Size.X + 0.16,
+						foot.Size.Y + 0.1, foot.Size.Z + 0.34),
+					Color3.fromRGB(18, 18, 20))
+				weldTo(cleat, foot, CFrame.new(0, -0.02, -0.1))
+			elseif leg then
+				local cleat = skinPart(folder, "ChuteiraSkin",
+					Vector3.new(leg.Size.X + 0.14, 0.36,
+						leg.Size.Z + 0.3),
+					Color3.fromRGB(18, 18, 20))
+				weldTo(cleat, leg, CFrame.new(0,
+					-leg.Size.Y / 2 + 0.17, -0.08))
+			end
+		end
+		-- BOLA DE FUTEBOL normal ao lado do pe direito:
+		-- bola branca redonda com manchinhas pretas,
+		-- soldada com Weld COMUM (e nao WeldConstraint)
+		-- de proposito: a Disparada anima o C0 dessa
+		-- solda para a bola QUICAR e GIRAR no drible
+		-- (ver animateDribbleBall). Some junto com a
+		-- pasta SkinVitimaVisual, como tudo da skin.
+		local ballAnchor = character:FindFirstChild("RightFoot")
+			or character:FindFirstChild("RightLeg")
+		if ballAnchor then
+			local ball = skinPart(folder, "BolaFutebol",
+				Vector3.new(1.05, 1.05, 1.05),
+				Color3.fromRGB(245, 245, 245), Enum.PartType.Ball)
+			local ballOffset = CFrame.new(1.0,
+				0.52 - ballAnchor.Size.Y / 2, 0.05)
+			ball.CFrame = ballAnchor.CFrame * ballOffset
+			local ballWeld = Instance.new("Weld")
+			ballWeld.Name = "BolaFutebolSolda"
+			ballWeld.Part0 = ballAnchor
+			ballWeld.Part1 = ball
+			ballWeld.C0 = ballOffset
+			ballWeld.Parent = ball
+			-- Manchinhas pretas (os pentagonos da bola,
+			-- em bolinhas pretas na superficie).
+			for _, dir in ipairs({
+				Vector3.new(1, 0.3, 0), Vector3.new(-0.8, 0.5, 0.4),
+				Vector3.new(0.2, 1, -0.3), Vector3.new(0.3, -0.4, 1),
+				Vector3.new(-0.3, -0.6, -0.8), Vector3.new(0, 0.2, -1),
+			}) do
+				local spot = skinPart(folder, "BolaMancha",
+					Vector3.new(0.3, 0.3, 0.3),
+					Color3.fromRGB(20, 20, 22), Enum.PartType.Ball)
+				weldTo(spot, ball, CFrame.new(dir.Unit * 0.46))
+			end
+		end
 	elseif skinId == "Militar" then
 		-- Fuzil atravessado nas costas (so visual).
 		local rifle = skinPart(folder, "FuzilCostas",
@@ -5292,8 +5501,15 @@ local function playAttackSwingEffect(attacker)
 			-- 0.9.8: faisquinhas cor de osso voando junto
 			-- com o balanco, para o golpe "cortar o ar" de
 			-- um jeito que da para ver de longe.
-			spawnSparkBurst(attacker, Color3.fromRGB(255, 238, 190), 4,
-				{ Size = 0.22, Life = 0.35, Rise = 0.8 })
+			-- 1.0.1: o HACKER X1 nao solta faisca comum:
+			-- o brilho do golpe DELE e a chuva de numeros
+			-- Matrix em volta dele (so dele).
+			if attacker:GetAttribute("SkinMonstro") == "HackerX1" then
+				addMatrixEffect(attacker, 0.7)
+			else
+				spawnSparkBurst(attacker, Color3.fromRGB(255, 238, 190), 4,
+					{ Size = 0.22, Life = 0.35, Rise = 0.8 })
+			end
 		end
 	end
 
@@ -6234,10 +6450,19 @@ local function monsterVision(player)
 	if not cooldownReady(player, "Visao") then return end
 	addMissionProgress(player, "UsouPoder", 1)
 	powerEvent:FireClient(player, "VisaoInocentes", VISION_TIME)
+	-- 1.0.1: o Hacker X1 enxerga "pela Matrix": enquanto
+	-- a Visao dele dura, numeros verdes caem em volta
+	-- dele (os outros assassinos nao tem efeito no corpo
+	-- ao usar a Visao, como sempre foi).
+	if player:GetAttribute("SkinMonstro") == "HackerX1" then
+		addMatrixEffect(player, VISION_TIME)
+	end
 end
 
 -- CORRER: assassino corre mais rapido por alguns segundos,
 -- soltando RAIOS AMARELOS de velocidade (0.9.8).
+-- EXCECAO 1.0.1: o Hacker X1 solta NUMEROS MATRIX
+-- verdes no lugar dos raios (o efeito dele e so dele).
 local function monsterRun(player)
 	if roles[player] ~= "MONSTRO" or states[player] ~= "NORMAL" then return end
 	if isStunned(player) or monsterDefeated then return end
@@ -6247,7 +6472,11 @@ local function monsterRun(player)
 	addMissionProgress(player, "UsouPoder", 1)
 	powerEvent:FireClient(player, "PoderAceito", "Correr")
 	grantSpeedBoost(player, MONSTER_BOOST_TIME, MONSTER_BOOST_SPEED)
-	addLightningEffect(player, MONSTER_BOOST_TIME)
+	if player:GetAttribute("SkinMonstro") == "HackerX1" then
+		addMatrixEffect(player, MONSTER_BOOST_TIME)
+	else
+		addLightningEffect(player, MONSTER_BOOST_TIME)
+	end
 end
 
 -- ATAQUE GLITCH (1.0): poder EXTRA do HACKER X1 (ele
@@ -6279,9 +6508,10 @@ local function monsterGlitch(player)
 	-- Animacoes faz o gesto do glitch (bracos tremendo).
 	powerEvent:FireClient(player, "GlitchAceito", GLITCH_COOLDOWN)
 	emitSound(player, "Especial")
-	-- Faiscas verdes de glitch estourando no assassino.
-	spawnSparkBurst(player, Color3.fromRGB(64, 255, 130), 10,
-		{ Size = 0.3, Life = 0.5, Rise = 1.6 })
+	-- 1.0.1: o estouro do glitch e a chuva de numeros
+	-- Matrix em volta dele (na 1.0 era faisca verde
+	-- comum, igual a dos outros efeitos).
+	addMatrixEffect(player, 1.4)
 
 	local atingidos = 0
 	for other in pairs(participants) do
@@ -6313,6 +6543,11 @@ end
 --   FocoCalmo; o cliente do assassino pula quem esta
 --   com FocoCalmo ao desenhar a visao).
 -- * Atleta XR7 "Disparada" (20s): velocidade 30 por 2s.
+--   1.0.1: com DRIBLE na saida -- a bola de futebol da
+--   skin quica e gira ao lado do pe (animateDribbleBall)
+--   e o cliente Animacoes faz o gesto de chutes
+--   alternados. E FUTEBOL NORMAL (soccer), nao
+--   americano: ver o uniforme na attachSurvivorSkin.
 -- * Militar "Escudo Tatico" (20s): arma um bloqueio que
 --   anula o PROXIMO golpe do assassino (um so). Fica
 --   armado ate bater o golpe, acabar a rodada ou resetar.
@@ -6421,6 +6656,38 @@ local function specialDash(player, speed, duration, onMonsterHit)
 	end)
 end
 
+-- DRIBLE DO ATLETA XR7 (1.0.1): a bola de futebol da
+-- skin quica e gira ao lado do pe direito por ~0,9s.
+-- A bola e soldada com Weld comum (ver
+-- attachSurvivorSkin), entao da para animar o C0 dela
+-- aqui no servidor -- e todo mundo ve o drible. Se a
+-- skin sair no meio (reset/troca), o loop para sozinho
+-- e, se a solda ainda existir, devolve o C0 original.
+local function animateDribbleBall(player)
+	local character = player.Character
+	local folder = character
+		and character:FindFirstChild("SkinVitimaVisual")
+	local ball = folder and folder:FindFirstChild("BolaFutebol")
+	local ballWeld = ball and ball:FindFirstChild("BolaFutebolSolda")
+	if not ball or not ballWeld then return end
+	local baseC0 = ballWeld.C0
+	task.spawn(function()
+		local t0 = os.clock()
+		while ball.Parent and ballWeld.Parent
+			and os.clock() - t0 < 0.9 do
+			local t = os.clock() - t0
+			local hop = math.abs(math.sin(t * 11)) * 0.55
+			ballWeld.C0 = baseC0
+				* CFrame.new(0, hop, 0)
+				* CFrame.Angles(t * 9, 0, 0)
+			task.wait()
+		end
+		if ballWeld.Parent then
+			ballWeld.C0 = baseC0
+		end
+	end)
+end
+
 local function useSpecial(player)
 	if roles[player] ~= "FUGITIVO" then return end
 	if states[player] ~= "NORMAL" and states[player] ~= "FERIDO" then return end
@@ -6461,6 +6728,10 @@ local function useSpecial(player)
 		end)
 		showStatus(player, "Foco Calmo: o assassino nao te ve por 5s!")
 	elseif skinId == "Atleta" then
+		-- 1.0.1: a Disparada ganhou o DRIBLE -- a bola
+		-- quica/gira ao lado do pe na saida (e o gesto
+		-- "Drible" do cliente Animacoes acompanha).
+		animateDribbleBall(player)
 		grantSpeedBoost(player, 2, 30)
 		addLightningEffect(player, 2) -- raios amarelos (0.9.8)
 		showStatus(player, "DISPARADA!")
@@ -7071,6 +7342,11 @@ local function testeAcao(player, powerName)
 		elseif skin == "SkatistaNeon" or skin == "Atleta"
 			or skin == "GuardiaoBranco" then
 			if root then
+				-- 1.0.1: no teste o Atleta tambem drible:
+				-- a bola quica antes da disparada de teste.
+				if skin == "Atleta" then
+					animateDribbleBall(player)
+				end
 				local look = root.CFrame.LookVector
 				root.AssemblyLinearVelocity = Vector3.new(
 					look.X * 46, 6, look.Z * 46)

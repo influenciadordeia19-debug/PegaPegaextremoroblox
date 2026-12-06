@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - ROLETA DE PREMIOS (cliente)
--- VERSAO 1.0
+-- VERSAO 1.0.1
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- A ROLETA DE PREMIOS do LOBBY (nao confundir com a

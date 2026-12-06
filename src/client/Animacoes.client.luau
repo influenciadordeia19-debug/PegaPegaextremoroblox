@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - ANIMACOES PROPRIAS (cliente)
--- VERSAO 1.0
+-- VERSAO 1.0.1
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Pedido do filho de Junior: o jogo ganha ANIMACOES
@@ -135,7 +135,7 @@ end
 
 local ESPECIAL_GESTOS = {
 	InclusaoTEA = "Foco", -- maos nas orelhas, calmo
-	Atleta = "Corrida", -- saida de disparada
+	Atleta = "Drible", -- 1.0.1: chutes alternados na bola + disparada
 	Militar = "Escudo", -- braco esquerdo a frente
 	SkatistaNeon = "Dash", -- inclinado, agachado
 	Anjo = "Bencao", -- dois bracos abertos para cima
@@ -170,7 +170,9 @@ powerEvent.OnClientEvent:Connect(function(action, arg)
 			end
 		else
 			local g = ESPECIAL_GESTOS[player:GetAttribute("SkinVitima") or ""]
-			if g then startGesture(g, 0.55) end
+			-- O Drible do Atleta dura mais (0,9s): sao
+			-- 3 toques alternados na bola antes de sair.
+			if g then startGesture(g, if g == "Drible" then 0.9 else 0.55) end
 		end
 	end
 end)
@@ -391,6 +393,7 @@ RunService.RenderStepped:Connect(function(delta)
 	-- Sinais: ombro X negativo = braco para a frente/
 	-- cima; tronco X positivo = inclinar para tras.
 	local gShoulderR, gShoulderL, gElbowR, gElbowL = 0, 0, 0, 0
+	local gHipR, gHipL, gKneeR, gKneeL = 0, 0, 0, 0
 	local gTrunkPitch, gTrunkYaw, gBobY, gNeck = 0, 0, 0, 0
 	if gesture.Nome then
 		local t = (os.clock() - gesture.Inicio) / gesture.Duracao
@@ -417,6 +420,23 @@ RunService.RenderStepped:Connect(function(delta)
 				gTrunkPitch = -0.3 * env
 				gShoulderR = -0.7 * env
 				gShoulderL = 0.7 * env
+			elseif g == "Drible" then
+				-- DRIBLE DO XR7 (1.0.1): 3 toques alternados
+				-- na bola (perna da frente chuta, a outra
+				-- apoia), corpo agachado e inclinado,
+				-- pronto para a disparada. A BOLA quicando
+				-- de verdade e animada pelo SERVIDOR
+				-- (animateDribbleBall mexe na solda dela).
+				local kick = math.sin(t * math.pi * 3)
+				if kick >= 0 then
+					gHipR = -0.85 * env * kick
+					gKneeR = 0.5 * env * kick
+				else
+					gHipL = 0.85 * env * kick
+					gKneeL = -0.5 * env * kick
+				end
+				gBobY = -0.22 * env
+				gTrunkPitch = -0.16 * env
 			elseif g == "Rasteira" then
 				-- Deslize: corpo para tras e agachado,
 				-- bracos abertos para tras (equilibrio).
@@ -478,10 +498,10 @@ RunService.RenderStepped:Connect(function(delta)
 		end
 	end
 
-	pose("righthip", CFrame.Angles(hipR, 0, 0))
-	pose("lefthip", CFrame.Angles(hipL, 0, 0))
-	pose("rightknee", CFrame.Angles(kneeR, 0, 0))
-	pose("leftknee", CFrame.Angles(kneeL, 0, 0))
+	pose("righthip", CFrame.Angles(hipR + gHipR, 0, 0))
+	pose("lefthip", CFrame.Angles(hipL + gHipL, 0, 0))
+	pose("rightknee", CFrame.Angles(kneeR + gKneeR, 0, 0))
+	pose("leftknee", CFrame.Angles(kneeL + gKneeL, 0, 0))
 	pose("rightshoulder", CFrame.Angles(shoulderR + gShoulderR, 0,
 		-0.06 - 0.12 * limpW + 0.25 * airW))
 	pose("leftshoulder", CFrame.Angles(shoulderL + gShoulderL, 0,

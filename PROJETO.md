@@ -548,3 +548,29 @@ Pacote pedido por Junior (revisão de bugs, áudio, loja nova, área de teste, c
 - Os sons só vão tocar quando os IDs forem preenchidos em `src/shared/Sons.luau` (na publicação); até lá, silêncio sem erros é o comportamento esperado.
 - A prévia 3D da loja é uma aproximação em blocos das skins; modelagem detalhada continua sendo etapa futura.
 - Sintaxe conferida com `luau-compile --only-parse` em TODOS os arquivos .luau (servidor, 7 clientes incluindo os novos Sons e RoletaPremios, e os 2 compartilhados); cabeçalhos em **VERSAO 1.0**. Nada subiu ao GitHub nesta etapa.
+
+## Versão 1.0.1 construída localmente em 05/12/2026 (correções da família: XR7 é futebol normal + drible, e o efeito Matrix exclusivo do Hacker X1)
+
+Duas correções pedidas pela família ao aprovar a 1.0: o pôster do Atleta XR7 tinha saído com cara de futebol americano (o Theo corrigiu na hora: "é futebol de bola normal") e o Hacker X1 ganhou a identidade Matrix que o Theo pediu. Nada de mecânica nova além do drible visual; o resto da 1.0 está intacto.
+
+### 1. Atleta XR7 é FUTEBOL NORMAL (soccer)
+- **Conferência completa:** não havia NENHUMA peça de futebol americano no código (sem capacete, ombreira ou bola oval em servidor, loja ou teste — a confusão era da arte de divulgação). Mesmo assim o uniforme foi refeito para LER futebol sem dúvida, em `attachSurvivorSkin` (servidor), que é a mesma função usada na partida, no lobby e na área de teste:
+  - Camisa vermelha com o **número 7** no peito (já existia).
+  - **Calção branco:** a "calça" branca da paleta cobre a coxa e agora contrasta com o meião, lendo como calção.
+  - **Meião vermelho** novo: cobre a perna de baixo inteira no R15 e a metade de baixo da perna no R6.
+  - **Chuteira preta** nova: caixinha no pé, um pouco comprida para a frente (R15 no pé; R6 na ponta da perna).
+  - **Bola de futebol normal:** bola branca redonda com 6 manchinhas pretas (os pentágonos), ao lado do **pé direito**, soldada com **Weld comum** (não WeldConstraint) de propósito — é o que permite animar o C0 dela no drible. Some com a pasta `SkinVitimaVisual`, como tudo da skin.
+- **Prévia da LOJA/INVENTÁRIO (cliente Lobby):** o bonequinho do Atleta, que não tinha peça de assinatura, ganhou meião vermelho, chuteirinhas e a bola ao lado do pé. O texto do poder virou "Disparada com drible".
+- **Disparada com DRIBLE:** o especial continua o mesmo (velocidade 30 por 2s, recarga 20s), mas na ativação a bola **quica e gira ao lado do pé por ~0,9s** (`animateDribbleBall` no servidor, animando o C0 da solda e devolvendo o C0 original no fim; se a skin sair no meio, o loop para sozinho) e o cliente **Animacoes** faz o gesto **"Drible"**: 3 toques alternados de perna (quadril/joelho somados à pose), corpo agachado e inclinado. Vale também na **área de teste** (a bola quica antes da disparada de teste).
+
+### 2. Hacker X1 — efeito MATRIX (só dele)
+- **Regra:** os efeitos do Hacker X1 são diferentes de todos os outros assassinos. Onde os outros soltam raios amarelos/faíscas, ele solta **números verdes estilo Matrix**. Novo efeito no servidor: `addMatrixEffect`/`clearMatrixEffect` — pecinhas transparentes com um **SurfaceGui de um dígito verde** (fonte Code, frente e verso para ler de qualquer ângulo) que nascem em volta do tronco, **caem ~1,6 studs e somem em ~0,55s**, 1 a cada 0,09s (máx. ~10 vivas), mais a PointLight verde pulsando **FlashMatrix**. É efeito do mundo: todo mundo vê os números em volta dele.
+- **Onde entra:** **Correr** dele (no lugar dos raios amarelos), **Visão** dele (os outros assassinos não têm efeito corporal na Visão; ele ganha os números pelos 5s do poder), **brilho do golpe** (no lugar das faíscas cor de osso; o flash Neon das espadas continua) e o **Ataque Glitch** (no lugar do estouro de faíscas verdes da 1.0). `clearSpeedEffect` também limpa o efeito Matrix, então tontura e reset cortam os números junto.
+- **Na tela das vítimas do glitch (cliente Poderes):** junto da mensagem de erro falsa, cai a **chuva de números Matrix**: 14 coluninhas de dígitos verdes criadas uma única vez, que o loop da tela de erro move para baixo e recicla no topo com dígitos novos. Só aparece nessa tela — que só o Hacker X1 provoca.
+- **Os outros assassinos não mudaram:** raios amarelos na supervelocidade, faíscas cor de osso no golpe e nenhum número em lugar nenhum.
+
+### Limitações e o que conferir no Studio
+- **Nada foi executado no Studio.** Conferir: equipar o XR7 e ver o uniforme completo (7, calção, meião, chuteira e bola no pé direito, R6 e R15); usar a Disparada e ver a bola quicar/girar com o gesto de chutes; a prévia do XR7 na loja; jogar de Hacker X1 e usar Visão/Correr/Glitch e atacar, vendo os números verdes caindo em volta dele (e NÃO nos outros assassinos); ser vítima do glitch e ver a chuva de números na tela de erro; e o desempenho no celular com os números ativos.
+- A bola fica ao lado do pé também andando/correndo (é peça da skin, como o skate do Skatista); o quique é só na Disparada.
+- Os dígitos Matrix são de um caractere por pecinha (colunas de verdade pediriam peças empilhadas); na tela da vítima, as coluninhas têm 4 dígitos, que é onde a chuva aparece maior.
+- Sintaxe conferida com `luau-compile --only-parse` em TODOS os arquivos .luau (servidor, 7 clientes e os 2 compartilhados); cabeçalhos em **VERSAO 1.0.1** (o `src/shared/Missoes.luau` segue com o cabeçalho histórico dele). Nada subiu ao GitHub nesta etapa.

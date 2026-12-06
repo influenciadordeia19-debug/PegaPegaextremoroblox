@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - PODERES (cliente)
--- VERSAO 1.0
+-- VERSAO 1.0.1
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Direcao de arte: TERROR de verdade, interface limpa e
@@ -1157,6 +1157,10 @@ end)
 -- inteiro tremelicando de leve. E so visual (os frames
 -- nao sao Active: os controles continuam funcionando
 -- por baixo); quem manda a duracao e o servidor.
+-- 1.0.1: junto do erro cai a CHUVA DE NUMEROS MATRIX
+-- verde -- a assinatura do Hacker X1 (o efeito Matrix
+-- e SO dele; nenhum outro assassino mexe nesta tela,
+-- porque so ele tem o Ataque Glitch).
 local glitchGui = Instance.new("ScreenGui")
 glitchGui.Name = "GlitchTelaGui"
 glitchGui.ResetOnSpawn = false
@@ -1218,6 +1222,33 @@ for i = 1, 10 do
 	table.insert(glitchBars, bar)
 end
 
+-- CHUVA DE NUMEROS MATRIX (1.0.1): 14 coluninhas de
+-- digitos verdes (fonte Code) que CAEM pela tela de
+-- erro enquanto ela dura. Criadas UMA vez aqui; o
+-- loop do mostrarGlitch move elas para baixo e
+-- recicla no topo com digitos novos. Texto puro:
+-- leve no celular, sem pecas 3D nem imagens.
+local matrixLabels = {}
+local function novoDigito()
+	return tostring(math.random(0, 9))
+end
+for _ = 1, 14 do
+	local label = Instance.new("TextLabel")
+	label.Name = "NumeroMatrix"
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.Code
+	label.TextColor3 = Color3.fromRGB(80, 255, 130)
+	label.TextSize = 15
+	label.Text = "0\n1\n7\n3"
+	label.Size = UDim2.new(0, 16, 0, 76)
+	label.Position = UDim2.new(math.random(), 0, math.random(), 0)
+	label.Parent = glitchFrame
+	table.insert(matrixLabels, {
+		Label = label,
+		Velocidade = math.random(25, 60) / 100, -- fracao da tela por segundo
+	})
+end
+
 local glitchAte = 0
 local function mostrarGlitch(duracao)
 	glitchAte = math.max(glitchAte, os.clock() + (duracao or 3))
@@ -1232,6 +1263,22 @@ local function mostrarGlitch(duracao)
 				bar.BackgroundColor3 =
 					GLITCH_BAR_CORES[math.random(#GLITCH_BAR_CORES)]
 				bar.BackgroundTransparency = math.random() * 0.4
+			end
+			-- A chuva Matrix cai junto (1.0.1): cada
+			-- coluninha desce na sua velocidade e, ao
+			-- sair por baixo, volta ao topo com digitos
+			-- novos em outra coluna.
+			for _, item in ipairs(matrixLabels) do
+				local label = item.Label
+				local pos = label.Position
+				local novoY = pos.Y.Scale + item.Velocidade * 0.08
+				if novoY > 1 then
+					label.Position = UDim2.new(math.random(), 0, -0.15, 0)
+					label.Text = novoDigito() .. "\n" .. novoDigito()
+						.. "\n" .. novoDigito() .. "\n" .. novoDigito()
+				else
+					label.Position = UDim2.new(pos.X.Scale, 0, novoY, 0)
+				end
 			end
 			glitchFrame.Position = UDim2.fromOffset(
 				math.random(-3, 3), math.random(-3, 3))
