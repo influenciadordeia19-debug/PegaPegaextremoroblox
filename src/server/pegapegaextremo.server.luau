@@ -1,7 +1,7 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO
 -- EXTREMO GAME BR SP
--- VERSAO 1.2.0
+-- VERSAO 1.2.1
 -- ServerScriptService
 -- ==========================================
 -- O que mudou na 0.3:
@@ -374,6 +374,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 local DataStoreService = game:GetService("DataStoreService")
+local MarketplaceService = game:GetService("MarketplaceService")
 
 -- ==========================================
 -- CONFIGURACOES DO JOGO (mexa aqui para equilibrar)
@@ -4125,11 +4126,11 @@ local SURVIVOR_SKINS = {
 	Pirata = { Nome = "Pirata", Poder = "Mapa do Tesouro", Recarga = 30,
 		Dica = "compra com moedinhas na LOJA" },
 	Astronauta = { Nome = "Astronauta", Poder = "Pulo Lunar", Recarga = 20,
-		Dica = "é PREMIUM: desbloqueia na loja (em breve)" },
+		Dica = "é PREMIUM: compra com Robux na LOJA" },
 	NinjaNeon = { Nome = "Ninja Neon", Poder = "Fumaça", Recarga = 20,
-		Dica = "é PREMIUM: desbloqueia na loja (em breve)" },
+		Dica = "é PREMIUM: compra com Robux na LOJA" },
 	GuardiaoBranco = { Nome = "Guardião Branco", Poder = "Investida do Escudo", Recarga = 20,
-		Dica = "é PREMIUM: desbloqueia na loja (em breve)" },
+		Dica = "é PREMIUM: compra com Robux na LOJA" },
 }
 
 local function survivorUnlocked(player, skinId)
@@ -4786,7 +4787,9 @@ end
 -- Desbloqueio de CADA modelo de mochila:
 -- * Mirror (branca/preta): pacote lendario premium
 --   (atributo MirrorDesbloqueada; testadores incluidos).
---   TEMPORADA 1: equipar so para testadores (ver acima).
+--   1.2.1: o passe dela foi CRIADO e ela VENDE por Robux
+--   -- o cadeado de temporada dela ACABOU (o da
+--   Retrovisor continua, ver abaixo).
 -- * MochilaCamera: evento de Natal (login + partidas).
 -- * MochilaRetrovisor: compra com moedinhas.
 --   TEMPORADA 1: fechada para jogadores comuns.
@@ -4799,11 +4802,11 @@ local BACKPACK_NAMES = {
 
 local function backpackVariantUnlocked(player, variant)
 	if variant == "MirrorBranca" or variant == "MirrorPreta" then
-		-- TEMPORADA 1 (0.9.2): Mirror e de temporada futura;
-		-- so testador equipa (o atributo dele ja vem ligado).
-		if TEMPORADA_ATUAL == 1 and not isTester(player) then
-			return false
-		end
+		-- 1.2.1: a Mirror SAIU da temporada futura -- o
+		-- passe lendario dela existe e esta a venda, entao
+		-- o desbloqueio e SO o atributo (a posse do passe
+		-- concede na entrada e na compra; testador ja
+		-- entra com ele ligado, como antes).
 		return player:GetAttribute("MirrorDesbloqueada") == true
 	elseif variant == "MochilaCamera" then
 		return player:GetAttribute("MochilaCameraDesbloqueada") == true
@@ -5908,6 +5911,121 @@ local function hideNameAndHealthBar(character)
 	humanoid.HealthDisplayDistance = 0
 end
 
+-- ==========================================
+-- GAME PASSES REAIS (1.2.1): os itens premium (Robux)
+-- agora VENDEM de verdade. Os 7 passes foram criados
+-- no Creator Dashboard em 06/12/2026 e estao a venda.
+-- A POSSE do passe (MarketplaceService) e a fonte da
+-- verdade:
+-- * na ENTRADA, quem tem o passe ganha o item
+--   (Passes.conferir, chamado no setupPlayer);
+-- * na COMPRA pelo botao da LOJA, o prompt oficial do
+--   Roblox abre (comando "ComprarPasse:<Id>" no handler
+--   de poderes) e a concessao e IMEDIATA quando a
+--   compra conclui (PromptGamePassPurchaseFinished).
+-- Os atributos de desbloqueio sao os MESMOS que o
+-- resto do codigo ja usa (e que o save grava): a
+-- concessao so LIGA o atributo e marca dataDirty --
+-- quem ganhou o Hacker X1 na roleta de premios, por
+-- exemplo, continua dono pelo save, sem passe.
+-- NOTA TECNICA: tabelas e funcoes vivem numa tabela
+-- local UNICA (Passes) de proposito -- o script
+-- principal vive no limite de 200 variaveis locais do
+-- Luau (o erro corrigido na 1.0.6); uma tabela so
+-- gasta UM registro em vez de cinco.
+-- ==========================================
+local Passes = {}
+
+-- Item -> ID do passe (o preco esta no Dashboard).
+Passes.IDS = {
+	-- Sobreviventes premium
+	Astronauta = 2109062837, -- 99 Robux
+	NinjaNeon = 2107569772, -- 149 Robux
+	GuardiaoBranco = 2108936840, -- 199 Robux
+	-- Assassinos premium
+	VerdeNatalino = 2110719554, -- 199 Robux (nome de exibicao: "Green")
+	OgroSombrio = 2110613722, -- 299 Robux
+	HackerX1 = 2107228118, -- 499 Robux (raro)
+	-- Mochila lendaria: UM passe cobre as DUAS variantes
+	-- (MirrorBranca e MirrorPreta equipam pelo mesmo
+	-- atributo MirrorDesbloqueada).
+	Mirror = 2105746168, -- 1.499 Robux
+}
+
+-- Item -> atributo de desbloqueio que o codigo ja usa.
+-- ATENCAO: o Green e a EXCECAO do padrao "Skin<Id>":
+-- o atributo dele e SkinVerdeDesbloqueada (sem o
+-- "Natalino"), como o cliente do Lobby tambem le.
+Passes.ATTR = {
+	Astronauta = "SkinAstronautaDesbloqueada",
+	NinjaNeon = "SkinNinjaNeonDesbloqueada",
+	GuardiaoBranco = "SkinGuardiaoBrancoDesbloqueada",
+	VerdeNatalino = "SkinVerdeDesbloqueada",
+	OgroSombrio = "SkinOgroSombrioDesbloqueada",
+	HackerX1 = "SkinHackerX1Desbloqueada",
+	Mirror = "MirrorDesbloqueada",
+}
+
+-- Item -> nome bonito, para as mensagens ao jogador.
+Passes.NOMES = {
+	Astronauta = "Astronauta",
+	NinjaNeon = "Ninja Neon",
+	GuardiaoBranco = "Guardião Branco",
+	VerdeNatalino = "Green",
+	OgroSombrio = "Ogro Sombrio",
+	HackerX1 = "Hacker X1",
+	Mirror = "Mirror Backpack",
+}
+
+-- Concede o item de um passe: liga o atributo de
+-- desbloqueio e marca para salvar. Devolve true se
+-- concedeu AGORA (o atributo estava desligado).
+Passes.conceder = function(player, itemId)
+	local attr = Passes.ATTR[itemId]
+	if not attr then return false end
+	if player:GetAttribute(attr) == true then return false end
+	player:SetAttribute(attr, true)
+	dataDirty[player] = true
+	return true
+end
+
+-- Confere a posse de cada passe e concede o que for
+-- do jogador. Roda em task separada, com pcall em
+-- CADA chamada: se a API do Roblox falhar ou demorar,
+-- a entrada do jogador NAO trava (o save antigo
+-- continua valendo e a compra na LOJA concede na hora).
+Passes.conferir = function(player)
+	task.spawn(function()
+		for itemId, passId in pairs(Passes.IDS) do
+			if player.Parent ~= Players then return end
+			local ok, owns = pcall(function()
+				return MarketplaceService:UserOwnsGamePassAsync(
+					player.UserId, passId)
+			end)
+			if ok and owns then
+				Passes.conceder(player, itemId)
+			end
+		end
+	end)
+end
+
+-- Compra concluida pelo prompt oficial do Roblox:
+-- concede NA HORA, sem esperar a proxima entrada.
+MarketplaceService.PromptGamePassPurchaseFinished:Connect(
+	function(player, gamePassId, purchased)
+		if purchased ~= true then return end
+		for itemId, passId in pairs(Passes.IDS) do
+			if passId == gamePassId then
+				Passes.conceder(player, itemId)
+				emitSound(player, "CompraOk")
+				showStatus(player, "Compra feita! "
+					.. (Passes.NOMES[itemId] or itemId)
+					.. " e seu para sempre: equipa na LOJA ou no INVENTARIO!")
+				return
+			end
+		end
+	end)
+
 local function setupPlayer(player)
 	if not player:FindFirstChild("leaderstats") then
 		local stats = Instance.new("Folder")
@@ -6087,6 +6205,13 @@ local function setupPlayer(player)
 			end
 		end
 	end
+
+	-- GAME PASSES (1.2.1): a posse do passe e a fonte
+	-- da verdade -- quem comprou pelo site do Roblox ou
+	-- numa sessao em que o save falhou recebe o item ao
+	-- entrar. Roda em task separada com pcall por passe:
+	-- API fora do ar nao trava a entrada de ninguem.
+	Passes.conferir(player)
 
 	-- Evento de Natal: conta o login diario de hoje
 	-- (moedas do dia + progresso da Mochila Camera).
@@ -9184,6 +9309,43 @@ powerEvent.OnServerEvent:Connect(function(player, powerName, extra)
 		return
 	end
 
+	-- GAME PASSES (1.2.1): o botao "COMPRAR <preco> ROBUX"
+	-- da LOJA manda "ComprarPasse:<Id>". O servidor
+	-- valida o Id contra a tabela de passes (Passes.IDS;
+	-- Id fora da tabela e ignorado), confere se o
+	-- jogador JA tem o item (atributo ligado ou posse
+	-- do passe na API) e, se nao tem, abre o prompt
+	-- oficial de compra do Roblox. A concessao acontece
+	-- quando a compra conclui (PromptGamePassPurchaseFinished,
+	-- junto da tabela) ou na proxima entrada (posse).
+	if powerName:sub(1, 13) == "ComprarPasse:" then
+		local itemId = powerName:sub(14)
+		local passId = Passes.IDS[itemId]
+		if not passId then return end
+		local nome = Passes.NOMES[itemId] or itemId
+		if player:GetAttribute(Passes.ATTR[itemId]) == true then
+			showStatus(player, nome .. " ja e seu: equipa na LOJA ou no INVENTARIO!")
+			return
+		end
+		local okOwns, owns = pcall(function()
+			return MarketplaceService:UserOwnsGamePassAsync(
+				player.UserId, passId)
+		end)
+		if okOwns and owns then
+			Passes.conceder(player, itemId)
+			emitSound(player, "CompraOk")
+			showStatus(player, nome .. " ja e seu: equipa na LOJA ou no INVENTARIO!")
+			return
+		end
+		local okPrompt = pcall(function()
+			MarketplaceService:PromptGamePassPurchase(player, passId)
+		end)
+		if not okPrompt then
+			showStatus(player, "A compra nao abriu agora. Tenta de novo!")
+		end
+		return
+	end
+
 	-- Escolha da skin do monstro (vale para a proxima vez que
 	-- o jogador for o monstro; nao troca no meio da rodada).
 	if powerName == "Skin:MascaradoDoLago" then
@@ -9289,12 +9451,10 @@ powerEvent.OnServerEvent:Connect(function(player, powerName, extra)
 					showStatus(player, "Mochila Retrovisor: compra com moedinhas na LOJA!")
 				end
 			else
-				if TEMPORADA_ATUAL == 1 and not isTester(player) then
-					showStatus(player, "Mirror Backpack e de uma TEMPORADA FUTURA: "
-						.. "por enquanto, so testadores usam!")
-				else
-					showStatus(player, "Mirror Backpack e LENDARIA: desbloqueia na loja premium (em breve)!")
-				end
+				-- 1.2.1: a Mirror VENDE pelo passe lendario
+				-- (saiu da temporada futura): sem o passe,
+				-- a mensagem manda para a compra na LOJA.
+				showStatus(player, "Mirror Backpack e LENDARIA: compra com Robux na LOJA!")
 			end
 			return
 		end
@@ -9431,7 +9591,7 @@ powerEvent.OnServerEvent:Connect(function(player, powerName, extra)
 			dataDirty[player] = true
 			showStatus(player, "Skin escolhida: Ogro Sombrio")
 		else
-			showStatus(player, "Ogro Sombrio e PREMIUM: desbloqueia na loja (em breve)!")
+			showStatus(player, "Ogro Sombrio e PREMIUM: compra com Robux na LOJA!")
 		end
 		return
 	elseif powerName == "Skin:VerdeNatalino" then
@@ -9440,7 +9600,7 @@ powerEvent.OnServerEvent:Connect(function(player, powerName, extra)
 			dataDirty[player] = true
 			showStatus(player, "Skin escolhida: Green")
 		else
-			showStatus(player, "Green e PREMIUM: desbloqueia na loja (em breve)!")
+			showStatus(player, "Green e PREMIUM: compra com Robux na LOJA!")
 		end
 		return
 	elseif powerName == "Skin:HackerX1" then
@@ -9452,7 +9612,7 @@ powerEvent.OnServerEvent:Connect(function(player, powerName, extra)
 			dataDirty[player] = true
 			showStatus(player, "Skin escolhida: Hacker X1")
 		else
-			showStatus(player, "Hacker X1 e PREMIUM RARO: desbloqueia na loja (em breve)!")
+			showStatus(player, "Hacker X1 e PREMIUM RARO: compra com Robux na LOJA!")
 		end
 		return
 	end

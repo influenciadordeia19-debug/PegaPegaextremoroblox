@@ -1024,3 +1024,47 @@ Probabilidades e arquivos das roletas (frente 1.0.12), preços, catálogo de ite
 - Greps de sanidade: zero `dummyLabel`/`NomeBoneco` restantes no código; gancho do Pirata e espada do Guardião presentes no `attachSurvivorSkin`; `TouchTapInWorld` ligado no Lobby; `ARTE_OFICIAL` vazio (nenhum ID inventado) e consultado pela `criarPrevia`.
 - Cabeçalhos atualizados para **1.2.0**: servidor e `Lobby.client`; novo `ArteOficial.luau` já nasce em 1.2.0.
 - **Limitação honesta: o jogo NÃO foi executado no Studio nesta entrega** — a confirmação final é o reteste da família: área de teste sem letreiro nenhum sobre os bonecos (o caído continua com o prompt de resgate), Pirata COM gancho e barba e Guardião COM espada ao testar as skins, e o ciclo da bola de neve no celular (pegar no montinho → aviso na tela → tocar no mundo → a bolinha voa e espirra no alvo).
+
+## 1.2.1 — Game passes REAIS ligados na LOJA: os premium vendem de verdade (06/12/2026)
+
+Os 7 passes foram criados pelo dono no Creator Dashboard em 06/12/2026 e estão à venda. Até a 1.2.0, os itens premium apareciam na LOJA com "🔒 PREMIUM" e as mensagens do servidor diziam "(em breve)" — ninguém conseguia comprar nada. Esta versão liga a compra de ponta a ponta: botão COMPRAR no card → prompt oficial do Roblox → concessão imediata; e quem comprou pelo site entra já com o item (posse do passe conferida na entrada). Escopo: servidor e `Lobby.client`; roletas, `Poderes.client`, preços em moedas, missões e mecânicas de partida **intocados**.
+
+### Tabela: item → passe → preço → atributo de desbloqueio
+
+| Item (Id no código) | Pass ID | Preço | Atributo que a concessão liga |
+|---|---|---|---|
+| Astronauta | 2109062837 | 99 Robux | `SkinAstronautaDesbloqueada` |
+| NinjaNeon | 2107569772 | 149 Robux | `SkinNinjaNeonDesbloqueada` |
+| GuardiaoBranco | 2108936840 | 199 Robux | `SkinGuardiaoBrancoDesbloqueada` |
+| VerdeNatalino ("Green") | 2110719554 | 199 Robux | `SkinVerdeDesbloqueada` (exceção: sem "Natalino") |
+| OgroSombrio | 2110613722 | 299 Robux | `SkinOgroSombrioDesbloqueada` |
+| HackerX1 | 2107228118 | 499 Robux | `SkinHackerX1Desbloqueada` |
+| Mirror (cobre MirrorBranca + MirrorPreta) | 2105746168 | 1.499 Robux | `MirrorDesbloqueada` |
+
+### Servidor (`pegapegaextremo.server.luau`)
+- **Tabela única `Passes`** (logo antes do `setupPlayer`): `Passes.IDS` (item → pass ID), `Passes.ATTR` (item → atributo de desbloqueio, os mesmos que o resto do código e o save já usam), `Passes.NOMES` (nome bonito para as mensagens) e as funções `Passes.conceder`/`Passes.conferir`. Tudo numa tabela local só **de propósito**: o script principal vive no limite de 200 variáveis locais do Luau (o erro da 1.0.6) — a primeira escrita com 5 locais novos estourou o limite de novo (`Out of local registers` ao compilar) e a tabela única gasta **um** registro. `MarketplaceService` entrou na lista de serviços do topo.
+- **`Passes.conceder(player, itemId)`**: liga o atributo de desbloqueio do item e marca `dataDirty[player]` (o save grava o atributo, como já fazia para os desbloqueios de moedinhas). Só liga — nunca desliga: quem ganhou o Hacker X1 na roleta de prêmios continua dono pelo save, sem passe.
+- **Posse na entrada (`Passes.conferir`)**: chamada no `setupPlayer` depois da carga do save; roda em `task.spawn` com `pcall` **por passe** em `MarketplaceService:UserOwnsGamePassAsync(UserId, passId)` — se a API falhar ou demorar, a entrada não trava e o save antigo continua valendo.
+- **Compra concluída (`PromptGamePassPurchaseFinished`)**: se `purchased == true`, procura o item pelo ID do passe, concede na hora, toca o som de compra e mostra o `showStatus` de parabéns ("Compra feita! ... é seu para sempre: equipa na LOJA ou no INVENTÁRIO!"). Compra cancelada não concede nada.
+- **Novo comando `"ComprarPasse:<Id>"`** no handler de poderes (antes da cadeia de skins): valida o Id contra `Passes.IDS` (fora da tabela, ignora); se o atributo já está ligado **ou** a API diz que ele tem o passe, concede e avisa "já é seu"; senão abre `MarketplaceService:PromptGamePassPurchase` em `pcall` (se o prompt falhar, avisa para tentar de novo). Na área de teste o comando cai no portão do `EmTeste`, como as outras compras.
+- **Mensagens "(em breve)" removidas**: os ramos bloqueados de `Skin:OgroSombrio`, `Skin:VerdeNatalino` e `Skin:HackerX1`, as `Dica`s premium de `SURVIVOR_SKINS` (Astronauta/NinjaNeon/GuardiaoBranco, mostradas ao tentar equipar bloqueado) e a mensagem de equipar a Mirror agora mandam **"compra com Robux na LOJA"**.
+- **Mirror destravada da temporada (servidor)**: `backpackVariantUnlocked` não aplica mais o cadeado de Temporada 1 às variantes Mirror — o desbloqueio é só o atributo `MirrorDesbloqueada` (sem isso, quem comprasse o passe ganharia o atributo mas não conseguiria equipar). O cadeado da **MochilaRetrovisor continua** igual (item de moedinhas da Temporada 2), e o da MochilaCamera (evento) também.
+
+### Cliente (`Lobby.client.luau`)
+- **Preço nos cards**: as entradas ROBUX do `CATALOG` ganharam `Preco` (VerdeNatalino 199, OgroSombrio 299, HackerX1 499, Astronauta 99, NinjaNeon 149, GuardiaoBranco 199; MirrorBranca/MirrorPreta 1499), mantendo os `Detalhe` atuais. Os cards de assassino/sobrevivente mostram o preço no botão; o rótulo de categoria continua "PREMIUM (ROBUX)".
+- **`entryState`**: item ROBUX (assassino ou sobrevivente) **não** desbloqueado → botão **"COMPRAR \<Preco\> ROBUX" clicável** (era "🔒 PREMIUM" morto); desbloqueado → EQUIPAR/✓ EQUIPADO como já era. O "🔒 PREMIUM" que resta no arquivo é só o fallback genérico de item `Pronto = false`, inalcançável para os itens do catálogo atual.
+- **`entryAction`**: item ROBUX não desbloqueado → `powerEvent:FireServer("ComprarPasse:" .. entry.Id)` (assassinos e sobreviventes); equipar continua pelos comandos `Skin:`/`Vitima:` de sempre. O ramo do Monstro ganhou a leitura do atributo certo do Green (`SkinVerdeDesbloqueada`) ao decidir se já está desbloqueado.
+- **Mirror (aba ITENS)**: o cadeado "🔒 TEMPORADA QUE VEM" **saiu** das duas variantes — sem desbloqueio, o botão é **"COMPRAR 1499 ROBUX"** e a ação manda `"ComprarPasse:Mirror"` (um passe só para as duas); desbloqueada, equipa/guarda pelo fluxo atual. Os `Detalhe` dos cards viraram "lendária"/"lendária - variante" (saiu o "temporada futura"). **Retrovisor mantém** o "🔒 TEMPORADA QUE VEM" e a Câmera mantém o progresso do evento. Como o servidor replica os atributos, o card vira EQUIPAR sozinho quando a concessão chega (a lista da LOJA e o INVENTÁRIO já observam esses atributos).
+- **Aba PRODUTOS continua "🔒 EM BREVE"**: DobroMoedas, ChanceMonstro, PacoteMoedas e VIP **não** tiveram passes/produtos criados — nada mudou neles.
+
+### Fluxo de compra completo
+1. Jogador abre a LOJA, vê "COMPRAR 499 ROBUX" no Hacker X1 e clica → cliente manda `ComprarPasse:HackerX1`.
+2. Servidor valida o Id, confere posse (atributo/API) e abre o prompt oficial de compra do Roblox.
+3. Compra confirmada → `PromptGamePassPurchaseFinished` concede o atributo na hora + parabéns → o card vira EQUIPAR e o item entra no INVENTÁRIO.
+4. Se ele comprar pelo site do Roblox (fora do jogo), na próxima entrada o `Passes.conferir` concede pela posse — a posse do passe é a fonte da verdade; o atributo salvo é a cópia local.
+
+### Verificação
+- `luau-compile` **completo** (não só parse) nos **11 arquivos .luau**: **todos sem nenhum CompileError** (incluindo a correção do estouro de registros descrita acima).
+- Greps de sanidade: os 7 pass IDs presentes na tabela do servidor; `ComprarPasse` nos dois arquivos (3 ocorrências em cada: comandos dos ramos Monstro/Sobrevivente/Mochila no cliente; ramo + referências no servidor); nenhum `showStatus` com "(em breve)" restante (só comentários históricos de changelog no topo do servidor); preços do cliente idênticos aos da tabela acima.
+- Cabeçalhos atualizados para **1.2.1**: servidor e `Lobby.client`.
+- **Limitação honesta: o jogo NÃO foi executado no Studio nesta entrega** — e compra de verdade **nem pode** ser testada no Studio (o Studio não processa compra real de passe; o prompt abre, mas a transação não é de verdade). A confirmação final é no **jogo publicado**: clicar COMPRAR num card premium, concluir/cancelar o prompt do Roblox, ver a concessão (ou o "já é seu" para quem comprou pelo site) e equipar o item.

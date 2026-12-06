@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - LOBBY (cliente)
--- VERSAO 1.2.0
+-- VERSAO 1.2.1
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Este arquivo cuida destas coisas do lobby/partida:
@@ -23,10 +23,14 @@
 --   evento de Natal), Retrovisor (moedinhas) e a Mirror
 --   Backpack de espelho (lendaria premium, branca/preta).
 --   TEMPORADAS (0.9.2): na Temporada 1 (Natal) so a
---   Camera esta ativa; Retrovisor e Mirror aparecem
---   como "TEMPORADA QUE VEM", com cadeado, sem compra
---   e sem equipar para jogador comum (testador usa
+--   Camera esta ativa; a Retrovisor aparece como
+--   "TEMPORADA QUE VEM", com cadeado, sem compra e
+--   sem equipar para jogador comum (testador usa
 --   normal; o servidor decide pelo atributo Testador).
+--   1.2.1: a Mirror SAIU da temporada futura -- o passe
+--   lendario dela foi criado e ela VENDE por Robux
+--   (botao COMPRAR no card; o servidor abre o prompt
+--   oficial e concede pela posse do passe).
 -- * Painel do LOGIN DIARIO DE NATAL: mostra os dias de
 --   login do evento, a recompensa de hoje e os DOIS
 --   progressos da Mochila Camera gratis (0.9.2):
@@ -454,11 +458,11 @@ local CATALOG = {
 	{ Id = "PalhacoDaNeblina", Aba = "Assassinos", Nome = "Palhaço da Neblina",
 		Categoria = "MOEDAS", Preco = 4000, Pronto = true, Tipo = "Monstro" },
 	{ Id = "VerdeNatalino", Aba = "Assassinos", Nome = "Green",
-		Categoria = "ROBUX", Pronto = true, Tipo = "Monstro" },
+		Categoria = "ROBUX", Preco = 199, Pronto = true, Tipo = "Monstro" },
 	{ Id = "OgroSombrio", Aba = "Assassinos", Nome = "Ogro Sombrio",
-		Categoria = "ROBUX", Pronto = true, Tipo = "Monstro" },
+		Categoria = "ROBUX", Preco = 299, Pronto = true, Tipo = "Monstro" },
 	{ Id = "HackerX1", Aba = "Assassinos", Nome = "Hacker X1",
-		Categoria = "ROBUX", Detalhe = "raro - 499 Robux", Pronto = true, Tipo = "Monstro" },
+		Categoria = "ROBUX", Preco = 499, Detalhe = "raro - 499 Robux", Pronto = true, Tipo = "Monstro" },
 	-- SOBREVIVENTES (0.9.2): TODAS as skins equipam de
 	-- verdade agora, cada uma com o seu PODER ESPECIAL
 	-- (o "⚡" no detalhe). O visual e simples (cores +
@@ -484,23 +488,25 @@ local CATALOG = {
 	{ Id = "Pirata", Aba = "Sobreviventes", Nome = "Pirata",
 		Categoria = "MOEDAS", Preco = 3000, Detalhe = "⚡ Mapa do Tesouro", Pronto = true, Tipo = "Sobrevivente" },
 	{ Id = "Astronauta", Aba = "Sobreviventes", Nome = "Astronauta",
-		Categoria = "ROBUX", Detalhe = "⚡ Pulo Lunar", Pronto = true, Tipo = "Sobrevivente" },
+		Categoria = "ROBUX", Preco = 99, Detalhe = "⚡ Pulo Lunar", Pronto = true, Tipo = "Sobrevivente" },
 	{ Id = "NinjaNeon", Aba = "Sobreviventes", Nome = "Ninja Neon",
-		Categoria = "ROBUX", Detalhe = "⚡ Fumaça", Pronto = true, Tipo = "Sobrevivente" },
+		Categoria = "ROBUX", Preco = 149, Detalhe = "⚡ Fumaça", Pronto = true, Tipo = "Sobrevivente" },
 	{ Id = "GuardiaoBranco", Aba = "Sobreviventes", Nome = "Guardião Branco",
-		Categoria = "ROBUX", Detalhe = "⚡ Investida do Escudo", Pronto = true, Tipo = "Sobrevivente" },
+		Categoria = "ROBUX", Preco = 199, Detalhe = "⚡ Investida do Escudo", Pronto = true, Tipo = "Sobrevivente" },
 	-- ITENS: as MOCHILAS classificadas (0.8). Uma equipada
 	-- por vez; todas dao a visao traseira (botao ESPELHO).
-	-- TEMPORADA 1 (0.9.2): so a Camera esta ativa;
-	-- Retrovisor e Mirror sao "TEMPORADA QUE VEM".
+	-- TEMPORADA 1 (0.9.2): so a Camera esta ativa e a
+	-- Retrovisor e "TEMPORADA QUE VEM". 1.2.1: a Mirror
+	-- vende por Robux (passe lendario unico para as duas
+	-- variantes) -- o cadeado de temporada dela acabou.
 	{ Id = "MochilaCamera", Aba = "Itens", Nome = "Mochila Câmera",
 		Categoria = "GRATIS", Detalhe = "evento: 12 dias de login + 3 partidas", Pronto = true, Tipo = "Mochila" },
 	{ Id = "MochilaRetrovisor", Aba = "Itens", Nome = "Mochila Retrovisor (telinha)",
 		Categoria = "MOEDAS", Preco = 5000, Detalhe = "temporada que vem", Pronto = true, Tipo = "Mochila" },
 	{ Id = "MirrorBranca", Aba = "Itens", Nome = "Mirror Backpack BRANCA",
-		Categoria = "ROBUX", Detalhe = "temporada futura - lendária", Pronto = true, Tipo = "Mochila" },
+		Categoria = "ROBUX", Preco = 1499, Detalhe = "lendária", Pronto = true, Tipo = "Mochila" },
 	{ Id = "MirrorPreta", Aba = "Itens", Nome = "Mirror Backpack PRETA",
-		Categoria = "ROBUX", Detalhe = "temporada futura - variante", Pronto = true, Tipo = "Mochila" },
+		Categoria = "ROBUX", Preco = 1499, Detalhe = "lendária - variante", Pronto = true, Tipo = "Mochila" },
 	-- PRODUTOS (0.9.2): passes e pacotes da loja. Por
 	-- enquanto EM BREVE de verdade: os passes/produtos
 	-- do Roblox ainda nao foram criados por Junior;
@@ -781,12 +787,14 @@ local function entryState(entry)
 			end
 			return entry.Preco .. " MOEDAS", false
 		end
-		-- ROBUX: premium ainda nao vende neste lancamento;
-		-- quem tiver o desbloqueio (teste) equipa normal.
+		-- ROBUX (1.2.1): premium VENDE de verdade pelo
+		-- passe do Roblox -- sem o desbloqueio, o botao
+		-- vira COMPRAR (o servidor abre o prompt oficial);
+		-- quem ja tem (passe ou concessao) equipa normal.
 		local unlocked = player:GetAttribute("Skin" .. entry.Id
 			.. "Desbloqueada") == true
 		if unlocked then return "EQUIPAR", true end
-		return "🔒 PREMIUM", false
+		return "COMPRAR " .. (entry.Preco or 0) .. " ROBUX", true
 	end
 	if not entry.Pronto then
 		if entry.Categoria == "ROBUX" then
@@ -818,7 +826,7 @@ local function entryState(entry)
 				return "COMPRAR " .. entry.Preco, true
 			end
 			return entry.Preco .. " MOEDAS", false
-		else -- ROBUX
+		else -- ROBUX (1.2.1): vende pelo passe do Roblox
 			local unlocked = player:GetAttribute("Skin" .. entry.Id .. "Desbloqueada") == true
 				or (entry.Id == "VerdeNatalino"
 					and player:GetAttribute("SkinVerdeDesbloqueada") == true)
@@ -826,21 +834,24 @@ local function entryState(entry)
 				if equippedSkin == entry.Id then return "✓ EQUIPADO", false end
 				return "EQUIPAR", true
 			end
-			return "🔒 PREMIUM", false
+			return "COMPRAR " .. (entry.Preco or 0) .. " ROBUX", true
 		end
 	elseif entry.Tipo == "Mochila" then
-		-- TEMPORADA 1 (0.9.2): Retrovisor e Mirror sao da
-		-- TEMPORADA QUE VEM: cadeado, sem compra e sem
-		-- equipar para jogador comum. Testador (atributo
-		-- Testador, ligado pelo servidor) usa como ja
-		-- estava. A Camera e a unica ativa nesta temporada.
-		if entry.Id ~= "MochilaCamera"
+		-- TEMPORADA 1 (0.9.2): a Retrovisor e da TEMPORADA
+		-- QUE VEM: cadeado, sem compra e sem equipar para
+		-- jogador comum (testador usa como ja estava).
+		-- 1.2.1: a Mirror SAIU desse cadeado -- o passe
+		-- lendario dela foi criado e ela vende por Robux
+		-- para todo mundo (o desbloqueio e o atributo
+		-- MirrorDesbloqueada, concedido pela posse do
+		-- passe). A Camera segue o fluxo do evento.
+		if entry.Id == "MochilaRetrovisor"
 			and player:GetAttribute("Testador") ~= true then
 			return "🔒 TEMPORADA QUE VEM", false
 		end
 		-- Cada mochila tem o seu desbloqueio (servidor confere):
 		-- Camera = evento (login + partidas); Retrovisor =
-		-- moedinhas; Mirror (branca/preta) = lendaria premium.
+		-- moedinhas; Mirror (branca/preta) = passe lendario.
 		local unlocked
 		if entry.Id == "MochilaCamera" then
 			unlocked = player:GetAttribute("MochilaCameraDesbloqueada") == true
@@ -866,7 +877,10 @@ local function entryState(entry)
 			end
 			return entry.Preco .. " MOEDAS", false
 		end
-		return "🔒 LENDÁRIA", false
+		-- Mirror (branca/preta): sem o desbloqueio, o
+		-- botao COMPRA o passe lendario (1.2.1) -- um
+		-- passe so cobre as duas variantes.
+		return "COMPRAR " .. (entry.Preco or 1499) .. " ROBUX", true
 	end
 	return "EM BREVE", false
 end
@@ -876,13 +890,25 @@ local function entryAction(entry)
 		local unlocked = player:GetAttribute("Skin" .. entry.Id .. "Desbloqueada") == true
 			or (entry.Id == "VampiraDaLua"
 				and player:GetAttribute("SkinVampiraDesbloqueada") == true)
-		if entry.Categoria == "MOEDAS" and not unlocked then
+			or (entry.Id == "VerdeNatalino"
+				and player:GetAttribute("SkinVerdeDesbloqueada") == true)
+		if entry.Categoria == "ROBUX" and not unlocked then
+			-- 1.2.1: compra de verdade pelo passe do Roblox
+			-- (o servidor valida e abre o prompt oficial).
+			powerEvent:FireServer("ComprarPasse:" .. entry.Id)
+		elseif entry.Categoria == "MOEDAS" and not unlocked then
 			powerEvent:FireServer("Comprar:" .. entry.Id)
 		else
 			powerEvent:FireServer("Skin:" .. entry.Id)
 		end
 	elseif entry.Tipo == "Mochila" then
-		if entry.Id == "MochilaRetrovisor"
+		if (entry.Id == "MirrorBranca" or entry.Id == "MirrorPreta")
+			and player:GetAttribute("MirrorDesbloqueada") ~= true then
+			-- 1.2.1: a Mirror compra pelo passe lendario
+			-- (o Id do comando e "Mirror": um passe so
+			-- cobre a branca e a preta).
+			powerEvent:FireServer("ComprarPasse:Mirror")
+		elseif entry.Id == "MochilaRetrovisor"
 			and player:GetAttribute("MochilaRetrovisorDesbloqueada") ~= true then
 			powerEvent:FireServer("Comprar:MochilaRetrovisor")
 		else
@@ -893,7 +919,10 @@ local function entryAction(entry)
 	elseif entry.Tipo == "Sobrevivente" then
 		local unlocked = player:GetAttribute("Skin" .. entry.Id
 			.. "Desbloqueada") == true
-		if entry.Categoria == "MOEDAS" and not unlocked then
+		if entry.Categoria == "ROBUX" and not unlocked then
+			-- 1.2.1: compra de verdade pelo passe do Roblox.
+			powerEvent:FireServer("ComprarPasse:" .. entry.Id)
+		elseif entry.Categoria == "MOEDAS" and not unlocked then
 			powerEvent:FireServer("Comprar:" .. entry.Id)
 		else
 			powerEvent:FireServer("Vitima:" .. entry.Id)
