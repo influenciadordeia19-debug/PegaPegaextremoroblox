@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - ANIMACOES PROPRIAS (cliente)
--- VERSAO 0.9.8
+-- VERSAO 0.9.9
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Pedido do filho de Junior: o jogo ganha ANIMACOES

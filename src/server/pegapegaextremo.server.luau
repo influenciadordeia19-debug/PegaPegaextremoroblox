@@ -1,7 +1,7 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO
 -- EXTREMO GAME BR SP
--- VERSAO 0.9.8
+-- VERSAO 0.9.9
 -- ServerScriptService
 -- ==========================================
 -- O que mudou na 0.3:
@@ -315,6 +315,35 @@
 --   luz suave dentro da bolha do ESCUDO TATICO e
 --   faiscas azuis quando o escudo BLOQUEIA um golpe.
 --   Detalhes na secao 0.9.8 do PROJETO.md.
+-- O que mudou na 0.9.9 (feedback do teste do filho):
+-- * TENSAO SEM LUZ VERMELHA: a vinheta vermelha de
+--   proximidade SAIU (cliente de Poderes). No lugar,
+--   um PISCA-PISCA DE NATAL em volta da tela do
+--   inocente: pisca devagar/fraco com o assassino
+--   longe e rapido/forte com ele perto. Os sons de
+--   tensao continuam como estavam (IDs vazios).
+-- * NOME E BARRA DE VIDA FORA DA CABECA DE TODOS:
+--   nenhum jogador mostra nome nem a barrinha de
+--   vida padrao do Roblox (vermelha/laranja) sobre
+--   a cabeca -- o assassino nao usa mais o nome
+--   atraves da parede para achar inocentes. A UNICA
+--   barra de vida do jogo e a da HUD. Quem aplica e
+--   a funcao hideNameAndHealthBar, em todo personagem
+--   que nasce (setupPlayer/CharacterAdded).
+-- * ARMARIO MELHORADO: (a) quem entra fica DE FRENTE
+--   para a porta, olhando reto (na 0.9.1 o alvo do
+--   olhar ficava no chao e o personagem inclinava
+--   de cara para baixo); (b) a porta ganhou uma
+--   FRESTA com veneziana na altura dos olhos, para
+--   espiar onde o assassino esta sem sair -- quem
+--   esta fora continua sem ver quem esta dentro
+--   (o escondido segue invisivel e sem nome);
+--   (c) o ASSASSINO agora pode ABRIR armarios com
+--   um prompt proprio ("Abrir", so ele ve): se tiver
+--   alguem dentro, o escondido e EXPULSO para a
+--   frente do armario e pode correr -- derrubar
+--   continua sendo so com o ATACAR, sem captura
+--   automatica na abertura. Detalhes no PROJETO.md.
 
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
@@ -3898,6 +3927,32 @@ local function processDailyLogin(player, saved)
 	end
 end
 
+-- ==========================================
+-- NOME E BARRA DE VIDA FORA DA CABECA (0.9.9)
+-- Pedido do filho: nada de nome de jogador flutuando
+-- sobre a cabeca (o assassino usava o nome visivel
+-- atraves das paredes para achar os inocentes) e
+-- nada da barrinha de vida padrao do Roblox
+-- (aquela que fica verde/amarela/vermelha) sobre a
+-- cabeca. A UNICA barra de vida do jogo e a da HUD,
+-- embaixo na tela. DisplayDistanceType.None apaga
+-- nome e barra para quem olha, de perto e de longe;
+-- HealthDisplayType.AlwaysOff e as distancias em 0
+-- sao o reforco, caso algo tente religar a barra.
+-- Aplicado em TODO personagem que nasce (lobby e
+-- partida, assassino e inocente), via CharacterAdded
+-- no setupPlayer, e reaplicado no setPlayerHiddenVisual.
+-- ==========================================
+local function hideNameAndHealthBar(character)
+	local humanoid = character
+		and character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then return end
+	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	humanoid.NameDisplayDistance = 0
+	humanoid.HealthDisplayDistance = 0
+end
+
 local function setupPlayer(player)
 	if not player:FindFirstChild("leaderstats") then
 		local stats = Instance.new("Folder")
@@ -4049,6 +4104,9 @@ local function setupPlayer(player)
 	player.CharacterAdded:Connect(function(character)
 		local root = character:WaitForChild("HumanoidRootPart", 10)
 		if not root then return end
+		-- 0.9.9: sem nome e sem barra de vida sobre a
+		-- cabeca, desde o nascimento do personagem.
+		hideNameAndHealthBar(character)
 		task.wait(0.2)
 
 		-- No lobby, quem tem a Mirror Backpack equipada ja
@@ -4081,6 +4139,9 @@ local function setupPlayer(player)
 	end)
 
 	if player.Character then
+		-- Personagem que ja existia quando o script
+		-- ligou: tambem sem nome/barra (0.9.9).
+		hideNameAndHealthBar(player.Character)
 		task.defer(function()
 			if player.Character and not roundActive then
 				player.Character:PivotTo(CFrame.new(lobbyPosition))
@@ -4844,20 +4905,48 @@ createGenerator(3, Vector3.new(20, 9, -82))
 --   armario protege, mas nao joga por ele.
 -- A porta abre/fecha com um giro rapido (efeito visual
 -- simples, sem som proprio por enquanto).
+-- Melhorias 0.9.9 (feedback do teste do filho):
+-- * DE FRENTE PARA A PORTA: quem entra fica virado
+--   para a porta, olhando RETO (a 0.9.1 mirava num
+--   ponto no chao e o personagem inclinava de cara
+--   para baixo); AutoRotate desligado enquanto esta
+--   escondido, para o comando de andar nao virar ele.
+-- * FRESTA PARA ESPIAR: a porta tem uma abertura
+--   horizontal com veneziana na altura dos olhos de
+--   quem esta dentro (geometria de verdade, nao e
+--   truque): da para ver a frente do armario e onde
+--   o assassino esta sem sair. Quem esta fora ve so
+--   a veneziana escura -- e o escondido continua
+--   invisivel e sem nome, como sempre.
+-- * ASSASSINO ABRE ARMARIOS: prompt proprio dele
+--   ("Abrir", so aparece na tela do assassino -- o
+--   cliente de Poderes filtra os prompts por papel).
+--   Com alguem dentro: o escondido e EXPULSO para a
+--   frente do armario, visivel e livre para correr
+--   (derrubar continua sendo so no ATACAR: abrir NAO
+--   captura ninguem). Vazio: a porta so abre e fecha.
 -- ==========================================
 local lockers = {}
 local toggleLocker -- declarado aqui, definido mais abaixo
+local monsterOpenLocker -- idem (0.9.9): assassino abrindo armario
 
 local function setLockerDoor(locker, open)
 	local target = open and math.rad(-105) or 0
 	task.spawn(function()
 		local steps = 6
 		for i = 1, steps do
-			if not locker.Door.Parent then return end
+			if not locker.Door or not locker.Door.Parent then return end
 			local angle = target * (i / steps)
-			locker.Door.CFrame = locker.Hinge
-				* CFrame.Angles(0, angle, 0)
-				* CFrame.new(locker.Width / 2 - 0.2, 0, 0)
+			-- A porta tem varias pecas desde a 0.9.9
+			-- (paineis, laterais da fresta e veneziana):
+			-- todas giram juntas em volta da dobradica,
+			-- cada uma pelo seu deslocamento guardado.
+			local hingeCF = locker.Hinge * CFrame.Angles(0, angle, 0)
+			for _, entry in ipairs(locker.DoorParts) do
+				if entry.Part.Parent then
+					entry.Part.CFrame = hingeCF * entry.Offset
+				end
+			end
 			if locker.Knob and locker.Knob.Parent then
 				locker.Knob.CFrame = locker.Hinge
 					* CFrame.Angles(0, angle, 0)
@@ -4892,18 +4981,59 @@ local function buildLocker(x, z, yaw)
 	local snow = lockerPart("NeveArmario", Vector3.new(width * 0.92, 0.5, depth * 0.9),
 		Vector3.new(0, height + 0.2, 0), SNOW, Enum.Material.Snow)
 	snow.CanCollide = false
-	-- Frisos de ventilacao escuros na parte de cima da porta
-	-- e um aviso discreto: e armario de se esconder mesmo.
-	local locker = { CF = cf, Width = width, Occupant = nil }
+	local locker = { CF = cf, Width = width, Occupant = nil, AbrirEm = 0 }
 
 	-- Porta: gira na dobradica da esquerda (Hinge guarda o
 	-- CFrame do eixo; a porta nasce fechada).
+	-- 0.9.9: a porta NAO e mais uma placa so. Ela tem
+	-- painel de baixo, painel de cima e, no meio, uma
+	-- FRESTA horizontal na altura dos olhos de quem esta
+	-- dentro (y ~4,45 a ~5,15), com duas laminazinhas
+	-- inclinadas (veneziana) nas bordas e laterais
+	-- fechando o vao. Pela fresta, o escondido espia a
+	-- frente do armario e ve o assassino chegando, sem
+	-- sair; quem esta fora ve so a veneziana escura.
+	-- Todas as pecas guardam o deslocamento em relacao a
+	-- dobradica (DoorParts) e giram juntas na abertura.
 	locker.Hinge = cf * CFrame.new(-width / 2 + 0.25, height / 2, -depth / 2)
-	local door = part("ArmarioPorta", Vector3.new(width - 0.4, height - 0.4, 0.35),
-		Vector3.new(x, height / 2, z), Color3.fromRGB(96, 44, 52),
-		Enum.Material.Metal)
-	door.CFrame = locker.Hinge * CFrame.new(width / 2 - 0.2, 0, 0)
+	local doorColor = Color3.fromRGB(96, 44, 52)
+	local lipColor = Color3.fromRGB(74, 34, 42)
+	locker.DoorParts = {}
+	local function doorPart(name, size, offset, color)
+		local p = part(name, size, Vector3.new(x, height / 2, z),
+			color, Enum.Material.Metal)
+		p.CFrame = locker.Hinge * offset
+		table.insert(locker.DoorParts, { Part = p, Offset = offset })
+		return p
+	end
+	-- Painel de baixo (a peca principal: segura os prompts).
+	local door = doorPart("ArmarioPorta",
+		Vector3.new(width - 0.4, 4.25, 0.35),
+		CFrame.new(width / 2 - 0.2, -2.425, 0), doorColor)
 	locker.Door = door
+	-- Painel de cima.
+	doorPart("ArmarioPortaCima",
+		Vector3.new(width - 0.4, 4.15, 0.35),
+		CFrame.new(width / 2 - 0.2, 2.475, 0), doorColor)
+	-- Laterais da fresta (fecham os lados do vao).
+	for _, sideX in ipairs({ 0.15, width - 0.55 }) do
+		doorPart("ArmarioPortaLado",
+			Vector3.new(0.3, 0.7, 0.35),
+			CFrame.new(sideX, 0.05, 0), doorColor)
+	end
+	-- Veneziana: lamina de baixo inclinada para fora em
+	-- cima, lamina de cima inclinada para fora embaixo --
+	-- um funilzinho que deixa o canal do meio livre na
+	-- altura dos olhos (~4,85) e quebra a vista reta de
+	-- quem olha de fora bem de frente.
+	doorPart("ArmarioVeneziana",
+		Vector3.new(width - 0.4, 0.5, 0.12),
+		CFrame.new(width / 2 - 0.2, -0.33, 0)
+			* CFrame.Angles(math.rad(-35), 0, 0), lipColor)
+	doorPart("ArmarioVeneziana",
+		Vector3.new(width - 0.4, 0.5, 0.12),
+		CFrame.new(width / 2 - 0.2, 0.53, 0)
+			* CFrame.Angles(math.rad(35), 0, 0), lipColor)
 	local knob = part("ArmarioMacaneta", Vector3.new(0.42, 0.42, 0.42),
 		Vector3.new(x, height / 2, z), GOLD_DULL, Enum.Material.Metal,
 		Enum.PartType.Ball)
@@ -4929,6 +5059,25 @@ local function buildLocker(x, z, yaw)
 		toggleLocker(locker, player)
 	end)
 
+	-- Prompt PROPRIO do assassino (0.9.9): "Abrir".
+	-- Ele existe na porta, mas so APARECE na tela de
+	-- quem e o MONSTRO -- o cliente de Poderes liga e
+	-- desliga os prompts por papel. Quem valida de
+	-- verdade e o servidor, em monsterOpenLocker.
+	local openPrompt = Instance.new("ProximityPrompt")
+	openPrompt.Name = "ArmarioAbrirPrompt"
+	openPrompt.ActionText = "Abrir"
+	openPrompt.ObjectText = "Armário"
+	openPrompt.HoldDuration = 0
+	openPrompt.MaxActivationDistance = 8
+	openPrompt.RequiresLineOfSight = false
+	openPrompt.Parent = door
+	locker.OpenPrompt = openPrompt
+
+	openPrompt.Triggered:Connect(function(player)
+		monsterOpenLocker(locker, player)
+	end)
+
 	table.insert(lockers, locker)
 	return locker
 end
@@ -4947,10 +5096,14 @@ local function setPlayerHiddenVisual(player, hidden)
 	end
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	if humanoid then
-		-- Sem nome nem barra de vida sobre a cabeca.
-		humanoid.DisplayDistanceType = hidden
-			and Enum.HumanoidDisplayDistanceType.None
-			or Enum.HumanoidDisplayDistanceType.Viewer
+		-- 0.9.9: nome e barra de vida ficam desligados
+		-- para TODOS o jogo inteiro (ver
+		-- hideNameAndHealthBar) -- escondido ou nao,
+		-- ninguem mostra nome nem barra sobre a cabeca.
+		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+		humanoid.NameDisplayDistance = 0
+		humanoid.HealthDisplayDistance = 0
 	end
 	player:SetAttribute("Escondido", hidden)
 end
@@ -4965,9 +5118,16 @@ local function exitLocker(player, toFront)
 	setLockerDoor(locker, true)
 	task.delay(0.45, function() setLockerDoor(locker, false) end)
 
-	local _, root = getHumanoid(player)
+	local humanoid, root = getHumanoid(player)
 	if root then
 		root.Anchored = false
+		-- 0.9.9: religa a rotacao automatica que o
+		-- enterLocker desligou para segurar o jogador
+		-- de frente para a porta (caido nao: a pose
+		-- dele e outra e quem cuida e o sistema de queda).
+		if humanoid and states[player] ~= "CAIDO" then
+			humanoid.AutoRotate = true
+		end
 		if toFront and player.Character then
 			local front = (locker.CF * CFrame.new(0, 0, -5)).Position
 			player.Character:PivotTo(CFrame.new(
@@ -4994,15 +5154,26 @@ local function enterLocker(locker, player)
 	setLockerDoor(locker, true)
 	task.delay(0.45, function() setLockerDoor(locker, false) end)
 
-	local _, root = getHumanoid(player)
+	local humanoid, root = getHumanoid(player)
 	if root and player.Character then
-		-- Dentro do armario, de frente para a porta.
+		-- Dentro do armario, DE FRENTE para a porta
+		-- (0.9.9): a mira fica na MESMA ALTURA do
+		-- personagem, para ele olhar RETO para a porta
+		-- e enxergar a fresta e o prompt de sair. Na
+		-- 0.9.1 o ponto de mira ficava no chao (y=0) e
+		-- o personagem inclinava o corpo inteiro de
+		-- cara para baixo, parecendo virado errado.
 		local inside = (locker.CF * CFrame.new(0, 0, 0.4)).Position
-		player.Character:PivotTo(CFrame.new(
-			Vector3.new(inside.X, 3.2, inside.Z),
-			(locker.CF * CFrame.new(0, 0, -5)).Position))
+		local pos = Vector3.new(inside.X, 3.2, inside.Z)
+		local doorPoint = (locker.CF * CFrame.new(0, 0, -5)).Position
+		player.Character:PivotTo(CFrame.new(pos,
+			Vector3.new(doorPoint.X, pos.Y, doorPoint.Z)))
 		root.AssemblyLinearVelocity = Vector3.zero
 		root.Anchored = true -- travado: nao anda nem cai
+		-- Sem rotacao automatica enquanto esta dentro:
+		-- apertar para andar nao vira o personagem
+		-- de costas para a porta.
+		if humanoid then humanoid.AutoRotate = false end
 	end
 	setPlayerHiddenVisual(player, true)
 	applySpeed(player)
@@ -5034,6 +5205,47 @@ toggleLocker = function(locker, player)
 	if not root then return end
 	if (root.Position - locker.CF.Position).Magnitude > 10 then return end
 	enterLocker(locker, player)
+end
+
+-- ==========================================
+-- ASSASSINO ABRINDO ARMARIO (0.9.9)
+-- O assassino usa o prompt proprio dele ("Abrir").
+-- Se tiver alguem escondido, o escondido e EXPULSO
+-- para a frente do armario (o exitLocker de sempre:
+-- abre a porta, devolve visibilidade e movimento e
+-- poe o jogador na frente, pronto para correr).
+-- Abrir NAO derruba ninguem: para pegar o expulso, o
+-- assassino precisa usar o ATACAR como qualquer
+-- outro golpe, com alcance, cone e recarga normais.
+-- Armario vazio: a porta so abre e fecha, sem efeito.
+-- Validacoes: rodada ativa, participante, papel
+-- MONSTRO, sem tontura, distancia conferida no
+-- servidor e um respiro de 1s por armario para nao
+-- virar maquina de abrir/fechar.
+-- ==========================================
+monsterOpenLocker = function(locker, player)
+	if not roundActive or not participants[player] then return end
+	if roles[player] ~= "MONSTRO" then return end
+	if isStunned(player) then return end -- tonto nao abre nada
+	local _, root = getHumanoid(player)
+	if not root then return end
+	if (root.Position - locker.CF.Position).Magnitude > 10 then return end
+	local now = os.clock()
+	if (locker.AbrirEm or 0) > now then return end
+	locker.AbrirEm = now + 1
+
+	local occupant = locker.Occupant
+	if occupant and hiddenIn[occupant] == locker then
+		-- Tinha alguem: expulsa para a frente do armario.
+		exitLocker(occupant, true)
+		showStatus(occupant, "O assassino abriu o armario! CORRE!")
+		showStatus(player, "Tinha alguem escondido ai!")
+	else
+		-- Vazio: abre, espia e fecha, sem efeito nenhum.
+		setLockerDoor(locker, true)
+		task.delay(0.8, function() setLockerDoor(locker, false) end)
+		showStatus(player, "Armario vazio...")
+	end
 end
 
 -- Seis armarios: paredes oeste/leste e fundos norte/sul,

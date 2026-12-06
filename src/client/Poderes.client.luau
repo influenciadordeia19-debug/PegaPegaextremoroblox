@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - PODERES (cliente)
--- VERSAO 0.9.8
+-- VERSAO 0.9.9
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Direcao de arte: TERROR de verdade, interface limpa e
@@ -47,11 +47,15 @@
 -- * TENSAO POR PROXIMIDADE: quando o assassino chega
 --   perto, o inocente sente o coracao acelerar: som de
 --   tensao/coracao (se tiver audio configurado, ver a
---   tabela CONFIG_SONS aqui embaixo) e uma VINHETA
---   VERMELHA PULSANTE nas bordas da tela, que aperta
---   conforme ele se aproxima. A vinheta funciona SEMPRE,
---   mesmo sem nenhum audio configurado. Volume contido,
---   nada de som alto nem estridente.
+--   tabela CONFIG_SONS aqui embaixo) e um PISCA-PISCA
+--   DE NATAL em volta da tela (0.9.9: a VINHETA
+--   VERMELHA da 0.9 SAIU, pedido do filho -- luz
+--   vermelha nas bordas nao combinava mais). As
+--   luzinhas piscam devagar e fracas com ele longe e
+--   rapido e fortes com ele perto. O pisca-pisca
+--   funciona SEMPRE, mesmo sem nenhum audio
+--   configurado. Volume contido, nada de som alto
+--   nem estridente.
 --
 -- Correcao 0.9.1 (teste do filho de Junior):
 -- * BOTAO ATACAR do assassino, DE VERDADE desta vez: a
@@ -84,8 +88,8 @@ local ATTACK_COOLDOWN = 1.2 -- recarga do golpe ATACAR, so para pintar o botao
 -- * Tensao: um fundo grave de suspense que sobe de volume.
 --
 -- COMO ESTA AGORA: os IDs estao VAZIOS (""), entao NENHUM
--- som toca e quem avisa da aproximacao e a VINHETA
--- VERMELHA nas bordas da tela (ela funciona sempre).
+-- som toca e quem avisa da aproximacao e o PISCA-PISCA
+-- DE NATAL em volta da tela (ele funciona sempre).
 -- Fizemos assim porque nao da para inventar ID de audio:
 -- ID errado nao toca nada ou toca outra coisa.
 --
@@ -121,47 +125,82 @@ gui.ResetOnSpawn = false
 gui.Parent = player:WaitForChild("PlayerGui")
 
 -- ==========================================
--- VINHETA VERMELHA DA TENSAO (0.9)
--- Quatro faixas vermelhas nas bordas da tela. Elas ficam
--- invisiveis com o assassino longe e vao aparecendo e
--- PULSANDO (no ritmo do "coracao") conforme ele chega
--- perto. E o aviso garantido da aproximacao: funciona
--- mesmo sem nenhum audio configurado na CONFIG_SONS.
+-- PISCA-PISCA DE TENSAO (0.9.9, no lugar da vinheta)
+-- Pedido do filho: NADA de luz vermelha nas bordas
+-- quando o assassino chega perto. No lugar, um
+-- PISCA-PISCA DE NATAL em volta da tela: luzinhas
+-- coloridas nas quatro bordas que piscam DEVAGAR e
+-- fracas com ele longe e RAPIDO e fortes com ele
+-- colado em voce. E o aviso garantido da aproximacao:
+-- funciona mesmo sem nenhum audio configurado na
+-- CONFIG_SONS. A atualizacao (ritmo/forca) fica no
+-- loop da tensao, mais abaixo neste arquivo.
+-- Sao 50 luzinhas (Frames redondinhos com UICorner),
+-- sem imagem externa: leve no celular.
 -- ==========================================
-local vignetteEdges = {}
-local function makeVignetteEdge(name, size, position)
-	local edge = Instance.new("Frame")
-	edge.Name = name
-	edge.Size = size
-	edge.Position = position
-	edge.BackgroundColor3 = Color3.fromRGB(178, 26, 34)
-	edge.BackgroundTransparency = 1 -- comeca invisivel
-	edge.BorderSizePixel = 0
-	edge.ZIndex = 5
-	edge.Parent = gui
-	table.insert(vignetteEdges, edge)
-	return edge
+local PISCA_CORES = {
+	Color3.fromRGB(255, 84, 84), -- vermelho natalino
+	Color3.fromRGB(96, 255, 138), -- verde
+	Color3.fromRGB(255, 205, 84), -- dourado
+	Color3.fromRGB(96, 178, 255), -- azul
+	Color3.fromRGB(255, 138, 216), -- rosa
+}
+local piscaGui = Instance.new("Frame")
+piscaGui.Name = "PiscaPiscaTensao"
+piscaGui.Size = UDim2.fromScale(1, 1)
+piscaGui.BackgroundTransparency = 1
+piscaGui.BorderSizePixel = 0
+piscaGui.Visible = false -- so aparece com tensao > 0
+piscaGui.ZIndex = 5
+piscaGui.Parent = gui
+
+local piscaLights = {}
+local function makePiscaLight(position, color)
+	local light = Instance.new("Frame")
+	light.Name = "Luzinha"
+	light.Size = UDim2.fromOffset(13, 13)
+	light.AnchorPoint = Vector2.new(0.5, 0.5)
+	light.Position = position
+	light.BackgroundColor3 = color
+	light.BackgroundTransparency = 1 -- comeca apagada
+	light.BorderSizePixel = 0
+	light.ZIndex = 6
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(1, 0) -- bolinha
+	corner.Parent = light
+	light.Parent = piscaGui
+	table.insert(piscaLights, light)
+	return light
 end
-makeVignetteEdge("VinhetaTopo",
-	UDim2.new(1, 0, 0, 52), UDim2.new(0, 0, 0, 0))
-makeVignetteEdge("VinhetaBaixo",
-	UDim2.new(1, 0, 0, 52), UDim2.new(0, 0, 1, -52))
-makeVignetteEdge("VinhetaEsquerda",
-	UDim2.new(0, 52, 1, 0), UDim2.new(0, 0, 0, 0))
-makeVignetteEdge("VinhetaDireita",
-	UDim2.new(0, 52, 1, 0), UDim2.new(1, -52, 0, 0))
+-- Topo e base: 16 luzinhas cada. Laterais: 9 cada.
+-- As cores alternam seguindo a lista, como um cordao
+-- de pisca-pisca de verdade.
+for i = 1, 16 do
+	local t = i / 17
+	makePiscaLight(UDim2.new(t, 0, 0, 10),
+		PISCA_CORES[(i - 1) % #PISCA_CORES + 1])
+	makePiscaLight(UDim2.new(t, 0, 1, -10),
+		PISCA_CORES[i % #PISCA_CORES + 1])
+end
+for i = 1, 9 do
+	local t = i / 10
+	makePiscaLight(UDim2.new(0, 10, t, 0),
+		PISCA_CORES[(i + 1) % #PISCA_CORES + 1])
+	makePiscaLight(UDim2.new(1, -10, t, 0),
+		PISCA_CORES[(i + 2) % #PISCA_CORES + 1])
+end
 
 -- ==========================================
 -- SONS DA TENSAO (0.9)
 -- Cria os dois sons em loop a partir da CONFIG_SONS.
 -- Se o ID estiver vazio ou nao carregar, o som fica
--- desligado e a vinheta acima continua avisando sozinha.
+-- desligado e o pisca-pisca acima continua avisando sozinho.
 -- ==========================================
 local SoundService = game:GetService("SoundService")
 
 local function makeTensionSound(configId)
 	if type(configId) ~= "string" or configId == "" then
-		return nil -- sem ID configurado: sem som, so vinheta
+		return nil -- sem ID configurado: sem som, so pisca-pisca
 	end
 	local sound = Instance.new("Sound")
 	sound.Name = "SomTensaoPegaPega"
@@ -183,7 +222,7 @@ local function setTensionSound(sound, volume, speed)
 		return
 	end
 	-- Audio que nao carregou (ID invalido/removido) nao
-	-- toca: a vinheta segue avisando sozinha.
+	-- toca: o pisca-pisca segue avisando sozinho.
 	if not sound.IsLoaded then return end
 	sound.Volume = volume
 	if speed then sound.PlaybackSpeed = speed end
@@ -530,8 +569,8 @@ refreshButtons()
 -- modo ASSISTIR usam camera propria (Scriptable/Custom)
 -- e, ao desligar, devolvem a camera para o Humanoid --
 -- ou seja, voltam sozinhos para esta terceira pessoa
--- normal. A TENSAO por proximidade (vinheta) continua
--- valendo igual em terceira pessoa.
+-- normal. A TENSAO por proximidade (pisca-pisca)
+-- continua valendo igual em terceira pessoa.
 -- ==========================================
 local function refreshCameraMode()
 	player.CameraMode = Enum.CameraMode.Classic
@@ -548,14 +587,16 @@ end)
 refreshCameraMode()
 
 -- ==========================================
--- TENSAO POR PROXIMIDADE (0.9)
+-- TENSAO POR PROXIMIDADE (0.9; visual novo na 0.9.9)
 -- So o INOCENTE sente: de tempos em tempos medimos a
 -- distancia ate o assassino e viramos um numero de 0 a 1
 -- (0 = longe/seguro, 1 = ele esta colado em voce). Esse
--- numero manda no volume/velocidade dos sons e na forca
--- da vinheta pulsante. Caido tambem sente (o assassino
--- rondando o resgate acelera o coracao). O assassino nao
--- recebe tensao nenhuma. Fora da partida, zera tudo.
+-- numero manda no volume/velocidade dos sons e no
+-- ritmo/forca do PISCA-PISCA em volta da tela (a
+-- vinheta vermelha saiu na 0.9.9). Caido tambem sente
+-- (o assassino rondando o resgate acelera o coracao).
+-- O assassino nao recebe tensao nenhuma. Fora da
+-- partida, zera tudo.
 -- ==========================================
 local tensionIntensity = 0 -- 0 a 1, suavizado (nao pula de uma vez)
 
@@ -599,7 +640,7 @@ task.spawn(function()
 	while true do
 		task.wait(0.15)
 		-- Suaviza: a tensao sobe e desce aos poucos, sem
-		-- tranco no som nem na vinheta.
+		-- tranco no som nem no pisca-pisca.
 		local target = tensionTarget()
 		tensionIntensity += (target - tensionIntensity) * 0.45
 		if tensionIntensity < 0.01 and target == 0 then
@@ -617,21 +658,31 @@ task.spawn(function()
 	end
 end)
 
--- A vinheta pulsa no "ritmo do coracao": quanto maior a
--- tensao, mais forte e mais rapida a pulsacao.
+-- O pisca-pisca acelera junto com o coracao: quanto
+-- maior a tensao, mais RAPIDO ele pisca e mais FORTE
+-- a luz. Longe: piscar lento (~1,2x/s) e fraquinho.
+-- Colado: piscar rapido (~6x/s) e aceso, impossivel
+-- de nao notar. Cada luzinha tem sua fase, entao o
+-- piscar "anda" pela borda em vez de piscar tudo
+-- junto -- igual a um cordao de Natal de verdade.
 RunService.RenderStepped:Connect(function()
 	if tensionIntensity <= 0 then
-		for _, edge in ipairs(vignetteEdges) do
-			edge.BackgroundTransparency = 1
-		end
+		piscaGui.Visible = false
 		return
 	end
-	local beatRate = 4 + tensionIntensity * 7 -- pulsos por segundo (aprox.)
-	local pulse = 0.55 + 0.45 * math.sin(os.clock() * beatRate * math.pi)
-	local alpha = (0.16 + 0.48 * tensionIntensity) * pulse
-	local transparency = math.clamp(1 - alpha, 0.35, 1)
-	for _, edge in ipairs(vignetteEdges) do
-		edge.BackgroundTransparency = transparency
+	piscaGui.Visible = true
+	local now = os.clock()
+	-- Piscadas por segundo: ~1,2 longe, ~6 colado.
+	local rate = 1.2 + tensionIntensity * 4.8
+	-- Forca geral da luz: 35% longe, 100% colado.
+	local strength = 0.35 + 0.65 * tensionIntensity
+	for i, light in ipairs(piscaLights) do
+		local wave = 0.5 + 0.5
+			* math.sin(now * rate * math.pi * 2 + i * 0.85)
+		local lit = wave * wave -- realca o aceso/apagado
+		light.BackgroundTransparency = 1 - strength * (0.15 + 0.85 * lit)
+		local size = 11 + 5 * lit -- a luzinha "incha" acesa
+		light.Size = UDim2.fromOffset(size, size)
 	end
 end)
 
@@ -817,7 +868,7 @@ powerEvent.OnClientEvent:Connect(function(action, duration)
 		-- FOCO CALMO (TEA) ou FUMACA (Ninja) NAO aparece.
 		-- COR (0.9.5): VERDE BEM CLARO, nao vermelho -- o filho
 		-- pediu porque ja tem vermelho demais no jogo (monstro,
-		-- vinheta, HUD). Verde claro tambem separa a visao do
+		-- HUD). Verde claro tambem separa a visao do
 		-- assassino da MARCA VERDE do caido? Nao: a marca do
 		-- caido e verde mais escuro e fica acesa o tempo todo
 		-- para os INOCENTES; esta aqui e verde-limao brilhante
@@ -868,9 +919,12 @@ end)
 
 -- ==========================================
 -- FUMACA DO NINJA (0.9.2): so o cliente do ASSASSINO
--- esconde quem esta com a fumaca ativa (corpo, nome e
--- barra somem da tela dele por 3s). LocalTransparency
--- e so local: para todo o resto, o ninja aparece normal.
+-- esconde quem esta com a fumaca ativa (o corpo some
+-- da tela dele por 3s). LocalTransparency e so local:
+-- para todo o resto, o ninja aparece normal.
+-- (0.9.9: nome e barra de vida ficam desligados para
+-- TODO MUNDO o jogo inteiro, direto no servidor --
+-- a fumaca nao precisa mais mexer no Humanoid.)
 -- ==========================================
 local fumacaApplied = {}
 task.spawn(function()
@@ -890,13 +944,10 @@ task.spawn(function()
 							part.Enabled = not hide
 						end
 					end
-					local humanoid = other.Character
-						:FindFirstChildOfClass("Humanoid")
-					if humanoid then
-						humanoid.DisplayDistanceType = if hide
-							then Enum.HumanoidDisplayDistanceType.None
-							else Enum.HumanoidDisplayDistanceType.Viewer
-					end
+					-- Nome/barra: desde a 0.9.9 ficam SEMPRE
+					-- desligados pelo servidor (ninguem ve
+					-- nome nem barra de ninguem), entao a
+					-- fumaca nao mexe mais no Humanoid.
 				end
 			end
 		end
@@ -988,6 +1039,12 @@ task.spawn(function()
 					-- esta escondido, para poder SAIR.
 					-- Assassino nao ve prompt de armario.
 					object.Enabled = canRepair
+				elseif object.Name == "ArmarioAbrirPrompt" then
+					-- Abrir armario (0.9.9): prompt PROPRIO
+					-- do assassino, para abrir e revelar quem
+					-- estiver escondido. So ele ve; inocente
+					-- nunca ve. O servidor confere de novo.
+					object.Enabled = role == "MONSTRO"
 				elseif object.Name == "GeradorPrompt" then
 					-- Nao religa gerador ja consertado: o servidor
 					-- marca o modelo e o prompt volta so na rodada
