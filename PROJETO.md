@@ -644,3 +644,24 @@ Conferido item a item no código de construção — **a 1.0 não descaracterizo
 - Comprar/equipar pelo **inventário** e ver a lista atualizar na hora.
 - Desempenho: as paredes invisíveis são 12 peças ancoradas e a rede de segurança é uma leitura de posição a cada 0,5s — impacto desprezível; conferir mesmo assim no celular.
 - Sintaxe: `luau-compile --only-parse` **OK nos 10 arquivos .luau**; cabeçalhos em **VERSAO 1.0.2** (o `src/shared/Missoes.luau` segue com o cabeçalho histórico dele). Nada subiu ao GitHub nesta etapa.
+
+## Versão 1.0.3 construída localmente em 06/12/2026 (ESCOLHA DE CÂMERA do jogador — pedido de Junior e do Theo)
+
+Única novidade da versão, sobre a 1.0.2, sem tocar em mais nada: o jogador escolhe a câmera.
+
+### Como funciona
+- **Padrão continua terceira pessoa** (`CameraMode Classic`, zoom 0,5–400), como decidido na 0.9.4. A primeira pessoa forçada da 0.9 **não** voltou: agora ela é **opção do jogador**.
+- **Botão na HUD** (`BotaoCamera`, script de Poderes): lateral direita, logo acima da pílula de MOEDAS (que fica acima do ESPELHO e dos botões de poder), mesmo estilo escuro dos demais botões, **sempre visível** (lobby e partida). O texto mostra o modo atual: **"📷 CÂMERA: 3ª"** ou **"📷 CÂMERA: 1ª"**. Clicar alterna na hora e pode voltar quando quiser.
+- **Atalho no PC: tecla C** — conferido contra todas as teclas já usadas (Q poderes/rasteira, E correr/especial, R glitch, F atacar, Shift correr, clique atacar): a C estava livre, sem conflito.
+- **Implementação:** variável local `cameraChoice` no cliente de Poderes (só da **sessão** — não salva em DataStore; entrou no jogo, começa em terceira). O `refreshCameraMode` que já existia passou a aplicar a escolha: `PRIMEIRA` → `LockFirstPerson` **só enquanto a escolha estiver ativa**; `TERCEIRA` → `Classic`. É o único ponto do código que escreve `CameraMode`.
+
+### Convivência com quem mais mexe na câmera
+- **ESPELHO (mochilas):** enquanto ligado, ele comanda a câmera em `Scriptable` a cada quadro, por cima de qualquer `CameraMode` — prioridade total dele. Ao desligar, o `stopMirror` devolve `CameraType Custom` com o Humanoid do próprio jogador, e quem volta a valer é o `CameraMode` = **a escolha salva do jogador** (se ele estava em 1ª, volta para 1ª; não cai num padrão fixo). Nenhuma mudança foi necessária no código do espelho; só um comentário registrando isso.
+- **ASSISTIR (espectador):** assistir em 1ª grudaria a câmera na cabeça do jogador assistido, sem órbita. Então, ao começar a assistir, o script do Lobby liga o atributo **`Assistindo`** no jogador; o `refreshCameraMode` lê esse atributo e segura `Classic` **temporariamente**. Ao sair (botão SAIR, fim da rodada ou entrar na partida), o `stopSpectating` desliga o atributo e a escolha do jogador é reaplicada na hora, pelo sinal de mudança do atributo.
+- **Roleta e abertura cinematográfica:** só desenham telas por cima (a tela preta da abertura); nenhum dos dois toca na câmera, então não brigam com a escolha — conferido no código da Roleta (nenhum uso de `CurrentCamera`/`CameraType` lá).
+
+### Limitações e o que conferir no próximo teste (Studio)
+- Trocar de câmera pelo botão e pela tecla C, no lobby e no meio da partida, nos dois sentidos.
+- Em 1ª pessoa: ligar e desligar o ESPELHO na partida (tem que voltar para 1ª ao desligar) e entrar/sair do ASSISTIR no lobby (durante o assistir, órbita em 3ª em volta do assistido; ao sair, volta para 1ª).
+- Em 1ª pessoa, o corpo do próprio personagem some da tela (comportamento normal do Roblox em `LockFirstPerson`) — conferir se o Theo gosta de jogar assim antes de divulgar a opção.
+- Sintaxe: `luau-compile --only-parse` **OK nos 10 arquivos .luau**; cabeçalhos em **VERSAO 1.0.3** (o `src/shared/Missoes.luau` segue com o cabeçalho histórico dele). Nada subiu ao GitHub nesta etapa. O jogo não foi executado; a troca de câmera só se confirma no Studio.

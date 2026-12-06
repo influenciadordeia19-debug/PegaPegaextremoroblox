@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - MISSOES (cliente)
--- VERSAO 1.0.2
+-- VERSAO 1.0.3
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Direcao de arte: TERROR de verdade. Interface limpa,

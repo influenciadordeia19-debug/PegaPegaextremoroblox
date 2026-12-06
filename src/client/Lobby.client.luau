@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - LOBBY (cliente)
--- VERSAO 1.0.2
+-- VERSAO 1.0.3
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Este arquivo cuida destas coisas do lobby/partida:
@@ -266,6 +266,10 @@ end
 local function stopSpectating()
 	spectating = false
 	specBar.Visible = false
+	-- 1.0.3: avisa o script de Poderes que o ASSISTIR
+	-- acabou; ele reaplica a ESCOLHA DE CAMERA do
+	-- jogador (terceira ou primeira) na hora.
+	player:SetAttribute("Assistindo", false)
 	local camera = Workspace.CurrentCamera
 	local character = player.Character
 	local humanoid = character
@@ -312,6 +316,14 @@ watchButton.MouseButton1Click:Connect(function()
 	spectating = true
 	spectateIndex = 1
 	specBar.Visible = true
+	-- 1.0.3: enquanto assiste, o script de Poderes segura
+	-- a camera em terceira pessoa (orbita livre em volta
+	-- de quem esta sendo assistido), mesmo se a escolha
+	-- do jogador for primeira pessoa. Ao sair (SAIR,
+	-- fim da rodada ou entrar na partida), o
+	-- stopSpectating desliga este atributo e a escolha
+	-- volta a valer.
+	player:SetAttribute("Assistindo", true)
 	applySpectate()
 end)
 
@@ -1587,6 +1599,11 @@ stroke(mirrorButton, BLUE, 2)
 local function stopMirror()
 	mirrorOn = false
 	mirrorButton.Text = "🪞 ESPELHO"
+	-- 1.0.3: devolver CameraType Custom + o proprio
+	-- Humanoid faz o CameraMode valer de novo -- e o
+	-- CameraMode e a ESCOLHA DE CAMERA do jogador
+	-- (terceira ou primeira, script de Poderes). Nada
+	-- muda aqui: o espelho ja devolvia do jeito certo.
 	local camera = Workspace.CurrentCamera
 	local character = player.Character
 	local humanoid = character

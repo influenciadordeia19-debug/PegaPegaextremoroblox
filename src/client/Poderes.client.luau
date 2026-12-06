@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - PODERES (cliente)
--- VERSAO 1.0.2
+-- VERSAO 1.0.3
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Direcao de arte: TERROR de verdade, interface limpa e
@@ -44,6 +44,14 @@
 --   Detalhes na secao da camera, mais abaixo neste arquivo.
 --   O botao ESPELHO (visao traseira) e o modo ASSISTIR
 --   continuam funcionando do mesmo jeito.
+-- * ESCOLHA DE CAMERA (1.0.3, pedido de Junior e do Theo):
+--   a terceira pessoa continua sendo o PADRAO, mas agora
+--   o JOGADOR escolhe: botao "CAMERA: 3a/1a" na HUD (ou a
+--   tecla C no PC) alterna para PRIMEIRA PESSOA quando
+--   ele quiser, no lobby ou na partida, e volta quando
+--   quiser. A escolha vale so para a sessao (nao salva).
+--   ESPELHO e ASSISTIR mandam na camera enquanto estao
+--   ligados e, ao desligar, devolvem a ESCOLHA do jogador.
 -- * TENSAO POR PROXIMIDADE: quando o assassino chega
 --   perto, o inocente sente o coracao acelerar: som de
 --   tensao/coracao (se tiver audio configurado, ver a
@@ -592,25 +600,50 @@ player:GetAttributeChangedSignal("TesteTipo"):Connect(refreshButtons)
 refreshButtons()
 
 -- ==========================================
--- CAMERA EM TERCEIRA PESSOA EM TUDO (0.9.4)
--- Decisao de Junior depois do teste: a PRIMEIRA PESSOA
--- da 0.9 (LockFirstPerson na partida, zoom travado em
--- 0,5) ficou RUIM de jogar, entao foi DESFEITA. Agora
--- vale o comportamento PADRAO do Roblox em todo lugar
--- (lobby E partida): CameraMode Classic e zoom liberado
--- nos limites normais (minimo e maximo padrao do Roblox,
--- 0,5 e 400), sem trava nenhuma. Esta funcao existe so
--- para GARANTIR esse estado: se alguma versao antiga
--- deixou a camera travada, ela destrava na hora.
--- O botao ESPELHO (visao traseira das mochilas) e o
--- modo ASSISTIR usam camera propria (Scriptable/Custom)
--- e, ao desligar, devolvem a camera para o Humanoid --
--- ou seja, voltam sozinhos para esta terceira pessoa
--- normal. A TENSAO por proximidade (pisca-pisca)
--- continua valendo igual em terceira pessoa.
+-- CAMERA: TERCEIRA PESSOA PADRAO + ESCOLHA DO
+-- JOGADOR (0.9.4; escolha nova na 1.0.3)
+-- Historico: na 0.9 a camera era travada em PRIMEIRA
+-- PESSOA na partida e ficou RUIM de jogar; na 0.9.4
+-- Junior desfez isso e tudo virou TERCEIRA PESSOA
+-- (CameraMode Classic, zoom liberado de 0,5 a 400).
+-- Na 1.0.3, pedido de Junior e do Theo: a terceira
+-- pessoa continua o PADRAO, mas o jogador pode trocar
+-- para PRIMEIRA PESSOA quando quiser (botao na HUD ou
+-- tecla C), no lobby ou na partida, e voltar na hora.
+-- A escolha e so da SESSAO: variavel local, nao salva
+-- em DataStore; entrou no jogo, comeca em terceira.
+--
+-- Quem mais mexe na camera e como convive:
+-- * ESPELHO (script do Lobby): enquanto ligado, ele
+--   comanda a camera em modo Scriptable a cada quadro,
+--   por cima de qualquer CameraMode. Ao desligar, ele
+--   devolve CameraType Custom com o Humanoid do proprio
+--   jogador -- e ai quem vale de novo e o CameraMode,
+--   ou seja, a ESCOLHA SALVA aqui (nao um padrao fixo).
+-- * ASSISTIR (script do Lobby): espectador precisa de
+--   orbita livre em volta do jogador assistido; em
+--   primeira pessoa o Roblox grudaria a camera na
+--   cabeca DELE. Por isso, enquanto assiste, o Lobby
+--   liga o atributo "Assistindo" e aqui a camera fica
+--   em Classic TEMPORARIO; ao sair do assistir, o
+--   atributo desliga e esta funcao reaplica a escolha.
+-- * ROLETA e ABERTURA (script da Roleta): so desenham
+--   telas por cima (a tela preta da abertura); nao tocam
+--   na camera, entao nao brigam com a escolha.
+-- A TENSAO por proximidade (pisca-pisca) continua
+-- valendo igual nos dois modos.
 -- ==========================================
+local cameraChoice = "TERCEIRA" -- "TERCEIRA" ou "PRIMEIRA"
+
 local function refreshCameraMode()
-	player.CameraMode = Enum.CameraMode.Classic
+	if player:GetAttribute("Assistindo") == true then
+		-- ASSISTIR tem prioridade temporaria (ver acima).
+		player.CameraMode = Enum.CameraMode.Classic
+	else
+		player.CameraMode = if cameraChoice == "PRIMEIRA"
+			then Enum.CameraMode.LockFirstPerson
+			else Enum.CameraMode.Classic
+	end
 	player.CameraMinZoomDistance = 0.5
 	player.CameraMaxZoomDistance = 400
 end
@@ -618,10 +651,58 @@ end
 player:GetAttributeChangedSignal("EmPartida"):Connect(refreshCameraMode)
 player:GetAttributeChangedSignal("Estado"):Connect(refreshCameraMode)
 player:GetAttributeChangedSignal("Papel"):Connect(refreshCameraMode)
+player:GetAttributeChangedSignal("Assistindo"):Connect(refreshCameraMode)
 player.CharacterAdded:Connect(function()
 	task.defer(refreshCameraMode)
 end)
 refreshCameraMode()
+
+-- BOTAO DA CAMERA (1.0.3): fica na lateral direita, logo
+-- acima da pilula de MOEDAS (que fica acima do ESPELHO
+-- e dos botoes de poder), no mesmo estilo escuro da HUD.
+-- Visivel SEMPRE (lobby e partida), porque a troca vale
+-- nos dois. O texto mostra o modo ATUAL: "CAMERA: 3a"
+-- ou "CAMERA: 1a". No PC, a tecla C faz o mesmo (a C
+-- nao era usada por nenhum poder: Q/E/R/F/Shift sao os
+-- que ja existiam).
+local cameraButton = Instance.new("TextButton")
+cameraButton.Name = "BotaoCamera"
+cameraButton.Size = UDim2.new(0, 150, 0, 40)
+cameraButton.AnchorPoint = Vector2.new(1, 1)
+cameraButton.Position = UDim2.new(1, -10, 1, -296)
+cameraButton.BackgroundColor3 = Color3.fromRGB(16, 14, 20)
+cameraButton.BackgroundTransparency = 0.12
+cameraButton.TextColor3 = Color3.fromRGB(238, 232, 222)
+cameraButton.TextStrokeTransparency = 0.35
+cameraButton.Font = Enum.Font.GothamBlack
+cameraButton.TextSize = 13
+cameraButton.AutoButtonColor = true
+cameraButton.Visible = true
+cameraButton.Parent = gui
+local cameraCorner = Instance.new("UICorner")
+cameraCorner.CornerRadius = UDim.new(0, 9)
+cameraCorner.Parent = cameraButton
+local cameraStroke = Instance.new("UIStroke")
+cameraStroke.Color = Color3.fromRGB(120, 200, 255)
+cameraStroke.Thickness = 2
+cameraStroke.Parent = cameraButton
+
+local function refreshCameraButton()
+	cameraButton.Text = if cameraChoice == "PRIMEIRA"
+		then "📷 CÂMERA: 1ª"
+		else "📷 CÂMERA: 3ª"
+end
+
+local function toggleCameraChoice()
+	cameraChoice = if cameraChoice == "PRIMEIRA"
+		then "TERCEIRA"
+		else "PRIMEIRA"
+	refreshCameraButton()
+	refreshCameraMode()
+end
+
+cameraButton.MouseButton1Click:Connect(toggleCameraChoice)
+refreshCameraButton()
 
 -- ==========================================
 -- TENSAO POR PROXIMIDADE (0.9; visual novo na 0.9.9)
@@ -814,6 +895,13 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	-- como gameProcessed e nao duplica o golpe).
 	if input.UserInputType == Enum.UserInputType.MouseButton1 then
 		tryAttack()
+		return
+	end
+	-- Tecla C (1.0.3): alterna a ESCOLHA DE CAMERA
+	-- (terceira <-> primeira pessoa). A C nao era usada
+	-- por nenhum poder, entao nao ha conflito.
+	if input.KeyCode == Enum.KeyCode.C then
+		toggleCameraChoice()
 		return
 	end
 	if effectiveRole() == "MONSTRO" then

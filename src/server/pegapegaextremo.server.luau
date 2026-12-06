@@ -1,7 +1,7 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO
 -- EXTREMO GAME BR SP
--- VERSAO 1.0.2
+-- VERSAO 1.0.3
 -- ServerScriptService
 -- ==========================================
 -- O que mudou na 0.3:
