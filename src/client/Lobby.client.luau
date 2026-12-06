@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - LOBBY (cliente)
--- VERSAO 1.0.10
+-- VERSAO 1.1.0
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Este arquivo cuida destas coisas do lobby/partida:
@@ -937,7 +937,10 @@ local PREVIA_CORES = {
 	EspantalhoDaColheita = { Color3.fromRGB(122, 94, 58), Color3.fromRGB(84, 66, 44), Color3.fromRGB(216, 178, 120) },
 	VampiraDaLua = { Color3.fromRGB(52, 40, 66), Color3.fromRGB(30, 26, 40), Color3.fromRGB(238, 230, 238) },
 	PalhacoDaNeblina = { Color3.fromRGB(88, 76, 104), Color3.fromRGB(58, 50, 74), Color3.fromRGB(226, 220, 238) },
-	VerdeNatalino = { Color3.fromRGB(38, 116, 58), Color3.fromRGB(30, 84, 44), Color3.fromRGB(240, 205, 160) },
+	-- 1.1.0: a "pele" do Green virou VERDE de criatura
+	-- (antes era pele humana e ele lia como um duende
+	-- comum; no poster ele e o monstro verde de Natal).
+	VerdeNatalino = { Color3.fromRGB(38, 116, 58), Color3.fromRGB(30, 84, 44), Color3.fromRGB(110, 190, 105) },
 	OgroSombrio = { Color3.fromRGB(56, 64, 54), Color3.fromRGB(40, 44, 40), Color3.fromRGB(120, 128, 112) },
 	HackerX1 = { Color3.fromRGB(52, 220, 110), Color3.fromRGB(14, 16, 14), Color3.fromRGB(20, 22, 20) },
 	Sobrevivente = { Color3.fromRGB(90, 100, 120), Color3.fromRGB(52, 56, 68), Color3.fromRGB(240, 205, 160) },
@@ -969,7 +972,13 @@ local function montarBoneco(viewport, id, deCostas)
 	-- neon nas telinhas/luzes, metal nas pecas duras):
 	-- era tudo plastico fosco, por isso a familia achou
 	-- "tudo quadradao, sem imagem de nada".
-	viewport.Ambient = Color3.fromRGB(230, 230, 240)
+	-- 1.1.0: passada de BELEZA da vitrine -- ambiente no
+	-- maximo da clareza util e boneco reconstruido com
+	-- proporcoes por personagem, rosto (olhos/boca),
+	-- sapatos, maos, sombra no chao e as pecas de
+	-- assinatura completas (foice montada pedaco a
+	-- pedaco, martelo, bengala, clava, espadas...).
+	viewport.Ambient = Color3.fromRGB(240, 240, 248)
 	viewport.LightColor = Color3.fromRGB(255, 248, 235)
 	viewport.LightDirection = Vector3.new(-0.5, -0.9, -0.85)
 	local world = Instance.new("WorldModel")
@@ -1000,78 +1009,528 @@ local function montarBoneco(viewport, id, deCostas)
 	end
 	local GIRO_DEITADO = CFrame.Angles(0, 0, math.rad(90))
 	local GIRO_FRENTE = CFrame.Angles(0, math.rad(90), 0)
-	-- Corpo base: pernas, tronco, bracos, cabeca.
-	pecinha("PernaE", Vector3.new(0.55, 2, 0.55), Vector3.new(-0.3, -2, 0), calca)
-	pecinha("PernaD", Vector3.new(0.55, 2, 0.55), Vector3.new(0.3, -2, 0), calca)
-	local torso = pecinha("Torso", Vector3.new(2, 2, 1), Vector3.new(0, 0, 0), camisa)
-	pecinha("BracoE", Vector3.new(0.55, 2, 0.55), Vector3.new(-1.3, 0, 0), camisa)
-	pecinha("BracoD", Vector3.new(0.55, 2, 0.55), Vector3.new(1.3, 0, 0), camisa)
-	pecinha("Cabeca", Vector3.new(1.25, 1.25, 1.25), Vector3.new(0, 1.65, 0), pele)
+	-- 1.1.0: PROPORCOES por personagem. Antes todo mundo
+	-- saia do mesmo molde (tronco 2 de largura, cabeca
+	-- 1,25): o Ogro so crescia na escala geral e o
+	-- Espantalho tinha a mesma largura do Militar. Agora
+	-- o molde muda: Ogro largo e de cabeca maior,
+	-- Espantalho estreito, Vampira esguia, Palhaco
+	-- levemente largo. Os ramos de assinatura usam as
+	-- variaveis daqui (bracoX, faceZ, cabTam, largTorso)
+	-- em vez de numeros soltos, para a arma cair sempre
+	-- na mao e o detalhe do rosto sempre na cara.
+	local largTorso = 2
+	local grosMembro = 0.55
+	if id == "OgroSombrio" then
+		largTorso = 2.5
+		grosMembro = 0.72
+	elseif id == "EspantalhoDaColheita" then
+		largTorso = 1.8
+	elseif id == "VampiraDaLua" then
+		largTorso = 1.85
+	elseif id == "PalhacoDaNeblina" then
+		largTorso = 2.15
+	end
+	local bracoX = largTorso / 2 + grosMembro / 2 + 0.04
+	local cabTam = if id == "OgroSombrio" then 1.45 else 1.25
+	local faceZ = cabTam / 2 + 0.03
+	local corSapato = Color3.fromRGB(30, 30, 36)
+	-- Sombra macia no chao do cartao: sem ela o boneco
+	-- "flutuava" no fundo liso do ViewportFrame.
+	local sombra = pecinha("Sombra", Vector3.new(0.08, 3.6, 3.6),
+		Vector3.new(0, -3.3, 0), Color3.fromRGB(18, 16, 26),
+		Enum.PartType.Cylinder, GIRO_DEITADO)
+	sombra.Transparency = 0.4
+	-- Corpo base: pernas, sapatos, tronco, bracos,
+	-- maos e cabeca (1.1.0: ganhou sapato e mao -- o
+	-- boneco antigo terminava em "toco" nos pes e nas
+	-- pontas dos bracos, metade do ar de quadradao).
+	pecinha("PernaE", Vector3.new(grosMembro + 0.03, 2, grosMembro + 0.03),
+		Vector3.new(-0.31, -2, 0), calca)
+	pecinha("PernaD", Vector3.new(grosMembro + 0.03, 2, grosMembro + 0.03),
+		Vector3.new(0.31, -2, 0), calca)
+	pecinha("SapatoE", Vector3.new(0.74, 0.34, 1.05),
+		Vector3.new(-0.31, -3.06, 0.1), corSapato)
+	pecinha("SapatoD", Vector3.new(0.74, 0.34, 1.05),
+		Vector3.new(0.31, -3.06, 0.1), corSapato)
+	local torso = pecinha("Torso", Vector3.new(largTorso, 2, 1),
+		Vector3.new(0, 0, 0), camisa)
+	pecinha("BracoE", Vector3.new(grosMembro, 2, grosMembro),
+		Vector3.new(-bracoX, 0, 0), camisa)
+	pecinha("BracoD", Vector3.new(grosMembro, 2, grosMembro),
+		Vector3.new(bracoX, 0, 0), camisa)
+	pecinha("MaoE", Vector3.new(0.5, 0.5, 0.5),
+		Vector3.new(-bracoX, -1.22, 0), pele)
+	pecinha("MaoD", Vector3.new(0.5, 0.5, 0.5),
+		Vector3.new(bracoX, -1.22, 0), pele)
+	pecinha("Cabeca", Vector3.new(cabTam, cabTam, cabTam),
+		Vector3.new(0, 1.65, 0), pele)
+	-- Rosto dos SOBREVIVENTES (e do boneco das
+	-- mochilas): olhinhos e boca simples. Os MONSTROS
+	-- nao usam este rosto -- cada um ganha o dele no
+	-- ramo proprio (olho brilhando, presas, costura,
+	-- mascara...), que e o que vende o terror.
+	local MONSTRO_PREVIA = {
+		MascaradoDoLago = true, EspantalhoDaColheita = true,
+		VampiraDaLua = true, PalhacoDaNeblina = true,
+		VerdeNatalino = true, OgroSombrio = true,
+		HackerX1 = true,
+	}
+	if not MONSTRO_PREVIA[id] then
+		pecinha("OlhoE", Vector3.new(0.15, 0.22, 0.06),
+			Vector3.new(-0.27, 1.78, faceZ), Color3.fromRGB(32, 28, 32))
+		pecinha("OlhoD", Vector3.new(0.15, 0.22, 0.06),
+			Vector3.new(0.27, 1.78, faceZ), Color3.fromRGB(32, 28, 32))
+		pecinha("Boca", Vector3.new(0.36, 0.07, 0.05),
+			Vector3.new(0, 1.4, faceZ), Color3.fromRGB(120, 84, 76))
+	end
+	-- FOICE montada de verdade (1.1.0): cabo de madeira
+	-- na mao direita e a lamina em ARCO de 5 pedacos de
+	-- metal, curvando para a frente -- a foice antiga do
+	-- Mascarado nem existia na previa e a do Espantalho
+	-- era um ramo solto. tam = tamanho (Espantalho 1,3).
+	local function foicePrevia(tam, corCabo, corLam)
+		local hx = bracoX + 0.34
+		pecinha("FoiceCabo", Vector3.new(3.7 * tam, 0.3, 0.3),
+			Vector3.new(hx, -0.05, 0.18), corCabo,
+			Enum.PartType.Cylinder, GIRO_DEITADO, Enum.Material.Wood)
+		local topoY = -0.05 + 1.85 * tam
+		local r = 1.05 * tam
+		for k = 0, 4 do
+			local theta = math.rad(90 - k * 17)
+			pecinha("FoiceLam", Vector3.new(0.07, 0.2, 0.62 * tam),
+				Vector3.new(hx, topoY - r + math.sin(theta) * r,
+					0.18 + math.cos(theta) * r),
+				corLam, nil, CFrame.Angles(-(theta + math.rad(90)), 0, 0),
+				Enum.Material.Metal)
+		end
+		pecinha("FoiceColar", Vector3.new(0.36, 0.22, 0.36),
+			Vector3.new(hx, topoY - 0.12, 0.18), corLam,
+			nil, nil, Enum.Material.Metal)
+	end
+	-- ESPADA de cavaleiro na mao direita, ponta para
+	-- baixo (Anjo e Guardiao dividem o ajudante).
+	local function espadaPrevia(corLam, corGuarda)
+		local hx = bracoX + 0.3
+		pecinha("EspadaPunho", Vector3.new(0.11, 0.42, 0.11),
+			Vector3.new(hx, -1.32, 0.1), Color3.fromRGB(40, 32, 26))
+		pecinha("EspadaGuarda", Vector3.new(0.36, 0.1, 0.32),
+			Vector3.new(hx, -1.58, 0.1), corGuarda,
+			nil, nil, Enum.Material.Metal)
+		pecinha("EspadaLam", Vector3.new(0.09, 1.55, 0.24),
+			Vector3.new(hx, -2.4, 0.1), corLam,
+			nil, nil, Enum.Material.Metal)
+	end
 	-- Pecas de assinatura da previa (as mesmas da skin).
 	if id == "MascaradoDoLago" then
+		-- 1.1.0: capuz atras da mascara, olhos furados na
+		-- propria mascara, cinto e a FOICE COMPLETA na mao
+		-- (a previa antiga era so uma plaquinha branca).
+		pecinha("CapuzTopo", Vector3.new(1.52, 0.72, 1.52),
+			Vector3.new(0, 2.14, -0.08), Color3.fromRGB(40, 44, 52))
+		pecinha("CapuzCostas", Vector3.new(1.42, 1.25, 0.25),
+			Vector3.new(0, 1.48, -0.72), Color3.fromRGB(40, 44, 52))
 		pecinha("Mascara", Vector3.new(0.95, 1.05, 0.12),
-			Vector3.new(0, 1.65, 0.68), Color3.fromRGB(238, 234, 226))
+			Vector3.new(0, 1.68, faceZ + 0.03), Color3.fromRGB(238, 234, 226))
+		pecinha("MascaraOlhoE", Vector3.new(0.16, 0.2, 0.05),
+			Vector3.new(-0.24, 1.8, faceZ + 0.11), Color3.fromRGB(18, 16, 20))
+		pecinha("MascaraOlhoD", Vector3.new(0.16, 0.2, 0.05),
+			Vector3.new(0.24, 1.8, faceZ + 0.11), Color3.fromRGB(18, 16, 20))
+		pecinha("MascaraBoca", Vector3.new(0.4, 0.06, 0.05),
+			Vector3.new(0, 1.44, faceZ + 0.11), Color3.fromRGB(18, 16, 20))
+		pecinha("MascaraTiraE", Vector3.new(0.06, 0.14, 0.8),
+			Vector3.new(-0.66, 1.8, 0), Color3.fromRGB(60, 50, 44))
+		pecinha("MascaraTiraD", Vector3.new(0.06, 0.14, 0.8),
+			Vector3.new(0.66, 1.8, 0), Color3.fromRGB(60, 50, 44))
+		pecinha("Cinto", Vector3.new(largTorso + 0.06, 0.28, 1.06),
+			Vector3.new(0, -0.85, 0), Color3.fromRGB(30, 30, 36))
+		foicePrevia(1, Color3.fromRGB(70, 54, 40),
+			Color3.fromRGB(198, 204, 214))
 	elseif id == "EspantalhoDaColheita" then
-		pecinha("ChapeuAba", Vector3.new(0.18, 1.9, 1.9),
-			Vector3.new(0, 2.36, 0), Color3.fromRGB(150, 118, 70),
-			Enum.PartType.Cylinder, GIRO_DEITADO)
-		pecinha("ChapeuTopo", Vector3.new(1.15, 0.7, 1.15),
-			Vector3.new(0, 2.7, 0), Color3.fromRGB(150, 118, 70))
+		-- 1.1.0: chapeu ALTO e TORTO de verdade (aba e
+		-- topo inclinados em sentidos opostos), cara de
+		-- estopa com olhos de botao e boca COSTURADA,
+		-- palha saindo do pescoco/punhos/tornozelos,
+		-- remendos na roupa e a foice longa da colheita.
+		pecinha("ChapeuAba", Vector3.new(0.16, 2.1, 2.1),
+			Vector3.new(0.06, 2.38, 0), Color3.fromRGB(150, 118, 70),
+			Enum.PartType.Cylinder,
+			GIRO_DEITADO * CFrame.Angles(math.rad(6), 0, 0))
+		pecinha("ChapeuTopo", Vector3.new(1.5, 1.02, 1.02),
+			Vector3.new(-0.06, 3.05, 0), Color3.fromRGB(150, 118, 70),
+			Enum.PartType.Cylinder,
+			GIRO_DEITADO * CFrame.Angles(math.rad(-7), 0, 0))
+		pecinha("ChapeuFaixa", Vector3.new(1.12, 0.22, 1.12),
+			Vector3.new(0, 2.58, 0), Color3.fromRGB(120, 50, 44))
+		pecinha("OlhoBotaoE", Vector3.new(0.17, 0.17, 0.17),
+			Vector3.new(-0.27, 1.82, faceZ), Color3.fromRGB(40, 30, 20),
+			Enum.PartType.Ball)
+		pecinha("OlhoBotaoD", Vector3.new(0.17, 0.17, 0.17),
+			Vector3.new(0.27, 1.82, faceZ), Color3.fromRGB(40, 30, 20),
+			Enum.PartType.Ball)
+		pecinha("BocaCostura", Vector3.new(0.62, 0.07, 0.05),
+			Vector3.new(0, 1.42, faceZ), Color3.fromRGB(52, 38, 24))
+		for _, dx in ipairs({ -0.2, 0, 0.2 }) do
+			pecinha("BocaPonto", Vector3.new(0.06, 0.17, 0.05),
+				Vector3.new(dx, 1.42, faceZ), Color3.fromRGB(52, 38, 24))
+		end
+		for _, lado in ipairs({ -1, 1 }) do
+			pecinha("PalhaPescoco", Vector3.new(0.09, 0.5, 0.09),
+				Vector3.new(lado * 0.25, 1.1, 0.2),
+				Color3.fromRGB(216, 178, 120), nil,
+				CFrame.Angles(0, 0, lado * math.rad(25)))
+			pecinha("PalhaPunho", Vector3.new(0.09, 0.45, 0.09),
+				Vector3.new(lado * bracoX, -1.42, 0),
+				Color3.fromRGB(216, 178, 120), nil,
+				CFrame.Angles(0, 0, lado * math.rad(-20)))
+			pecinha("PalhaTornozelo", Vector3.new(0.09, 0.4, 0.09),
+				Vector3.new(lado * 0.31, -2.92, 0.1),
+				Color3.fromRGB(216, 178, 120), nil,
+				CFrame.Angles(0, 0, lado * math.rad(18)))
+		end
+		pecinha("Remendo1", Vector3.new(0.7, 0.7, 0.06),
+			Vector3.new(-0.48, 0.2, 0.53), Color3.fromRGB(96, 74, 50))
+		pecinha("Remendo2", Vector3.new(0.55, 0.55, 0.06),
+			Vector3.new(0.42, -0.5, 0.53), Color3.fromRGB(140, 110, 70))
+		foicePrevia(1.3, Color3.fromRGB(84, 64, 40),
+			Color3.fromRGB(190, 196, 206))
 	elseif id == "VampiraDaLua" then
-		pecinha("Capa", Vector3.new(1.9, 2.6, 0.16),
-			Vector3.new(0, -0.2, -0.62), Color3.fromRGB(70, 20, 34))
+		-- 1.1.0: cabelo longo, gola alta da capa, olhos
+		-- vermelhos BRILHANDO, presas, joia no peito,
+		-- saia em camadas e as GARRAS nas duas maos (a
+		-- previa antiga era uma capinha atras e so).
+		pecinha("CabeloCostas", Vector3.new(1.45, 2.0, 0.35),
+			Vector3.new(0, 1.35, -0.55), Color3.fromRGB(26, 22, 34))
+		pecinha("CabeloTopo", Vector3.new(1.4, 0.5, 1.4),
+			Vector3.new(0, 2.32, -0.05), Color3.fromRGB(26, 22, 34))
+		pecinha("CabeloLadoE", Vector3.new(0.3, 1.1, 0.3),
+			Vector3.new(-0.72, 1.55, 0.1), Color3.fromRGB(26, 22, 34))
+		pecinha("CabeloLadoD", Vector3.new(0.3, 1.1, 0.3),
+			Vector3.new(0.72, 1.55, 0.1), Color3.fromRGB(26, 22, 34))
+		pecinha("OlhoE", Vector3.new(0.16, 0.2, 0.05),
+			Vector3.new(-0.27, 1.8, faceZ), Color3.fromRGB(255, 60, 90),
+			nil, nil, Enum.Material.Neon)
+		pecinha("OlhoD", Vector3.new(0.16, 0.2, 0.05),
+			Vector3.new(0.27, 1.8, faceZ), Color3.fromRGB(255, 60, 90),
+			nil, nil, Enum.Material.Neon)
+		pecinha("Boca", Vector3.new(0.34, 0.06, 0.05),
+			Vector3.new(0, 1.44, faceZ), Color3.fromRGB(120, 20, 36))
+		pecinha("PresaE", Vector3.new(0.09, 0.22, 0.05),
+			Vector3.new(-0.13, 1.33, faceZ), Color3.fromRGB(245, 245, 245))
+		pecinha("PresaD", Vector3.new(0.09, 0.22, 0.05),
+			Vector3.new(0.13, 1.33, faceZ), Color3.fromRGB(245, 245, 245))
+		pecinha("GolaE", Vector3.new(0.7, 1.0, 0.12),
+			Vector3.new(-0.55, 2.15, -0.35), Color3.fromRGB(70, 20, 34),
+			nil, CFrame.Angles(0, 0, math.rad(-28)))
+		pecinha("GolaD", Vector3.new(0.7, 1.0, 0.12),
+			Vector3.new(0.55, 2.15, -0.35), Color3.fromRGB(70, 20, 34),
+			nil, CFrame.Angles(0, 0, math.rad(28)))
+		pecinha("Capa", Vector3.new(2.0, 2.9, 0.16),
+			Vector3.new(0, -0.25, -0.62), Color3.fromRGB(70, 20, 34))
+		pecinha("Joia", Vector3.new(0.28, 0.28, 0.28),
+			Vector3.new(0, 0.55, 0.55), Color3.fromRGB(200, 40, 60),
+			Enum.PartType.Ball, nil, Enum.Material.Neon)
+		pecinha("Saia1", Vector3.new(0.5, 2.0, 2.0),
+			Vector3.new(0, -1.15, 0), Color3.fromRGB(30, 26, 40),
+			Enum.PartType.Cylinder, GIRO_DEITADO)
+		pecinha("Saia2", Vector3.new(0.5, 2.4, 2.4),
+			Vector3.new(0, -1.62, 0), Color3.fromRGB(38, 32, 50),
+			Enum.PartType.Cylinder, GIRO_DEITADO)
+		for _, lado in ipairs({ -1, 1 }) do
+			for i = -1, 1 do
+				pecinha("Garra", Vector3.new(0.07, 0.55, 0.07),
+					Vector3.new(lado * bracoX + i * 0.16, -1.58, 0.18),
+					Color3.fromRGB(235, 232, 225), nil,
+					CFrame.Angles(math.rad(25), 0, 0))
+			end
+		end
 	elseif id == "PalhacoDaNeblina" then
-		pecinha("Nariz", Vector3.new(0.42, 0.42, 0.42),
-			Vector3.new(0, 1.58, 0.72), Color3.fromRGB(230, 40, 50),
+		-- 1.1.0: cara pintada (olhos, sorriso, bochechas),
+		-- babado de bolinhas no pescoco, botoes grandes,
+		-- sapatao vermelho e o MARTELO grande na mao (a
+		-- previa antiga era nariz + dois pompons).
+		pecinha("OlhoE", Vector3.new(0.16, 0.24, 0.05),
+			Vector3.new(-0.27, 1.82, faceZ), Color3.fromRGB(40, 30, 50))
+		pecinha("OlhoD", Vector3.new(0.16, 0.24, 0.05),
+			Vector3.new(0.27, 1.82, faceZ), Color3.fromRGB(40, 30, 50))
+		pecinha("Sorriso", Vector3.new(0.55, 0.08, 0.05),
+			Vector3.new(0, 1.4, faceZ), Color3.fromRGB(200, 40, 55))
+		pecinha("BochechaE", Vector3.new(0.22, 0.22, 0.22),
+			Vector3.new(-0.42, 1.52, faceZ - 0.06),
+			Color3.fromRGB(240, 150, 170), Enum.PartType.Ball)
+		pecinha("BochechaD", Vector3.new(0.22, 0.22, 0.22),
+			Vector3.new(0.42, 1.52, faceZ - 0.06),
+			Color3.fromRGB(240, 150, 170), Enum.PartType.Ball)
+		pecinha("Nariz", Vector3.new(0.5, 0.5, 0.5),
+			Vector3.new(0, 1.6, faceZ + 0.08), Color3.fromRGB(235, 45, 55),
 			Enum.PartType.Ball)
-		pecinha("CabeloE", Vector3.new(0.55, 0.55, 0.55),
-			Vector3.new(-0.78, 2.1, 0), Color3.fromRGB(120, 90, 160),
+		pecinha("CabeloE", Vector3.new(0.65, 0.65, 0.65),
+			Vector3.new(-0.8, 2.12, 0), Color3.fromRGB(120, 90, 160),
 			Enum.PartType.Ball)
-		pecinha("CabeloD", Vector3.new(0.55, 0.55, 0.55),
-			Vector3.new(0.78, 2.1, 0), Color3.fromRGB(120, 90, 160),
+		pecinha("CabeloD", Vector3.new(0.65, 0.65, 0.65),
+			Vector3.new(0.8, 2.12, 0), Color3.fromRGB(120, 90, 160),
 			Enum.PartType.Ball)
+		pecinha("CabeloTopo", Vector3.new(0.6, 0.6, 0.6),
+			Vector3.new(0, 2.45, 0), Color3.fromRGB(120, 90, 160),
+			Enum.PartType.Ball)
+		for k = 0, 7 do
+			local a = math.rad(k * 45)
+			pecinha("Babado", Vector3.new(0.34, 0.34, 0.34),
+				Vector3.new(math.sin(a) * 0.72, 1.14, math.cos(a) * 0.72),
+				if k % 2 == 0 then Color3.fromRGB(240, 240, 245)
+					else Color3.fromRGB(205, 60, 85),
+				Enum.PartType.Ball)
+		end
+		pecinha("Botao1", Vector3.new(0.2, 0.2, 0.2),
+			Vector3.new(0, 0.45, 0.53), Color3.fromRGB(255, 205, 60),
+			Enum.PartType.Ball)
+		pecinha("Botao2", Vector3.new(0.2, 0.2, 0.2),
+			Vector3.new(0, -0.25, 0.53), Color3.fromRGB(235, 45, 55),
+			Enum.PartType.Ball)
+		pecinha("SapataoE", Vector3.new(0.85, 0.4, 1.3),
+			Vector3.new(-0.31, -3.02, 0.18), Color3.fromRGB(200, 40, 55))
+		pecinha("SapataoD", Vector3.new(0.85, 0.4, 1.3),
+			Vector3.new(0.31, -3.02, 0.18), Color3.fromRGB(200, 40, 55))
+		pecinha("MarteloCabo", Vector3.new(2.7, 0.26, 0.26),
+			Vector3.new(bracoX + 0.34, -0.2, 0.15),
+			Color3.fromRGB(110, 80, 50),
+			Enum.PartType.Cylinder, GIRO_DEITADO, Enum.Material.Wood)
+		pecinha("MarteloCabeca", Vector3.new(0.55, 0.75, 1.6),
+			Vector3.new(bracoX + 0.34, 1.25, 0.15),
+			Color3.fromRGB(150, 60, 70))
+		pecinha("MarteloTampaE", Vector3.new(0.6, 0.8, 0.18),
+			Vector3.new(bracoX + 0.34, 1.25, 0.98),
+			Color3.fromRGB(120, 124, 132), nil, nil, Enum.Material.Metal)
+		pecinha("MarteloTampaD", Vector3.new(0.6, 0.8, 0.18),
+			Vector3.new(bracoX + 0.34, 1.25, -0.68),
+			Color3.fromRGB(120, 124, 132), nil, nil, Enum.Material.Metal)
 	elseif id == "VerdeNatalino" then
+		-- 1.1.0: o Green completo do poster: pele verde
+		-- (na tabela de cores), sobrancelha de mau,
+		-- orelhas pontudas, gorro com barra de pele,
+		-- cachecol, cinto com fivela de ouro e a BENGALA
+		-- DOCE listrada na mao.
+		pecinha("OlhoE", Vector3.new(0.16, 0.18, 0.05),
+			Vector3.new(-0.27, 1.82, faceZ), Color3.fromRGB(30, 40, 25))
+		pecinha("OlhoD", Vector3.new(0.16, 0.18, 0.05),
+			Vector3.new(0.27, 1.82, faceZ), Color3.fromRGB(30, 40, 25))
+		pecinha("Sobrancelha", Vector3.new(0.9, 0.13, 0.05),
+			Vector3.new(0, 2.0, faceZ), Color3.fromRGB(30, 90, 40))
+		pecinha("OrelhaE", Vector3.new(0.14, 0.5, 0.3),
+			Vector3.new(-0.78, 1.95, 0), Color3.fromRGB(110, 190, 105),
+			nil, CFrame.Angles(0, 0, math.rad(35)))
+		pecinha("OrelhaD", Vector3.new(0.14, 0.5, 0.3),
+			Vector3.new(0.78, 1.95, 0), Color3.fromRGB(110, 190, 105),
+			nil, CFrame.Angles(0, 0, math.rad(-35)))
 		pecinha("Gorro", Vector3.new(1.35, 0.55, 1.35),
 			Vector3.new(0, 2.42, 0), Color3.fromRGB(30, 130, 55))
+		pecinha("GorroBarra", Vector3.new(1.45, 0.22, 1.45),
+			Vector3.new(0, 2.2, 0), Color3.fromRGB(245, 245, 245))
 		pecinha("Pompom", Vector3.new(0.5, 0.5, 0.5),
 			Vector3.new(0.4, 2.85, 0), Color3.fromRGB(240, 240, 240),
 			Enum.PartType.Ball)
+		pecinha("Cachecol", Vector3.new(largTorso + 0.15, 0.3, 1.15),
+			Vector3.new(0, 1.05, 0), Color3.fromRGB(200, 50, 55))
+		pecinha("CachecolPonta", Vector3.new(0.4, 0.8, 0.1),
+			Vector3.new(0.45, 0.55, 0.56), Color3.fromRGB(200, 50, 55))
+		pecinha("Cinto", Vector3.new(largTorso + 0.06, 0.3, 1.06),
+			Vector3.new(0, -0.8, 0), Color3.fromRGB(35, 30, 30))
+		pecinha("Fivela", Vector3.new(0.34, 0.24, 0.06),
+			Vector3.new(0, -0.8, 0.55), Color3.fromRGB(216, 172, 60),
+			nil, nil, Enum.Material.Metal)
+		pecinha("Bengala", Vector3.new(2.5, 0.24, 0.24),
+			Vector3.new(bracoX + 0.34, -0.3, 0.15),
+			Color3.fromRGB(245, 245, 245),
+			Enum.PartType.Cylinder, GIRO_DEITADO)
+		for _, by in ipairs({ -1.2, -0.5, 0.2, 0.85 }) do
+			pecinha("BengalaListra", Vector3.new(0.29, 0.15, 0.29),
+				Vector3.new(bracoX + 0.34, by, 0.15),
+				Color3.fromRGB(220, 45, 55))
+		end
+		pecinha("BengalaGancho", Vector3.new(0.75, 0.24, 0.24),
+			Vector3.new(bracoX + 0.34, 1.0, 0.48),
+			Color3.fromRGB(245, 245, 245),
+			Enum.PartType.Cylinder, GIRO_FRENTE)
+		pecinha("BengalaPonta", Vector3.new(0.45, 0.24, 0.24),
+			Vector3.new(bracoX + 0.34, 0.8, 0.78),
+			Color3.fromRGB(220, 45, 55),
+			Enum.PartType.Cylinder, GIRO_DEITADO)
 	elseif id == "OgroSombrio" then
-		pecinha("Peitoral", Vector3.new(1.7, 1.3, 0.2),
-			Vector3.new(0, 0.2, 0.58), Color3.fromRGB(52, 54, 60))
-		pecinha("Maxilar", Vector3.new(1.1, 0.5, 0.9),
-			Vector3.new(0, 1.2, 0.2), Color3.fromRGB(104, 112, 96))
+		-- 1.1.0: o grandao completo: peitoral de METAL com
+		-- ombreiras, maxilar com DENTES, olhos laranja
+		-- brilhando, chifrinhos, cinto com caveira e a
+		-- CLAVA com espinhos na mao (a previa antiga era
+		-- peitoral + queixo e so).
+		pecinha("Peitoral", Vector3.new(1.9, 1.4, 0.2),
+			Vector3.new(0, 0.2, 0.58), Color3.fromRGB(52, 54, 60),
+			nil, nil, Enum.Material.Metal)
+		pecinha("OmbreiraE", Vector3.new(0.9, 0.35, 1.0),
+			Vector3.new(-bracoX, 1.05, 0), Color3.fromRGB(52, 54, 60),
+			nil, nil, Enum.Material.Metal)
+		pecinha("OmbreiraD", Vector3.new(0.9, 0.35, 1.0),
+			Vector3.new(bracoX, 1.05, 0), Color3.fromRGB(52, 54, 60),
+			nil, nil, Enum.Material.Metal)
+		pecinha("Maxilar", Vector3.new(1.2, 0.5, 0.95),
+			Vector3.new(0, 1.22, 0.22), Color3.fromRGB(104, 112, 96))
+		for _, dx in ipairs({ -0.36, -0.12, 0.12, 0.36 }) do
+			pecinha("Dente", Vector3.new(0.13, 0.22, 0.06),
+				Vector3.new(dx, 1.34, 0.72), Color3.fromRGB(230, 228, 215))
+		end
+		pecinha("OlhoE", Vector3.new(0.18, 0.16, 0.06),
+			Vector3.new(-0.3, 1.88, faceZ), Color3.fromRGB(255, 120, 40),
+			nil, nil, Enum.Material.Neon)
+		pecinha("OlhoD", Vector3.new(0.18, 0.16, 0.06),
+			Vector3.new(0.3, 1.88, faceZ), Color3.fromRGB(255, 120, 40),
+			nil, nil, Enum.Material.Neon)
+		pecinha("ChifreE", Vector3.new(0.22, 0.6, 0.22),
+			Vector3.new(-0.62, 2.52, 0), Color3.fromRGB(210, 200, 180),
+			nil, CFrame.Angles(0, 0, math.rad(28)))
+		pecinha("ChifreD", Vector3.new(0.22, 0.6, 0.22),
+			Vector3.new(0.62, 2.52, 0), Color3.fromRGB(210, 200, 180),
+			nil, CFrame.Angles(0, 0, math.rad(-28)))
+		pecinha("Cinto", Vector3.new(largTorso + 0.08, 0.34, 1.08),
+			Vector3.new(0, -0.82, 0), Color3.fromRGB(30, 28, 30))
+		pecinha("FivelaCaveira", Vector3.new(0.3, 0.3, 0.3),
+			Vector3.new(0, -0.82, 0.56), Color3.fromRGB(225, 222, 210),
+			Enum.PartType.Ball)
+		pecinha("ClavaCabo", Vector3.new(2.2, 0.3, 0.3),
+			Vector3.new(bracoX + 0.36, -0.5, 0.15),
+			Color3.fromRGB(84, 62, 42),
+			Enum.PartType.Cylinder, GIRO_DEITADO, Enum.Material.Wood)
+		pecinha("ClavaCabeca", Vector3.new(0.85, 1.1, 0.85),
+			Vector3.new(bracoX + 0.36, 0.95, 0.15),
+			Color3.fromRGB(70, 72, 66))
+		pecinha("ClavaEspinhoTopo", Vector3.new(0.18, 0.36, 0.18),
+			Vector3.new(bracoX + 0.36, 1.66, 0.15),
+			Color3.fromRGB(150, 152, 148), nil, nil, Enum.Material.Metal)
+		pecinha("ClavaEspinhoE", Vector3.new(0.18, 0.34, 0.18),
+			Vector3.new(bracoX - 0.12, 1.05, 0.15),
+			Color3.fromRGB(150, 152, 148), nil,
+			CFrame.Angles(0, 0, math.rad(45)), Enum.Material.Metal)
+		pecinha("ClavaEspinhoD", Vector3.new(0.18, 0.34, 0.18),
+			Vector3.new(bracoX + 0.84, 1.05, 0.15),
+			Color3.fromRGB(150, 152, 148), nil,
+			CFrame.Angles(0, 0, math.rad(-45)), Enum.Material.Metal)
+		pecinha("ClavaEspinhoFrente", Vector3.new(0.18, 0.18, 0.34),
+			Vector3.new(bracoX + 0.36, 1.1, 0.62),
+			Color3.fromRGB(150, 152, 148), nil, nil, Enum.Material.Metal)
 	elseif id == "HackerX1" then
+		-- 1.1.0: alem de coroa/espadas/nucleo (1.0/1.0.8),
+		-- ganhou o VISOR vermelho de olho unico, os
+		-- PIXELS de glitch flutuando em volta do corpo e
+		-- os pixels estampados no tronco verde -- a cara
+		-- do poster dele.
+		pecinha("Capuz", Vector3.new(1.5, 0.3, 1.5),
+			Vector3.new(0, 2.18, -0.05), Color3.fromRGB(14, 16, 14))
+		pecinha("Visor", Vector3.new(0.9, 0.14, 0.06),
+			Vector3.new(0, 1.8, faceZ), Color3.fromRGB(255, 50, 50),
+			nil, nil, Enum.Material.Neon)
+		pecinha("NucleoFundo", Vector3.new(0.8, 0.8, 0.06),
+			Vector3.new(0, 0.15, 0.52), Color3.fromRGB(10, 30, 16))
 		pecinha("Nucleo", Vector3.new(0.55, 0.55, 0.14),
-			Vector3.new(0, 0.15, 0.56), Color3.fromRGB(255, 40, 40))
+			Vector3.new(0, 0.15, 0.56), Color3.fromRGB(255, 40, 40),
+			nil, nil, Enum.Material.Neon)
+		pecinha("PixelPeito1", Vector3.new(0.22, 0.22, 0.05),
+			Vector3.new(0.52, 0.52, 0.52), Color3.fromRGB(10, 40, 20))
+		pecinha("PixelPeito2", Vector3.new(0.22, 0.22, 0.05),
+			Vector3.new(-0.48, -0.22, 0.52), Color3.fromRGB(10, 40, 20))
+		pecinha("PixelPeito3", Vector3.new(0.18, 0.18, 0.05),
+			Vector3.new(-0.22, 0.78, 0.52), Color3.fromRGB(64, 255, 130),
+			nil, nil, Enum.Material.Neon)
+		for _, p in ipairs({
+			{ 1.18, 1.3, 0.4, 0.26 }, { -1.22, 0.4, -0.3, 0.2 },
+			{ 0.92, -1.25, 0.5, 0.17 }, { -0.98, 2.25, 0.2, 0.22 },
+			{ 0.45, 0.95, -0.72, 0.15 },
+		}) do
+			pecinha("PixelGlitch", Vector3.new(p[4], p[4], p[4]),
+				Vector3.new(p[1], p[2], p[3]),
+				Color3.fromRGB(64, 255, 130), nil, nil, Enum.Material.Neon)
+		end
 		pecinha("Coroa", Vector3.new(1.4, 0.34, 1.4),
-			Vector3.new(0, 2.42, 0), Color3.fromRGB(216, 172, 60))
+			Vector3.new(0, 2.42, 0), Color3.fromRGB(216, 172, 60),
+			nil, nil, Enum.Material.Metal)
 		for _, x in ipairs({ -0.5, 0, 0.5 }) do
 			pecinha("CoroaPonta", Vector3.new(0.24, 0.5, 0.24),
-				Vector3.new(x, 2.8, 0), Color3.fromRGB(216, 172, 60))
+				Vector3.new(x, 2.8, 0), Color3.fromRGB(216, 172, 60),
+				nil, nil, Enum.Material.Metal)
 		end
 		pecinha("EspadaE", Vector3.new(0.1, 1.9, 0.3),
-			Vector3.new(-1.62, -0.4, 0), Color3.fromRGB(64, 255, 130),
+			Vector3.new(-bracoX - 0.32, -0.4, 0), Color3.fromRGB(64, 255, 130),
 			nil, nil, Enum.Material.Neon)
 		pecinha("EspadaD", Vector3.new(0.1, 1.9, 0.3),
-			Vector3.new(1.62, -0.4, 0), Color3.fromRGB(64, 255, 130),
+			Vector3.new(bracoX + 0.32, -0.4, 0), Color3.fromRGB(64, 255, 130),
 			nil, nil, Enum.Material.Neon)
+		pecinha("EspadaNucleoE", Vector3.new(0.05, 1.7, 0.06),
+			Vector3.new(-bracoX - 0.32, -0.4, 0.17),
+			Color3.fromRGB(220, 255, 230), nil, nil, Enum.Material.Neon)
+		pecinha("EspadaNucleoD", Vector3.new(0.05, 1.7, 0.06),
+			Vector3.new(bracoX + 0.32, -0.4, 0.17),
+			Color3.fromRGB(220, 255, 230), nil, nil, Enum.Material.Neon)
 		pecinha("CoroaMat", Vector3.new(1.44, 0.1, 1.44),
 			Vector3.new(0, 2.28, 0), Color3.fromRGB(216, 172, 60),
 			nil, nil, Enum.Material.Metal)
+	elseif id == "Sobrevivente" then
+		-- 1.1.0: o sobrevivente comum nao tinha NENHUMA
+		-- peca (era o boneco pelado da base). Ganhou bone
+		-- e cinto: continua "o jogador comum", mas com
+		-- cara de personagem e nao de manequim de teste.
+		pecinha("BoneTopo", Vector3.new(1.12, 0.35, 1.12),
+			Vector3.new(0, 2.45, 0), Color3.fromRGB(60, 70, 90))
+		pecinha("BoneAba", Vector3.new(0.16, 1.45, 1.45),
+			Vector3.new(0, 2.32, 0), Color3.fromRGB(60, 70, 90),
+			Enum.PartType.Cylinder, GIRO_DEITADO)
+		pecinha("BoneFrente", Vector3.new(0.7, 0.1, 0.5),
+			Vector3.new(0, 2.26, 0.85), Color3.fromRGB(50, 60, 78))
+		pecinha("Cinto", Vector3.new(largTorso + 0.05, 0.24, 1.05),
+			Vector3.new(0, -0.85, 0), Color3.fromRGB(40, 40, 48))
 	elseif id == "InclusaoTEA" then
+		-- 1.1.0: fone com ARCO e almofadas, capuz do
+		-- moletom, bolsao e o CORDAO DE GIRASSOL no peito
+		-- em V (a previa antiga tinha o girassol solto no
+		-- canto, sem o cordao que o identifica).
 		pecinha("FoneE", Vector3.new(0.3, 0.9, 0.9),
 			Vector3.new(-0.78, 1.65, 0), Color3.fromRGB(30, 140, 150))
 		pecinha("FoneD", Vector3.new(0.3, 0.9, 0.9),
 			Vector3.new(0.78, 1.65, 0), Color3.fromRGB(30, 140, 150))
-		pecinha("Girassol", Vector3.new(0.12, 0.4, 0.4),
-			Vector3.new(0.45, 0.3, 0.56), Color3.fromRGB(255, 196, 40),
+		pecinha("FoneAlmofadaE", Vector3.new(0.34, 0.6, 0.6),
+			Vector3.new(-0.8, 1.65, 0), Color3.fromRGB(24, 110, 120))
+		pecinha("FoneAlmofadaD", Vector3.new(0.34, 0.6, 0.6),
+			Vector3.new(0.8, 1.65, 0), Color3.fromRGB(24, 110, 120))
+		pecinha("FoneArco", Vector3.new(1.5, 0.16, 0.3),
+			Vector3.new(0, 2.34, 0), Color3.fromRGB(30, 140, 150))
+		pecinha("Capuz", Vector3.new(1.3, 0.5, 0.5),
+			Vector3.new(0, 1.15, -0.55), Color3.fromRGB(100, 160, 210))
+		pecinha("Bolsao", Vector3.new(0.9, 0.5, 0.08),
+			Vector3.new(0, -0.55, 0.53), Color3.fromRGB(100, 160, 210))
+		pecinha("CordaoE", Vector3.new(0.12, 1.1, 0.05),
+			Vector3.new(-0.28, 0.35, 0.54), Color3.fromRGB(60, 160, 80),
+			nil, CFrame.Angles(0, 0, math.rad(-28)))
+		pecinha("CordaoD", Vector3.new(0.12, 1.1, 0.05),
+			Vector3.new(0.28, 0.35, 0.54), Color3.fromRGB(60, 160, 80),
+			nil, CFrame.Angles(0, 0, math.rad(28)))
+		pecinha("Girassol", Vector3.new(0.1, 0.42, 0.42),
+			Vector3.new(0, -0.15, 0.58), Color3.fromRGB(255, 196, 40),
 			Enum.PartType.Cylinder, GIRO_FRENTE)
+		pecinha("GirassolMiolo", Vector3.new(0.16, 0.16, 0.16),
+			Vector3.new(0, -0.15, 0.66), Color3.fromRGB(120, 80, 40),
+			Enum.PartType.Ball)
 	elseif id == "Atleta" then
 		-- FUTEBOL NORMAL (1.0.1): meiao vermelho nas
 		-- canelas, chuteirinhas pretas e a BOLA DE
 		-- FUTEBOL redonda ao lado do pe direito.
 		-- Nada de futebol americano nesta previa.
+		-- 1.1.0: ganhou o NUMERO 7 montado no peito (barra
+		-- de cima + perna diagonal, em branco sobre o
+		-- vermelho), cabelo e a faixa de capitao.
+		pecinha("Cabelo", Vector3.new(1.3, 0.3, 1.3),
+			Vector3.new(0, 2.38, 0), Color3.fromRGB(22, 20, 22))
+		pecinha("SeteTopo", Vector3.new(0.55, 0.14, 0.05),
+			Vector3.new(0, 0.55, 0.53), Color3.fromRGB(245, 245, 245))
+		pecinha("SetePerna", Vector3.new(0.14, 0.8, 0.05),
+			Vector3.new(0.09, 0.08, 0.53), Color3.fromRGB(245, 245, 245),
+			nil, CFrame.Angles(0, 0, math.rad(22)))
+		pecinha("FaixaCapitao", Vector3.new(0.62, 0.25, 0.62),
+			Vector3.new(-bracoX, 0.45, 0), Color3.fromRGB(255, 205, 60))
 		pecinha("MeiaoE", Vector3.new(0.62, 1.0, 0.62),
 			Vector3.new(-0.3, -2.5, 0), Color3.fromRGB(178, 24, 34))
 		pecinha("MeiaoD", Vector3.new(0.62, 1.0, 0.62),
@@ -1089,52 +1548,274 @@ local function montarBoneco(viewport, id, deCostas)
 		pecinha("BolaMancha2", Vector3.new(0.3, 0.3, 0.3),
 			Vector3.new(1.48, -2.55, 0.32), Color3.fromRGB(20, 20, 22),
 			Enum.PartType.Ball)
+		pecinha("BolaMancha3", Vector3.new(0.26, 0.26, 0.26),
+			Vector3.new(0.68, -2.75, 0.38), Color3.fromRGB(20, 20, 22),
+			Enum.PartType.Ball)
 	elseif id == "Militar" then
+		-- 1.1.0: capacete com aba, COLETE com bolsos,
+		-- joelheiras, botas altas e o FUZIL MONTADO nas
+		-- costas na diagonal (corpo + cano + coronha, de
+		-- metal) -- a previa antiga era um palito reto.
 		pecinha("Capacete", Vector3.new(1.5, 0.75, 1.5),
 			Vector3.new(0, 2.05, 0), Color3.fromRGB(64, 74, 44),
 			Enum.PartType.Ball)
-		pecinha("Fuzil", Vector3.new(0.2, 2.4, 0.2),
-			Vector3.new(0.3, 0.1, -0.68), Color3.fromRGB(28, 28, 32))
+		pecinha("CapaceteAba", Vector3.new(0.12, 1.72, 1.72),
+			Vector3.new(0, 1.98, 0), Color3.fromRGB(64, 74, 44),
+			Enum.PartType.Cylinder, GIRO_DEITADO)
+		pecinha("Colete", Vector3.new(largTorso - 0.15, 1.5, 0.18),
+			Vector3.new(0, 0.05, 0.52), Color3.fromRGB(52, 58, 40))
+		pecinha("BolsoE", Vector3.new(0.5, 0.4, 0.06),
+			Vector3.new(-0.45, -0.25, 0.63), Color3.fromRGB(62, 68, 46))
+		pecinha("BolsoD", Vector3.new(0.5, 0.4, 0.06),
+			Vector3.new(0.45, -0.25, 0.63), Color3.fromRGB(62, 68, 46))
+		pecinha("Fuzil", Vector3.new(0.18, 2.3, 0.18),
+			Vector3.new(0.25, 0.15, -0.68), Color3.fromRGB(28, 28, 32),
+			nil, CFrame.Angles(0, 0, math.rad(22)), Enum.Material.Metal)
+		pecinha("FuzilCano", Vector3.new(0.09, 0.7, 0.09),
+			Vector3.new(0.7, 1.27, -0.68), Color3.fromRGB(28, 28, 32),
+			nil, CFrame.Angles(0, 0, math.rad(22)), Enum.Material.Metal)
+		pecinha("FuzilCoronha", Vector3.new(0.2, 0.6, 0.24),
+			Vector3.new(-0.23, -1.05, -0.68), Color3.fromRGB(52, 40, 30),
+			nil, CFrame.Angles(0, 0, math.rad(22)), Enum.Material.Wood)
+		pecinha("JoelheiraE", Vector3.new(0.62, 0.4, 0.15),
+			Vector3.new(-0.31, -2.1, 0.3), Color3.fromRGB(34, 36, 30))
+		pecinha("JoelheiraD", Vector3.new(0.62, 0.4, 0.15),
+			Vector3.new(0.31, -2.1, 0.3), Color3.fromRGB(34, 36, 30))
+		pecinha("BotaE", Vector3.new(0.7, 0.6, 1.0),
+			Vector3.new(-0.31, -2.85, 0.08), Color3.fromRGB(30, 30, 28))
+		pecinha("BotaD", Vector3.new(0.7, 0.6, 1.0),
+			Vector3.new(0.31, -2.85, 0.08), Color3.fromRGB(30, 30, 28))
 	elseif id == "SkatistaNeon" then
+		-- 1.1.0: bone virado para tras, faixa neon no
+		-- peito, joelheira e o skate COMPLETO: prancha,
+		-- faixa neon e as 4 RODINHAS (a previa antiga era
+		-- uma tabua flutuando, sem roda nenhuma).
+		pecinha("BoneTopo", Vector3.new(1.15, 0.4, 1.15),
+			Vector3.new(0, 2.35, 0), Color3.fromRGB(24, 22, 32))
+		pecinha("BoneAbaTras", Vector3.new(0.8, 0.1, 0.55),
+			Vector3.new(0, 2.28, -0.85), Color3.fromRGB(24, 22, 32))
+		pecinha("FaixaPeito", Vector3.new(largTorso - 0.3, 0.22, 0.06),
+			Vector3.new(0, 0.45, 0.53), Color3.fromRGB(64, 224, 208),
+			nil, nil, Enum.Material.Neon)
+		pecinha("Joelheira", Vector3.new(0.6, 0.35, 0.12),
+			Vector3.new(0.31, -2.05, 0.31), Color3.fromRGB(20, 20, 26))
 		pecinha("Skate", Vector3.new(0.85, 0.14, 2.3),
-			Vector3.new(0.3, -3.12, 0), Color3.fromRGB(24, 22, 30))
+			Vector3.new(0.3, -3.02, 0), Color3.fromRGB(24, 22, 30))
 		pecinha("FaixaSkate", Vector3.new(0.87, 0.15, 0.5),
-			Vector3.new(0.3, -3.12, 0), Color3.fromRGB(64, 224, 208))
+			Vector3.new(0.3, -3.02, 0), Color3.fromRGB(64, 224, 208),
+			nil, nil, Enum.Material.Neon)
+		for _, dx in ipairs({ 0.02, 0.58 }) do
+			for _, dz in ipairs({ -0.75, 0.75 }) do
+				pecinha("Rodinha", Vector3.new(0.18, 0.3, 0.3),
+					Vector3.new(dx, -3.19, dz), Color3.fromRGB(200, 200, 205),
+					Enum.PartType.Cylinder)
+			end
+		end
 	elseif id == "Anjo" then
-		pecinha("AsaE", Vector3.new(0.14, 2.4, 1.15),
-			Vector3.new(-1.05, 0.35, -0.6), Color3.fromRGB(245, 245, 248))
-		pecinha("AsaD", Vector3.new(0.14, 2.4, 1.15),
-			Vector3.new(1.05, 0.35, -0.6), Color3.fromRGB(245, 245, 248))
+		-- 1.1.0: asas em LEQUE de penas (3 por lado, em
+		-- angulos crescentes, montadas por conta com
+		-- seno/cosseno), aureola neon, emblema e cinto de
+		-- ouro e a ESPADA de cavaleiro na mao -- o guerreiro
+		-- medieval do poster (a previa antiga era duas
+		-- placas retas atras).
+		for _, lado in ipairs({ -1, 1 }) do
+			for i = 0, 2 do
+				local ang = math.rad(18 + i * 24)
+				local comp = 2.3 - i * 0.35
+				local raiz = Vector3.new(lado * 0.8, 0.7, -0.55)
+				local dir = Vector3.new(lado * math.sin(ang),
+					math.cos(ang), 0)
+				pecinha("AsaPena", Vector3.new(0.13, comp, 0.8 - i * 0.12),
+					raiz + dir * (comp / 2 - 0.15),
+					Color3.fromRGB(245, 245, 248), nil,
+					CFrame.Angles(0, 0, -lado * ang))
+			end
+		end
 		pecinha("Aureola", Vector3.new(0.1, 1.0, 1.0),
-			Vector3.new(0, 2.75, 0), Color3.fromRGB(255, 205, 80),
+			Vector3.new(0, 2.85, 0), Color3.fromRGB(255, 205, 80),
 			Enum.PartType.Cylinder, GIRO_DEITADO, Enum.Material.Neon)
+		pecinha("Emblema", Vector3.new(0.3, 0.3, 0.3),
+			Vector3.new(0, 0.5, 0.53), Color3.fromRGB(216, 172, 60),
+			Enum.PartType.Ball, nil, Enum.Material.Metal)
+		pecinha("Cinto", Vector3.new(largTorso + 0.05, 0.22, 1.05),
+			Vector3.new(0, -0.85, 0), Color3.fromRGB(216, 172, 60),
+			nil, nil, Enum.Material.Metal)
+		espadaPrevia(Color3.fromRGB(210, 214, 220),
+			Color3.fromRGB(216, 172, 60))
 	elseif id == "Pirata" then
-		pecinha("ChapeuAba", Vector3.new(0.14, 1.9, 1.9),
+		-- 1.1.0: o capitao completo: tricornio com dobras
+		-- e caveirinha, TAPA-OLHO com tira, barba, brinco
+		-- de ouro, cinto com fivela, casaco atras e o
+		-- GANCHO de metal no lugar da mao esquerda (a
+		-- previa antiga era so o chapeu).
+		pecinha("ChapeuAba", Vector3.new(0.14, 2.0, 2.0),
 			Vector3.new(0, 2.34, 0), Color3.fromRGB(30, 26, 30),
 			Enum.PartType.Cylinder, GIRO_DEITADO)
-		pecinha("ChapeuTopo", Vector3.new(1.25, 0.6, 1.25),
-			Vector3.new(0, 2.68, 0), Color3.fromRGB(36, 30, 34))
+		pecinha("ChapeuTopo", Vector3.new(1.3, 0.55, 1.3),
+			Vector3.new(0, 2.62, 0), Color3.fromRGB(36, 30, 34))
+		pecinha("ChapeuDobraE", Vector3.new(0.14, 0.3, 0.7),
+			Vector3.new(-0.9, 2.44, 0), Color3.fromRGB(30, 26, 30),
+			nil, CFrame.Angles(0, 0, math.rad(35)))
+		pecinha("ChapeuDobraD", Vector3.new(0.14, 0.3, 0.7),
+			Vector3.new(0.9, 2.44, 0), Color3.fromRGB(30, 26, 30),
+			nil, CFrame.Angles(0, 0, math.rad(-35)))
+		pecinha("Caveirinha", Vector3.new(0.24, 0.24, 0.24),
+			Vector3.new(0, 2.52, 0.72), Color3.fromRGB(235, 232, 220),
+			Enum.PartType.Ball)
+		pecinha("TapaOlho", Vector3.new(0.34, 0.3, 0.06),
+			Vector3.new(0.27, 1.8, faceZ + 0.02),
+			Color3.fromRGB(18, 16, 18))
+		pecinha("TapaOlhoTira", Vector3.new(0.08, 1.15, 0.05),
+			Vector3.new(0.1, 1.95, faceZ + 0.01),
+			Color3.fromRGB(18, 16, 18), nil,
+			CFrame.Angles(0, 0, math.rad(-35)))
+		pecinha("Barba", Vector3.new(0.95, 0.55, 0.2),
+			Vector3.new(0, 1.22, 0.5), Color3.fromRGB(40, 32, 26))
+		pecinha("Brinco", Vector3.new(0.12, 0.12, 0.12),
+			Vector3.new(-0.68, 1.45, 0.1), Color3.fromRGB(216, 172, 60),
+			Enum.PartType.Ball, nil, Enum.Material.Metal)
+		pecinha("Cinto", Vector3.new(largTorso + 0.06, 0.3, 1.06),
+			Vector3.new(0, -0.8, 0), Color3.fromRGB(35, 28, 24))
+		pecinha("Fivela", Vector3.new(0.34, 0.24, 0.06),
+			Vector3.new(0, -0.8, 0.55), Color3.fromRGB(216, 172, 60),
+			nil, nil, Enum.Material.Metal)
+		pecinha("CasacoE", Vector3.new(0.7, 1.1, 0.12),
+			Vector3.new(-0.45, -1.35, -0.55), Color3.fromRGB(104, 62, 40))
+		pecinha("CasacoD", Vector3.new(0.7, 1.1, 0.12),
+			Vector3.new(0.45, -1.35, -0.55), Color3.fromRGB(104, 62, 40))
+		pecinha("GanchoBase", Vector3.new(0.56, 0.3, 0.56),
+			Vector3.new(-bracoX, -1.25, 0), Color3.fromRGB(90, 92, 98),
+			nil, nil, Enum.Material.Metal)
+		pecinha("Gancho", Vector3.new(0.1, 0.45, 0.1),
+			Vector3.new(-bracoX, -1.6, 0), Color3.fromRGB(170, 174, 180),
+			nil, nil, Enum.Material.Metal)
+		pecinha("GanchoPonta", Vector3.new(0.1, 0.3, 0.1),
+			Vector3.new(-bracoX + 0.12, -1.86, 0),
+			Color3.fromRGB(170, 174, 180), nil,
+			CFrame.Angles(0, 0, math.rad(40)), Enum.Material.Metal)
 	elseif id == "Astronauta" then
+		-- 1.1.0: a bolha ganhou o ANEL do pescoco, e a
+		-- mochila virou o suporte de vida do poster: dois
+		-- TANQUES de metal, faixa vermelha, antena com
+		-- luzinha e o PAINEL de botoes coloridos no peito
+		-- (a previa antiga era bolha + caixa lisa).
 		local bolha = pecinha("Capacete", Vector3.new(1.8, 1.8, 1.8),
 			Vector3.new(0, 1.7, 0), Color3.fromRGB(225, 235, 245),
 			Enum.PartType.Ball)
-		bolha.Transparency = 0.45
+		bolha.Transparency = 0.35
+		pecinha("AnelPescoco", Vector3.new(0.25, 1.8, 1.8),
+			Vector3.new(0, 1.02, 0), Color3.fromRGB(200, 205, 215),
+			Enum.PartType.Cylinder, GIRO_DEITADO, Enum.Material.Metal)
 		pecinha("MochilaAstro", Vector3.new(1.6, 2, 0.55),
 			Vector3.new(0, 0.1, -0.8), Color3.fromRGB(238, 240, 244))
+		pecinha("TanqueE", Vector3.new(1.5, 0.42, 0.42),
+			Vector3.new(-0.4, 0.35, -1.14), Color3.fromRGB(200, 205, 215),
+			Enum.PartType.Cylinder, GIRO_DEITADO, Enum.Material.Metal)
+		pecinha("TanqueD", Vector3.new(1.5, 0.42, 0.42),
+			Vector3.new(0.4, 0.35, -1.14), Color3.fromRGB(200, 205, 215),
+			Enum.PartType.Cylinder, GIRO_DEITADO, Enum.Material.Metal)
+		pecinha("FaixaTanque", Vector3.new(1.62, 0.25, 0.57),
+			Vector3.new(0, 0.78, -0.8), Color3.fromRGB(210, 60, 60))
+		pecinha("Antena", Vector3.new(0.05, 0.6, 0.05),
+			Vector3.new(-0.4, 1.42, -1.14), Color3.fromRGB(120, 124, 132))
+		pecinha("AntenaLuz", Vector3.new(0.12, 0.12, 0.12),
+			Vector3.new(-0.4, 1.78, -1.14), Color3.fromRGB(255, 80, 80),
+			Enum.PartType.Ball, nil, Enum.Material.Neon)
+		pecinha("PainelPeito", Vector3.new(0.8, 0.6, 0.08),
+			Vector3.new(0, 0.25, 0.53), Color3.fromRGB(190, 195, 205),
+			nil, nil, Enum.Material.Metal)
+		pecinha("BotaoPainel1", Vector3.new(0.12, 0.12, 0.12),
+			Vector3.new(-0.2, 0.35, 0.6), Color3.fromRGB(255, 80, 80),
+			Enum.PartType.Ball, nil, Enum.Material.Neon)
+		pecinha("BotaoPainel2", Vector3.new(0.12, 0.12, 0.12),
+			Vector3.new(0, 0.35, 0.6), Color3.fromRGB(80, 255, 140),
+			Enum.PartType.Ball, nil, Enum.Material.Neon)
+		pecinha("BotaoPainel3", Vector3.new(0.12, 0.12, 0.12),
+			Vector3.new(0.2, 0.35, 0.6), Color3.fromRGB(80, 160, 255),
+			Enum.PartType.Ball, nil, Enum.Material.Neon)
+		pecinha("FaixaBotaE", Vector3.new(0.66, 0.3, 0.66),
+			Vector3.new(-0.31, -2.6, 0), Color3.fromRGB(170, 175, 185))
+		pecinha("FaixaBotaD", Vector3.new(0.66, 0.3, 0.66),
+			Vector3.new(0.31, -2.6, 0), Color3.fromRGB(170, 175, 185))
 	elseif id == "NinjaNeon" then
+		-- 1.1.0: faixa de testa com placa neon e as pontas
+		-- voando atras, mascara maior, faixas neon nos
+		-- bracos E nas canelas, cinto e a KATANA nas
+		-- costas na diagonal (lamina de metal + guarda de
+		-- ouro) -- a previa antiga era 2 faixas e a mascara.
+		pecinha("FaixaTesta", Vector3.new(1.32, 0.22, 1.32),
+			Vector3.new(0, 2.05, 0), Color3.fromRGB(24, 24, 30))
+		pecinha("PlacaTesta", Vector3.new(0.4, 0.18, 0.06),
+			Vector3.new(0, 2.05, faceZ), Color3.fromRGB(80, 255, 140),
+			nil, nil, Enum.Material.Neon)
+		pecinha("FaixaPontaE", Vector3.new(0.16, 0.8, 0.05),
+			Vector3.new(-0.25, 1.72, -0.72), Color3.fromRGB(80, 255, 140),
+			nil, CFrame.Angles(math.rad(20), 0, 0), Enum.Material.Neon)
+		pecinha("FaixaPontaD", Vector3.new(0.16, 0.8, 0.05),
+			Vector3.new(0.25, 1.72, -0.72), Color3.fromRGB(80, 255, 140),
+			nil, CFrame.Angles(math.rad(20), 0, 0), Enum.Material.Neon)
+		pecinha("MascaraNinja", Vector3.new(1.32, 0.7, 0.14),
+			Vector3.new(0, 1.32, faceZ), Color3.fromRGB(16, 16, 22))
 		pecinha("FaixaBracoE", Vector3.new(0.7, 0.3, 0.7),
-			Vector3.new(-1.3, 0.3, 0), Color3.fromRGB(80, 255, 140),
+			Vector3.new(-bracoX, 0.3, 0), Color3.fromRGB(80, 255, 140),
 			nil, nil, Enum.Material.Neon)
 		pecinha("FaixaBracoD", Vector3.new(0.7, 0.3, 0.7),
-			Vector3.new(1.3, 0.3, 0), Color3.fromRGB(80, 255, 140),
+			Vector3.new(bracoX, 0.3, 0), Color3.fromRGB(80, 255, 140),
 			nil, nil, Enum.Material.Neon)
-		pecinha("MascaraNinja", Vector3.new(1.3, 0.6, 0.14),
-			Vector3.new(0, 1.35, 0.66), Color3.fromRGB(16, 16, 22))
+		pecinha("FaixaCanelaE", Vector3.new(0.62, 0.22, 0.62),
+			Vector3.new(-0.31, -2.5, 0), Color3.fromRGB(80, 255, 140),
+			nil, nil, Enum.Material.Neon)
+		pecinha("FaixaCanelaD", Vector3.new(0.62, 0.22, 0.62),
+			Vector3.new(0.31, -2.5, 0), Color3.fromRGB(80, 255, 140),
+			nil, nil, Enum.Material.Neon)
+		pecinha("Cinto", Vector3.new(largTorso + 0.05, 0.26, 1.05),
+			Vector3.new(0, -0.85, 0), Color3.fromRGB(12, 12, 16))
+		pecinha("KatanaLam", Vector3.new(0.07, 2.2, 0.16),
+			Vector3.new(-0.3, 0.35, -0.66), Color3.fromRGB(200, 205, 215),
+			nil, CFrame.Angles(0, 0, math.rad(30)), Enum.Material.Metal)
+		pecinha("KatanaGuarda", Vector3.new(0.22, 0.06, 0.22),
+			Vector3.new(-0.68, 1.05, -0.66), Color3.fromRGB(216, 172, 60),
+			nil, CFrame.Angles(0, 0, math.rad(30)), Enum.Material.Metal)
+		pecinha("KatanaPunho", Vector3.new(0.09, 0.55, 0.09),
+			Vector3.new(-0.85, 1.35, -0.66), Color3.fromRGB(16, 16, 22),
+			nil, CFrame.Angles(0, 0, math.rad(30)))
 	elseif id == "GuardiaoBranco" then
-		pecinha("Escudo", Vector3.new(0.16, 2, 1.4),
-			Vector3.new(-1.75, -0.1, 0), Color3.fromRGB(240, 240, 238))
+		-- 1.1.0: o ESCUDO ganhou forma de escudo de
+		-- cavaleiro (corpo + ponta embaixo + faixa e CRUZ
+		-- de ouro), capa branca atras, diadema de ouro com
+		-- gema, filetes de ouro no peito e a ESPADA na mao
+		-- direita (a previa antiga era uma placa com cruz).
+		local escX = -bracoX - 0.5
+		pecinha("Escudo", Vector3.new(0.16, 2.1, 1.5),
+			Vector3.new(escX, -0.05, 0), Color3.fromRGB(240, 240, 238))
+		pecinha("EscudoPonta", Vector3.new(0.15, 0.75, 0.75),
+			Vector3.new(escX, -1.38, 0), Color3.fromRGB(240, 240, 238),
+			nil, CFrame.Angles(math.rad(45), 0, 0))
+		pecinha("EscudoFaixa", Vector3.new(0.18, 0.25, 1.54),
+			Vector3.new(escX, 0.95, 0), Color3.fromRGB(216, 172, 60),
+			nil, nil, Enum.Material.Metal)
 		pecinha("CruzEscudo", Vector3.new(0.1, 1.1, 0.28),
-			Vector3.new(-1.86, -0.1, 0), Color3.fromRGB(255, 196, 64))
+			Vector3.new(escX - 0.12, -0.05, 0), Color3.fromRGB(255, 196, 64),
+			nil, nil, Enum.Material.Metal)
+		pecinha("CruzEscudoBarra", Vector3.new(0.1, 0.26, 1.0),
+			Vector3.new(escX - 0.12, -0.05, 0), Color3.fromRGB(255, 196, 64),
+			nil, nil, Enum.Material.Metal)
+		pecinha("Capa", Vector3.new(1.9, 2.6, 0.14),
+			Vector3.new(0, -0.15, -0.62), Color3.fromRGB(232, 232, 230))
+		pecinha("Diadema", Vector3.new(1.34, 0.16, 1.34),
+			Vector3.new(0, 2.12, 0), Color3.fromRGB(216, 172, 60),
+			nil, nil, Enum.Material.Metal)
+		pecinha("DiademaGema", Vector3.new(0.14, 0.14, 0.14),
+			Vector3.new(0, 2.12, 0.68), Color3.fromRGB(90, 220, 255),
+			Enum.PartType.Ball, nil, Enum.Material.Neon)
+		pecinha("FiletePeito1", Vector3.new(largTorso - 0.2, 0.14, 0.06),
+			Vector3.new(0, 0.6, 0.53), Color3.fromRGB(216, 172, 60),
+			nil, nil, Enum.Material.Metal)
+		pecinha("FiletePeito2", Vector3.new(largTorso - 0.2, 0.14, 0.06),
+			Vector3.new(0, -0.6, 0.53), Color3.fromRGB(216, 172, 60),
+			nil, nil, Enum.Material.Metal)
+		espadaPrevia(Color3.fromRGB(210, 214, 220),
+			Color3.fromRGB(216, 172, 60))
 	elseif id == "MochilaCamera" then
 		-- 1.0.8 (item 8): a CAMERA precisa se ler como
 		-- camera: corpo preto, LENTE redonda de vidro com
@@ -1153,6 +1834,20 @@ local function montarBoneco(viewport, id, deCostas)
 			Enum.PartType.Ball, nil, Enum.Material.Neon)
 		pecinha("CameraBolso", Vector3.new(1.1, 0.5, 0.1),
 			Vector3.new(0, -0.45, -1.05), Color3.fromRGB(52, 54, 66))
+		-- 1.1.0: miolo de vidro claro dentro da lente,
+		-- alca de mao, disco lateral e faixa de baixo --
+		-- a camera le como CAMERA de longe, nao um anel.
+		pecinha("CameraMiolo", Vector3.new(0.14, 0.3, 0.3),
+			Vector3.new(0, 0.42, -1.16), Color3.fromRGB(90, 160, 220),
+			Enum.PartType.Cylinder, GIRO_FRENTE, Enum.Material.Glass)
+		pecinha("CameraAlca", Vector3.new(0.7, 0.14, 0.24),
+			Vector3.new(0, 1.08, -0.78), Color3.fromRGB(40, 40, 50),
+			nil, nil, Enum.Material.Metal)
+		pecinha("CameraDisco", Vector3.new(0.16, 0.3, 0.3),
+			Vector3.new(0.82, 0.3, -0.78), Color3.fromRGB(120, 124, 132),
+			Enum.PartType.Cylinder, nil, Enum.Material.Metal)
+		pecinha("CameraFaixa", Vector3.new(1.52, 0.25, 0.52),
+			Vector3.new(0, -0.62, -0.78), Color3.fromRGB(40, 42, 54))
 	elseif id == "MochilaRetrovisor" then
 		-- 1.0.8 (item 8): a TELINHA agora esta ACESA
 		-- (Neon azul-claro) dentro de uma moldura escura
@@ -1168,6 +1863,23 @@ local function montarBoneco(viewport, id, deCostas)
 		pecinha("TelinhaBrilho", Vector3.new(0.5, 0.16, 0.13),
 			Vector3.new(-0.22, 0.58, -1.1), Color3.fromRGB(225, 248, 255),
 			nil, nil, Enum.Material.Neon)
+		-- 1.1.0: antena com pontinha neon, LED de ligado e
+		-- botoezinhos laterais -- a telinha virou um
+		-- aparelhinho, nao um retangulo aceso solto.
+		pecinha("Antena", Vector3.new(0.05, 0.7, 0.05),
+			Vector3.new(0.62, 1.28, -0.78), Color3.fromRGB(16, 16, 22))
+		pecinha("AntenaPonta", Vector3.new(0.1, 0.1, 0.1),
+			Vector3.new(0.62, 1.68, -0.78), Color3.fromRGB(130, 215, 255),
+			Enum.PartType.Ball, nil, Enum.Material.Neon)
+		pecinha("LedLigado", Vector3.new(0.1, 0.1, 0.1),
+			Vector3.new(0.55, -0.35, -1.08), Color3.fromRGB(80, 255, 140),
+			Enum.PartType.Ball, nil, Enum.Material.Neon)
+		pecinha("BotaoLateral1", Vector3.new(0.08, 0.2, 0.2),
+			Vector3.new(0.79, 0.2, -0.9), Color3.fromRGB(120, 124, 132),
+			nil, nil, Enum.Material.Metal)
+		pecinha("BotaoLateral2", Vector3.new(0.08, 0.2, 0.2),
+			Vector3.new(0.79, -0.12, -0.9), Color3.fromRGB(120, 124, 132),
+			nil, nil, Enum.Material.Metal)
 	elseif id == "MirrorBranca" then
 		-- 1.0.8 (item 8): a MIRROR BRANCA e a principal
 		-- (foto de referencia: futurista branca, espelho
@@ -1186,6 +1898,25 @@ local function montarBoneco(viewport, id, deCostas)
 		pecinha("MirrorAlca", Vector3.new(0.9, 0.18, 0.3),
 			Vector3.new(0, 1.32, -0.82), Color3.fromRGB(210, 214, 222),
 			nil, nil, Enum.Material.Metal)
+		-- 1.1.0: cantoneiras de metal nos 4 cantos do
+		-- espelho, bolsos laterais e faixa de baixo -- a
+		-- Mirror branca ganhou cara de produto premium
+		-- acabado, nao de caixa com vidro colado.
+		for _, cx in ipairs({ -0.62, 0.62 }) do
+			for _, cy in ipairs({ -0.42, 1.02 }) do
+				pecinha("Cantoneira", Vector3.new(0.22, 0.22, 0.14),
+					Vector3.new(cx, cy, -1.16),
+					Color3.fromRGB(170, 176, 186),
+					nil, nil, Enum.Material.Metal)
+			end
+		end
+		pecinha("BolsoLateralE", Vector3.new(0.14, 0.8, 0.4),
+			Vector3.new(-0.92, -0.1, -0.82), Color3.fromRGB(214, 218, 226))
+		pecinha("BolsoLateralD", Vector3.new(0.14, 0.8, 0.4),
+			Vector3.new(0.92, -0.1, -0.82), Color3.fromRGB(214, 218, 226))
+		pecinha("FaixaBaixo", Vector3.new(1.72, 0.22, 0.57),
+			Vector3.new(0, -0.85, -0.82), Color3.fromRGB(170, 176, 186),
+			nil, nil, Enum.Material.Metal)
 	elseif id == "MirrorPreta" then
 		-- 1.0.8 (item 8): a variante PRETA ganha o mesmo
 		-- espelho de vidro, com moldura neon ROXA para
@@ -1202,6 +1933,24 @@ local function montarBoneco(viewport, id, deCostas)
 		pecinha("MirrorAlca", Vector3.new(0.9, 0.18, 0.3),
 			Vector3.new(0, 1.32, -0.82), Color3.fromRGB(40, 40, 50),
 			nil, nil, Enum.Material.Metal)
+		-- 1.1.0: o mesmo acabamento da branca, na paleta
+		-- escura: cantoneiras de metal escuro, bolsos
+		-- laterais e faixa de baixo.
+		for _, cx in ipairs({ -0.62, 0.62 }) do
+			for _, cy in ipairs({ -0.42, 1.02 }) do
+				pecinha("Cantoneira", Vector3.new(0.22, 0.22, 0.14),
+					Vector3.new(cx, cy, -1.16),
+					Color3.fromRGB(70, 70, 84),
+					nil, nil, Enum.Material.Metal)
+			end
+		end
+		pecinha("BolsoLateralE", Vector3.new(0.14, 0.8, 0.4),
+			Vector3.new(-0.92, -0.1, -0.82), Color3.fromRGB(34, 34, 42))
+		pecinha("BolsoLateralD", Vector3.new(0.14, 0.8, 0.4),
+			Vector3.new(0.92, -0.1, -0.82), Color3.fromRGB(34, 34, 42))
+		pecinha("FaixaBaixo", Vector3.new(1.72, 0.22, 0.57),
+			Vector3.new(0, -0.85, -0.82), Color3.fromRGB(70, 70, 84),
+			nil, nil, Enum.Material.Metal)
 	end
 	local camera = Instance.new("Camera")
 	-- 1.0.4 (item 19): camera MAIS PERTO e ANGULADA
@@ -1217,6 +1966,16 @@ local function montarBoneco(viewport, id, deCostas)
 	-- cartao. Camera um passo atras (9,8) e FOV 42:
 	-- mostra ~8,1 studs de altura -- o item INTEIRO,
 	-- com folga, e continua enchendo o cartao.
+	-- 1.1.0: enquadramento RECONFERIDO com os modelos
+	-- novos, mais altos: o maior vao agora e o do
+	-- Espantalho (chapeu torto ate ~3,8; sombra a
+	-- -3,3): ~7,1 studs, dentro dos ~8,1 mostrados,
+	-- com folga dos dois lados. O Ogro cresce na
+	-- escala (1,22) MAS a camera multiplica a
+	-- distancia pela mesma escala, entao o vao dele
+	-- nao muda. Nada cortando: nem coroa, nem chapeu,
+	-- nem a ponta da foice/clava (que sobem na
+	-- diagonal para a frente, dentro do quadro 3/4).
 	camera.FieldOfView = 42
 	camera.CFrame = if deCostas
 		then CFrame.new(Vector3.new(-3.9 * escala, 1.9, -9.8 * escala),
@@ -1236,7 +1995,11 @@ local function criarPrevia(parent, id, deCostas, tamanho, posicao)
 	-- 1.0.8 (item 8): fundo um tom mais claro que o
 	-- cartao, para o boneco DESCOLAR do fundo em vez de
 	-- afundar nele.
-	viewport.BackgroundColor3 = Color3.fromRGB(46, 43, 66)
+	-- 1.1.0: mais um tom acima (56, 52, 78): com os
+	-- modelos novos cheios de pecas escuras (Ninja,
+	-- Hacker, mochilas pretas), o fundo antigo ainda
+	-- engolia a silhueta.
+	viewport.BackgroundColor3 = Color3.fromRGB(56, 52, 78)
 	viewport.BorderSizePixel = 0
 	viewport.Parent = parent
 	rounded(viewport, 8)
