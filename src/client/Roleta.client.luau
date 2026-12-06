@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - ROLETA DO ASSASSINO (cliente)
--- VERSAO 0.9.4
+-- VERSAO 0.9.5
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Quando o lobby acaba, o SERVIDOR sorteia o assassino
@@ -17,6 +17,18 @@
 -- rodada: so ve o aviso do assassino e joga na proxima.
 -- Direcao de arte: terror natalino, tela limpa, texto
 -- grande so nesta revelacao, some sozinha no fim.
+-- 0.9.5: este script tambem mostra a TELA DE ABERTURA
+-- (tela preta "PEGA-PEGA EXTREMO / COMECOU!" com o nome
+-- do jogador) logo depois da roleta -- ver o fim do
+-- arquivo.
+-- Visual da roda (0.9.5): ROLETA DE CASSINO de verdade,
+-- inspirada na roleta do video de propaganda -- aro
+-- dourado com bolinhas em volta, disco elegante,
+-- segmentos coloridos alternados separados por filete
+-- claro, miolo metalico e ponteiro dourado. Os nomes
+-- entram EM ORDEM nos segmentos (a ordem que o
+-- servidor mandou, um nome por segmento, sem
+-- embaralhar), inteiros e legiveis em cada placa.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -24,6 +36,7 @@ local TweenService = game:GetService("TweenService")
 
 local player = Players.LocalPlayer
 local rouletteEvent = ReplicatedStorage:WaitForChild("RoletaEvento")
+local aberturaEvent = ReplicatedStorage:WaitForChild("AberturaEvento")
 local playerGui = player:WaitForChild("PlayerGui")
 
 local SPINS = 5 -- voltas completas antes de parar no sorteado
@@ -92,12 +105,54 @@ sizeLimit.MinSize = Vector2.new(250, 250)
 sizeLimit.MaxSize = Vector2.new(460, 460)
 sizeLimit.Parent = centerFrame
 
+-- ARO DOURADO da roleta de cassino (0.9.5): um anel
+-- maior atras do disco, em madeira escura com filete
+-- dourado, e bolinhas metalicas em volta -- o visual
+-- premium de sorteio que o filho viu no video.
+local rim = Instance.new("Frame")
+rim.Name = "Aro"
+rim.AnchorPoint = Vector2.new(0.5, 0.5)
+rim.Position = UDim2.fromScale(0.5, 0.5)
+rim.Size = UDim2.fromScale(1.1, 1.1)
+rim.BackgroundColor3 = Color3.fromRGB(96, 62, 30) -- madeira do aro
+rim.BorderSizePixel = 0
+rim.ZIndex = 1
+rim.Parent = centerFrame
+local rimCorner = Instance.new("UICorner")
+rimCorner.CornerRadius = UDim.new(0.5, 0)
+rimCorner.Parent = rim
+local rimStroke = Instance.new("UIStroke")
+rimStroke.Color = GOLD
+rimStroke.Thickness = 3
+rimStroke.Parent = rim
+
+-- Bolinhas do aro: 12 esferinhas douradas igualmente
+-- espacadas sobre o anel, como os pinos da roleta real.
+for i = 0, 11 do
+	local angle = math.rad(i * 30)
+	local stud = Instance.new("Frame")
+	stud.Name = "BolinhaAro"
+	stud.AnchorPoint = Vector2.new(0.5, 0.5)
+	stud.Position = UDim2.fromScale(
+		0.5 + math.cos(angle) * 0.522,
+		0.5 + math.sin(angle) * 0.522)
+	stud.Size = UDim2.fromOffset(13, 13)
+	stud.BackgroundColor3 = GOLD
+	stud.BorderSizePixel = 0
+	stud.ZIndex = 2
+	stud.Parent = centerFrame
+	local studCorner = Instance.new("UICorner")
+	studCorner.CornerRadius = UDim.new(0.5, 0)
+	studCorner.Parent = stud
+end
+
 -- Disco da roda.
 local disc = Instance.new("Frame")
 disc.Name = "Disco"
 disc.Size = UDim2.fromScale(1, 1)
 disc.BackgroundColor3 = Color3.fromRGB(16, 14, 22)
 disc.BorderSizePixel = 0
+disc.ZIndex = 2
 disc.Parent = centerFrame
 local discCorner = Instance.new("UICorner")
 discCorner.CornerRadius = UDim.new(0.5, 0)
@@ -108,11 +163,13 @@ discStroke.Thickness = 4
 discStroke.Parent = disc
 
 -- Grupo que gira: os segmentos (placas com os nomes).
+-- ZIndex 3: acima do disco (2) e do aro (1).
 local spinGroup = Instance.new("Frame")
 spinGroup.Name = "Segmentos"
 spinGroup.Size = UDim2.fromScale(1, 1)
 spinGroup.BackgroundTransparency = 1
 spinGroup.BorderSizePixel = 0
+spinGroup.ZIndex = 3
 spinGroup.Parent = centerFrame
 
 -- Miolo da roda.
@@ -123,6 +180,7 @@ hub.Position = UDim2.fromScale(0.5, 0.5)
 hub.Size = UDim2.fromScale(0.2, 0.2)
 hub.BackgroundColor3 = Color3.fromRGB(24, 20, 30)
 hub.BorderSizePixel = 0
+hub.ZIndex = 4
 hub.Text = "💀"
 hub.TextScaled = true
 hub.Font = Enum.Font.GothamBlack
@@ -257,7 +315,7 @@ local function makeSegment(index, name, angle)
 	plate.Name = "Segmento" .. index
 	plate.AnchorPoint = Vector2.new(0, 0.5)
 	plate.Position = UDim2.fromScale(0.5, 0.5)
-	plate.Size = UDim2.fromScale(0.47, 0.15)
+	plate.Size = UDim2.fromScale(0.47, 0.16)
 	plate.Rotation = angle
 	plate.BackgroundColor3 = SEGMENT_COLORS[((index - 1) % #SEGMENT_COLORS) + 1]
 	plate.BorderSizePixel = 0
@@ -265,6 +323,14 @@ local function makeSegment(index, name, angle)
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0.35, 0)
 	corner.Parent = plate
+	-- Filete claro separando os segmentos (0.9.5): e o
+	-- que da a leitura de "casinhas" da roleta de
+	-- cassino e mantem cada nome no seu segmento.
+	local plateStroke = Instance.new("UIStroke")
+	plateStroke.Color = Color3.fromRGB(238, 232, 222)
+	plateStroke.Transparency = 0.35
+	plateStroke.Thickness = 1.5
+	plateStroke.Parent = plate
 
 	local label = Instance.new("TextLabel")
 	label.AnchorPoint = Vector2.new(0, 0.5)
@@ -279,8 +345,8 @@ local function makeSegment(index, name, angle)
 	label.TextXAlignment = Enum.TextXAlignment.Left
 	label.Parent = plate
 	local labelSize = Instance.new("UITextSizeConstraint")
-	labelSize.MinTextSize = 9
-	labelSize.MaxTextSize = 15
+	labelSize.MinTextSize = 10
+	labelSize.MaxTextSize = 16
 	labelSize.Parent = label
 	return plate
 end
@@ -353,4 +419,102 @@ end
 
 rouletteEvent.OnClientEvent:Connect(function(names, winnerIndex, spinTime)
 	task.spawn(spin, names, winnerIndex, spinTime)
+end)
+
+-- ==========================================
+-- TELA DE ABERTURA DA PARTIDA (0.9.5)
+-- Pedido do filho: quando a partida comeca, a tela fica
+-- TODA PRETA por um instante cinematografico e aparece
+-- "PEGA-PEGA EXTREMO", "COMECOU!" e, embaixo, o nome do
+-- jogador (cada um ve o PROPRIO nome: usamos o
+-- LocalPlayer.Name, o servidor nao manda nome nenhum).
+-- O servidor dispara o AberturaEvento DEPOIS da roleta
+-- e segura todo mundo CONGELADO durante a abertura:
+-- quando esta tela abre (fade no fim), a perseguicao
+-- comeca para todos ao mesmo tempo. DisplayOrder 30:
+-- por cima da roleta e de tudo. Some sozinha.
+-- ==========================================
+local openingGui = Instance.new("ScreenGui")
+openingGui.Name = "AberturaHUD"
+openingGui.ResetOnSpawn = false
+openingGui.DisplayOrder = 30
+openingGui.Enabled = false
+openingGui.Parent = playerGui
+
+local openingBg = Instance.new("Frame")
+openingBg.Name = "FundoPreto"
+openingBg.Size = UDim2.fromScale(1, 1)
+openingBg.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+openingBg.BackgroundTransparency = 1 -- entra com fade
+openingBg.BorderSizePixel = 0
+openingBg.Parent = openingGui
+
+local function openingLabel(name, yScale, heightScale, text, color, maxSize)
+	local label = Instance.new("TextLabel")
+	label.Name = name
+	label.AnchorPoint = Vector2.new(0.5, 0.5)
+	label.Position = UDim2.fromScale(0.5, yScale)
+	label.Size = UDim2.fromScale(0.94, heightScale)
+	label.BackgroundTransparency = 1
+	label.Text = text
+	label.TextColor3 = color
+	label.TextStrokeColor3 = DARK_RED
+	label.TextStrokeTransparency = 0.2
+	label.TextTransparency = 1 -- entra com fade junto
+	label.Font = Enum.Font.Creepster
+	label.TextScaled = true
+	label.Parent = openingBg
+	local constraint = Instance.new("UITextSizeConstraint")
+	constraint.MinTextSize = 18
+	constraint.MaxTextSize = maxSize
+	constraint.Parent = label
+	return label
+end
+
+local openingTitle = openingLabel("TituloJogo", 0.4, 0.14,
+	"PEGA-PEGA EXTREMO", BONE, 54)
+local openingStart = openingLabel("Comecou", 0.56, 0.12,
+	"COMEÇOU!", GOLD, 46)
+local openingName = openingLabel("NomeJogador", 0.78, 0.08,
+	player.Name, Color3.fromRGB(160, 220, 170), 30)
+openingName.Font = Enum.Font.GothamBlack
+
+local openingRunning = false
+local function showOpening(duration)
+	if openingRunning then return end
+	duration = tonumber(duration) or 2
+	openingRunning = true
+
+	openingName.Text = player.Name
+	openingBg.BackgroundTransparency = 1
+	openingTitle.TextTransparency = 1
+	openingStart.TextTransparency = 1
+	openingName.TextTransparency = 1
+	openingGui.Enabled = true
+
+	-- Fade de entrada rapido (0,25s): a tela fica preta.
+	local fadeIn = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(openingBg, fadeIn, { BackgroundTransparency = 0 }):Play()
+	for _, label in ipairs({ openingTitle, openingStart, openingName }) do
+		TweenService:Create(label, fadeIn, { TextTransparency = 0 }):Play()
+	end
+
+	-- Segura o texto e, no fim, abre a tela com um fade
+	-- de 0,45s que termina JUNTO com o fim da abertura
+	-- (o servidor solta os jogadores nesse instante).
+	local holdTime = math.max(duration - 0.25 - 0.45, 0)
+	task.wait(0.25 + holdTime)
+	local fadeOut = TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	TweenService:Create(openingBg, fadeOut, { BackgroundTransparency = 1 }):Play()
+	for _, label in ipairs({ openingTitle, openingStart, openingName }) do
+		TweenService:Create(label, fadeOut, { TextTransparency = 1 }):Play()
+	end
+	task.wait(0.45)
+
+	openingGui.Enabled = false
+	openingRunning = false
+end
+
+aberturaEvent.OnClientEvent:Connect(function(duration)
+	task.spawn(showOpening, duration)
 end)

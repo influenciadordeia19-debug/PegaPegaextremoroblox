@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - PODERES (cliente)
--- VERSAO 0.9.4
+-- VERSAO 0.9.5
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Direcao de arte: TERROR de verdade, interface limpa e
@@ -299,7 +299,7 @@ local SPECIAL_LABELS = {
 local tackleButton = makePowerButton("BotaoRasteira", 104,
 	Color3.fromRGB(232, 164, 74), ">>", "RASTEIRA\n[Q]")
 -- Botao ATACAR do assassino (0.9.1): fica no meio, entre
--- VISAO e CORRER. E o golpe da arma (motosserra/foice):
+-- VISAO e CORRER. E o golpe da arma (a foice, 0.9.5):
 -- sem apertar, ninguem cai. Recarga curtinha de 1,2s.
 local attackButton = makePowerButton("BotaoAtacar", 190,
 	Color3.fromRGB(214, 48, 49), "X", "ATACAR\n[F]")
@@ -721,7 +721,9 @@ end)
 -- VISAO ATRAVES DAS PAREDES (so nesta tela)
 -- O servidor avisa so o jogador certo. O Highlight e criado
 -- aqui no cliente, entao ele NAO aparece para mais ninguem.
--- Cor contida, sem brilho forte cansando a vista.
+-- Efeitos revisados na 0.9.5: preenchimento um pouco mais
+-- forte e contorno quase cheio, para ler de longe sem
+-- esforco (continua sendo um Highlight so: leve no celular).
 -- ==========================================
 local function showThroughWalls(target, duration, color, highlightName)
 	local character = target.Character
@@ -733,9 +735,9 @@ local function showThroughWalls(target, duration, color, highlightName)
 	local highlight = Instance.new("Highlight")
 	highlight.Name = highlightName
 	highlight.FillColor = color
-	highlight.FillTransparency = 0.55
+	highlight.FillTransparency = 0.5
 	highlight.OutlineColor = color
-	highlight.OutlineTransparency = 0.15
+	highlight.OutlineTransparency = 0.05
 	highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 	highlight.Parent = character
 
@@ -774,6 +776,13 @@ powerEvent.OnClientEvent:Connect(function(action, duration)
 		-- Poder do assassino: todos os inocentes vivos aparecem
 		-- atraves das paredes, so na tela dele. Quem esta com
 		-- FOCO CALMO (TEA) ou FUMACA (Ninja) NAO aparece.
+		-- COR (0.9.5): VERDE BEM CLARO, nao vermelho -- o filho
+		-- pediu porque ja tem vermelho demais no jogo (monstro,
+		-- vinheta, HUD). Verde claro tambem separa a visao do
+		-- assassino da MARCA VERDE do caido? Nao: a marca do
+		-- caido e verde mais escuro e fica acesa o tempo todo
+		-- para os INOCENTES; esta aqui e verde-limao brilhante
+		-- e so aparece para o assassino durante o poder.
 		for _, other in ipairs(Players:GetPlayers()) do
 			local state = other:GetAttribute("Estado")
 			if other ~= player
@@ -783,7 +792,7 @@ powerEvent.OnClientEvent:Connect(function(action, duration)
 				and other:GetAttribute("FumacaAtiva") ~= true
 				and state ~= "ELIMINADO" then
 				showThroughWalls(other, duration,
-					Color3.fromRGB(214, 92, 96), "VisaoLocalInocente")
+					Color3.fromRGB(140, 255, 120), "VisaoLocalInocente")
 			end
 		end
 	elseif action == "RevelarAssassino" then
@@ -853,6 +862,68 @@ task.spawn(function()
 			end
 		end
 	end
+end)
+
+-- ==========================================
+-- MARCA VERDE DO CAIDO (0.9, REFORCADA na 0.9.5)
+-- Quem caiu precisa ser ACHADO de longe pelos amigos:
+-- na tela de cada INOCENTE, o companheiro CAIDO ganha
+-- um Highlight VERDE AlwaysOnTop (atravessa parede),
+-- aceso enquanto ele estiver caido. E local (criado
+-- neste cliente): o ASSASSINO nunca ve essa marca.
+-- Reforco da 0.9.5: antes so existia o destaque
+-- amarelo fraco do servidor (Occluded, some atras da
+-- parede e e igual para todo mundo). Agora a marca e
+-- verde vivo (preenchimento 0.45, contorno cheio),
+-- legivel do outro lado da arena, e some sozinha
+-- quando o caido levanta, e eliminado ou a rodada acaba
+-- (o atributo Estado muda e o loop limpa em 0,25s).
+-- Um Highlight por caido: leve no celular.
+-- ==========================================
+local downedMarks = {}
+local function clearDownedMark(other)
+	local mark = downedMarks[other]
+	if mark then
+		mark:Destroy()
+		downedMarks[other] = nil
+	end
+end
+
+task.spawn(function()
+	while true do
+		task.wait(0.25)
+		-- So inocente ve a marca (para ir resgatar).
+		local iAmInnocent = myRole() == "FUGITIVO"
+		for _, other in ipairs(Players:GetPlayers()) do
+			if other ~= player then
+				local shouldShow = iAmInnocent
+					and other:GetAttribute("Papel") == "FUGITIVO"
+					and other:GetAttribute("Estado") == "CAIDO"
+					and other.Character ~= nil
+				local mark = downedMarks[other]
+				if shouldShow then
+					if not mark or mark.Parent ~= other.Character then
+						clearDownedMark(other)
+						local highlight = Instance.new("Highlight")
+						highlight.Name = "MarcaVerdeCaido"
+						highlight.FillColor = Color3.fromRGB(64, 255, 120)
+						highlight.FillTransparency = 0.45
+						highlight.OutlineColor = Color3.fromRGB(64, 255, 120)
+						highlight.OutlineTransparency = 0
+						highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+						highlight.Parent = other.Character
+						downedMarks[other] = highlight
+					end
+				elseif mark then
+					clearDownedMark(other)
+				end
+			end
+		end
+	end
+end)
+
+Players.PlayerRemoving:Connect(function(other)
+	clearDownedMark(other)
 end)
 
 -- ==========================================

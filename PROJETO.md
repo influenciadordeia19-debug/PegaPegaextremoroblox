@@ -4,7 +4,7 @@ Projeto de Junior e do filho no Roblox Studio. Repositório: `influenciadordeia1
 
 ## Identidade
 - Estilo: perseguição, TERROR de verdade, sobrevivência e poderes especiais.
-- **Direção de arte (correção de Junior em 05/12/2026): NÃO é cartoon.** Clima de terror: escuro, vermelho contido, tipografia forte e legível (título/letreiros em fonte de terror, textos de jogo em fonte forte), interface limpa, bonita e com qualidade, letreiros bem feitos, sem cara genérica de IA e sem botão cinza sem graça. Motosserra e geradores gastos/enferrujados no clima de terror, sem gore/sangue excessivo. Manter legibilidade, tamanhos pequenos na tela e o vermelho fraquinho do monstro para não cansar a vista.
+- **Direção de arte (correção de Junior em 05/12/2026): NÃO é cartoon.** Clima de terror: escuro, vermelho contido, tipografia forte e legível (título/letreiros em fonte de terror, textos de jogo em fonte forte), interface limpa, bonita e com qualidade, letreiros bem feitos, sem cara genérica de IA e sem botão cinza sem graça. Foice e geradores gastos/enferrujados no clima de terror, sem gore/sangue excessivo (a arma do assassino era motosserra até a 0.9.4; virou foice na 0.9.5). Manter legibilidade, tamanhos pequenos na tela e o vermelho fraquinho do monstro para não cansar a vista.
 - Plataforma: Roblox (Luau).
 - Nome do projeto citado: Extremo Game BR SP.
 
@@ -227,7 +227,7 @@ Em 05/12/2026 Junior enviou `PegaPegaExtremo.rbxl`. O script integral `pegapegae
 
 ### Hacker X1 — assassino novo (premium raro)
 - Pedido do filho de Junior a partir de uma foto de referência (hacker sombrio de lenda do Roblox). **Criação ORIGINAL nossa, inspirada só no arquétipo "hacker sombrio"**: não usa o nome nem copia o visual do personagem da foto.
-- **Visual:** corpo preto, tronco verde-escuro com casca e **padrão de glitch em quadradinhos de pixel** verdes neon e pretos (distribuição própria, assimétrica), **núcleo vermelho neon no peito**, **olhos vermelhos simples**, faixa de glitch na testa e **cubinhos de glitch flutuando** ao redor do tronco/ombros. Arma: **motosserra**, como o padrão.
+- **Visual:** corpo preto, tronco verde-escuro com casca e **padrão de glitch em quadradinhos de pixel** verdes neon e pretos (distribuição própria, assimétrica), **núcleo vermelho neon no peito**, **olhos vermelhos simples**, faixa de glitch na testa e **cubinhos de glitch flutuando** ao redor do tronco/ombros. Arma: **foice**, como o padrão (era motosserra até a 0.9.4; a 0.9.5 trocou a arma padrão por foice).
 - **Categoria (decisão de Junior): PREMIUM RARO em Robux — 499 Robux** de referência (CATALOGO.md e PLANO-NEGOCIOS.md). **Não vende por moedinhas**: no painel Classes ele aparece com **cadeado premium** (como Green/Ogro) até a loja de Robux abrir; o servidor só equipa com o desbloqueio `SkinHackerX1Desbloqueada` (salvo na DataStore) e o `applyMonsterSkin` tem a mesma trava (sem desbloqueio, cai para o Mascarado do Lago).
 
 - Sintaxe conferida com `luau-compile --only-parse` em todos os arquivos .luau. Não executado no Studio nesta etapa; conferir no teste: golpe ATACAR acertando/errando, armário escondendo de verdade (segundo jogador não vê nome nem corpo), Hacker X1 bloqueado no painel Classes.
@@ -333,3 +333,42 @@ Dois ajustes de teste, sem mexer em nenhuma outra mecânica da 0.9.3:
 - **Sem atrapalhar o jogo:** disco, lava, pedras e luzinhas têm **colisão e toque desligados** (o disco é rente ao piso) — o monstro nasce no meio do círculo e sai andando normalmente, inclusive descendo pelas escadas. O gerador 3 continua no terraço em (20, 9, -82), fora do círculo.
 - **Roleta/revelação sem mudança:** os participantes nascem, ficam **congelados** durante a roleta (o monstro congelado em cima do círculo, no terraço) e são liberados juntos quando a contagem começa, como já era.
 - Sintaxe conferida com `luau-compile --only-parse` em todos os arquivos .luau. Não executado no Studio nesta etapa; conferir no teste: câmera livre em terceira pessoa no lobby e na partida (inclusive depois de usar ESPELHO e Assistir), monstro nascendo no centro do terraço sobre o círculo, e a descida dele pelas escadas sem travar.
+
+## Versão 0.9.5 construída localmente em 05/12/2026 (abertura, foice, visão verde, claridade, marca do caído, roleta de cassino)
+
+Correções e refinamentos do teste da 0.9.4, pedidos por Junior e pelo filho:
+
+### Tela de abertura da partida
+- Depois da roleta e da revelação, a tela de cada participante fica **TODA PRETA** por **2 segundos** (`OPENING_TIME`, no servidor) com **"PEGA-PEGA EXTREMO"**, **"COMEÇOU!"** e, embaixo, **o nome do próprio jogador** (o cliente usa o `LocalPlayer.Name`; cada um vê o seu nome, o servidor não manda nome nenhum). A tela é do cliente `Roleta.client.luau` (GUI `AberturaHUD`, DisplayOrder 30), com fade de entrada de 0,25s e fade de saída de 0,45s.
+- **Sincronização:** o servidor dispara o novo RemoteEvent **`AberturaEvento`** (manda só o tempo) e **segura todos os participantes congelados** (`setFrozen` + trava `rouletteActive`) durante a abertura. Só quando a tela abre é que ele descongela todo mundo, anuncia o assassino e a **contagem de 180s começa junto** — ninguém sai na frente e a abertura não atrasa ninguém de forma injusta. A espera extra de 1,2s que existia depois do anúncio foi removida. Quem não é participante não recebe o evento e não vê a tela.
+
+### Arma do assassino: FOICE (a motosserra saiu)
+- O filho achou a motosserra **grande demais** no teste. No caminho cogitou-se uma faca, mas a decisão final dele é **FOICE**: a arma padrão das skins que usavam motosserra (Mascarado, Green, Vampira, Ogro, Hacker X1, Palhaço) agora é a nova `attachAssassinScythe` — cabo de madeira gasto (3,0 de comprimento) + lâmina curva de 5 pecinhas em arco, **menor que a motosserra antiga e menor que a foice comprida do Espantalho** (4,4), que **continua só dele**.
+- As peças se chamam "Foice..." de propósito: o **brilho do golpe** (`playAttackSwingEffect`) procura esse nome e cobre as duas foices. A mecânica do ATACAR/F não mudou: mesmo alcance (6,5), cone de frente e recarga de 1,2s. A função `attachChainsaw` e as peças "Motosserra..." foram removidas do código; citações em seções antigas deste documento são histórico das versões em que a motosserra existia.
+
+### Poder de visão do assassino em VERDE CLARO
+- Os inocentes mostrados pelo poder de visão através das paredes agora aparecem em **verde-limão brilhante (140, 255, 120)**, não mais vermelho (214, 92, 96) — o filho apontou que já tem vermelho demais no jogo. Continua **só na tela do assassino e só durante os 5s do poder**, criado no cliente dele (`VisaoLocalInocente`, em `Poderes.client.luau`). Não confundir com a marca do caído (abaixo): audiências e momentos diferentes.
+
+### Claridade do mapa (valores ajustados no servidor, seção CLIMA)
+O jogo estava **escuro demais**. Ajustes, mantendo a meia-noite e o clima de terror:
+- `Lighting.Brightness`: **1.4 → 2.1**
+- `Lighting.Ambient`: **(42, 48, 78) → (74, 80, 112)**
+- `Lighting.OutdoorAmbient`: **(55, 55, 95) → (92, 94, 128)**
+- `Lighting.FogColor`: **(30, 36, 58) → (44, 50, 76)**; `FogStart` **60 → 95**; `FogEnd` **220 → 320** (névoa menos densa, enxerga mais longe)
+- `Atmosphere.Density`: **0.35 → 0.26**; `Atmosphere.Color` **(90, 90, 140) → (104, 104, 152)**; `Decay` **(30, 30, 60) → (38, 38, 68)**
+Resultado esperado: personagens, rotas e letreiros bem visíveis, sem virar dia e sem lavar o terror.
+
+### Marca verde do caído — reforçada
+- Conferido: a marca que existia era só o destaque **amarelo fraco do servidor** (`Occluded`, some atrás da parede, igual para todo mundo) — na prática, o caído **não** era visível através das paredes. Agora é de verdade, no cliente `Poderes.client.luau`: um loop leve (0,25s) cria o Highlight local **`MarcaVerdeCaido`** — **verde vivo (64, 255, 120), preenchimento 0.45, contorno cheio, `AlwaysOnTop`** — no personagem de cada companheiro com `Estado == CAIDO`, **só na tela de quem é inocente** (o assassino nunca vê). Some sozinha quando o caído levanta, é eliminado, sai do jogo ou a rodada acaba. Um Highlight por caído: leve no celular.
+
+### Efeitos das skills — revisão de clareza (sem pesar)
+- **Visão através das paredes** (`showThroughWalls`): preenchimento **0.55 → 0.5** e contorno **0.15 → 0.05** — todos os destaques por parede (visão verde, assassino revelado pelo gerador, geradores do Pirata) leem melhor de longe.
+- **Brilho do golpe da foice:** o flash Neon nas peças dura **0,15s → 0,2s**, legível no balanço.
+- **Rastro de velocidade** (poder Correr do assassino, Disparada do XR7): mesmo Trail único, com começo mais visível (transparência **0,25 → 0,15**) e `LightEmission` **0,6 → 0,8**.
+- Nada de emissores novos nem loops novos: só ajustes de cor/intensidade/duração nos efeitos que já existiam (Highlights, Trail, flash de material, estrelas da tontura e bolhas, que já estavam claros).
+
+### Roleta de cassino (refinamento visual)
+- A roda ganhou visual de **roleta de cassino** (inspiração: a roleta do vídeo de propaganda): **aro de madeira escura com filete dourado** atrás do disco, **12 bolinhas douradas** igualmente espaçadas sobre o anel (como os pinos da roleta real), segmentos com **filete claro separando as "casinhas"**, placa um pouco mais alta (0,15 → 0,16) e nomes com fonte até 16.
+- **Nomes em ordem, garantido:** os segmentos são montados com `ipairs` sobre a lista que o servidor manda — **um nome por segmento, na ordem dos jogadores da partida, sem embaralhar nem repetir**, nome inteiro na placa (o corte `AtEnd` só existe como segurança para nomes absurdamente longos). A **faca continua cravando** no segmento vencedor no final, e a sincronização não mudou: **o servidor sorteia e manda o índice; o cliente só anima** até parar nele.
+
+- Sintaxe conferida com `luau-compile --only-parse` em todos os arquivos .luau. Não executado no Studio nesta etapa; conferir no teste: a tela preta abrindo junto com a largada, a foice nova na mão de cada skin (e a comprida só no Espantalho), a visão do assassino em verde, o mapa mais claro sem perder o terror, a marca verde do caído vista de longe por um inocente (e invisível para o assassino) e a roleta com cara de cassino parando no nome certo.

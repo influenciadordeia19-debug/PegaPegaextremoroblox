@@ -1,7 +1,7 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO
 -- EXTREMO GAME BR SP
--- VERSAO 0.9.4
+-- VERSAO 0.9.5
 -- ServerScriptService
 -- ==========================================
 -- O que mudou na 0.3:
@@ -241,6 +241,26 @@
 --   Tudo decorativo, sem colisao, sem atrapalhar andar.
 --   Os inocentes continuam nascendo nos spawns normais
 --   no chao, longe do terraco. Detalhes no PROJETO.md.
+-- O que mudou na 0.9.5 (feedback do teste do filho):
+-- * TELA DE ABERTURA DA PARTIDA: depois da roleta, a tela
+--   de cada participante fica TODA PRETA por 2s com
+--   "PEGA-PEGA EXTREMO", "COMECOU!" e o NOME do jogador
+--   (cada um ve o seu). Todo mundo continua CONGELADO
+--   durante a abertura: a perseguicao e a contagem so
+--   valem quando a tela abre, para todos ao mesmo tempo.
+-- * ARMA DO ASSASSINO: a MOTOSSERRA saiu (era grande
+--   demais). A arma padrao agora e uma FOICE menor
+--   (cabo + lamina curva), equilibrada na mao. O
+--   Espantalho continua com a foice comprida dele.
+--   (No caminho cogitou-se uma faca; o filho corrigiu:
+--   e FOICE.) Golpe ATACAR/F e o brilho ficam iguais.
+-- * MAPA MAIS CLARO: brilho e luz ambiente subiram e a
+--   nevoa ficou menos densa (valores na secao CLIMA).
+--   Continua noite de terror, mas da para enxergar
+--   personagens e rotas sem forcar a vista.
+-- * MARCA VERDE DO CAIDO reforcada no cliente de
+--   Poderes: verde claro AlwaysOnTop, so na tela dos
+--   inocentes, visivel de longe atraves das paredes.
 
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
@@ -260,6 +280,11 @@ local ROUND_TIME = 180 -- segundos de partida
 -- partida (ROUND_TIME) so comeca depois dos dois.
 local ROULETTE_SPIN_TIME = 5 -- segundos girando e desacelerando
 local ROULETTE_REVEAL_TIME = 2.6 -- segundos da faca + anuncio do nome
+-- TELA DE ABERTURA (0.9.5): depois da roleta, a tela de
+-- cada participante fica preta com o nome do jogo e o
+-- nome dele por este tempo. Todos continuam congelados:
+-- a perseguicao so comeca quando a tela abre.
+local OPENING_TIME = 2 -- segundos da tela preta de abertura
 local MIN_PLAYERS = 2 -- minimo para comecar (a partida ideal e com 8)
 
 local DOWN_TIME = 15 -- segundos que a vitima caida aguenta esperando resgate (0.9: era 10)
@@ -294,7 +319,7 @@ local ATTACK_SPAWN_PROTECT = 2.5 -- protecao do fugitivo ao nascer na arena
 -- audio proprio, entao o ID fica VAZIO de proposito (mesma
 -- regra da CONFIG_SONS do cliente: ID inventado pode tocar
 -- coisa errada). Para ligar: pegue um som gratis de
--- "chainsaw swing"/"whoosh" no Marketplace de Criadores e
+-- "scythe swing"/"whoosh" no Marketplace de Criadores e
 -- cole o numero aqui, ex. "rbxassetid://123456789".
 local ATTACK_SOUND_ID = ""
 local RESCUE_GRACE = 1.5 -- protecao curtinha de quem acabou de ser resgatado
@@ -451,27 +476,47 @@ if not rouletteEvent then
 	rouletteEvent.Parent = ReplicatedStorage
 end
 
+-- Evento da TELA DE ABERTURA (0.9.5): depois da roleta,
+-- o servidor avisa cada participante para mostrar a tela
+-- preta "PEGA-PEGA EXTREMO / COMECOU!" com o nome dele
+-- (o cliente usa o nome do proprio jogador). O servidor
+-- manda so o TEMPO da tela; todos seguem congelados ate
+-- ela acabar, entao ninguem sai na frente.
+local aberturaEvent = ReplicatedStorage:FindFirstChild("AberturaEvento")
+if not aberturaEvent then
+	aberturaEvent = Instance.new("RemoteEvent")
+	aberturaEvent.Name = "AberturaEvento"
+	aberturaEvent.Parent = ReplicatedStorage
+end
+
 local MISSION_DEFS = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Missoes"))
 
 -- ==========================================
 -- CLIMA NATAL DE TERROR (noite fria + neblina)
 -- ==========================================
+-- CLARIDADE (0.9.5): o filho achou o jogo ESCURO demais
+-- no teste. Subimos o brilho e a luz ambiente e abrimos
+-- a nevoa, SEM perder a noite de terror: continua
+-- meia-noite, so que personagens e rotas aparecem bem.
+-- Valores antigos (0.9.4): Brightness 1.4, Ambient
+-- (42,48,78), OutdoorAmbient (55,55,95), FogColor
+-- (30,36,58), Fog 60-220, Atmosphere Density 0.35.
 Lighting.ClockTime = 0.2 -- meia-noite
-Lighting.Brightness = 1.4
-Lighting.Ambient = Color3.fromRGB(42, 48, 78)
-Lighting.OutdoorAmbient = Color3.fromRGB(55, 55, 95)
-Lighting.FogColor = Color3.fromRGB(30, 36, 58)
-Lighting.FogStart = 60
-Lighting.FogEnd = 220
+Lighting.Brightness = 2.1
+Lighting.Ambient = Color3.fromRGB(74, 80, 112)
+Lighting.OutdoorAmbient = Color3.fromRGB(92, 94, 128)
+Lighting.FogColor = Color3.fromRGB(44, 50, 76)
+Lighting.FogStart = 95
+Lighting.FogEnd = 320
 
 local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
 if not atmosphere then
 	atmosphere = Instance.new("Atmosphere")
 	atmosphere.Parent = Lighting
 end
-atmosphere.Density = 0.35
-atmosphere.Color = Color3.fromRGB(90, 90, 140)
-atmosphere.Decay = Color3.fromRGB(30, 30, 60)
+atmosphere.Density = 0.26
+atmosphere.Color = Color3.fromRGB(104, 104, 152)
+atmosphere.Decay = Color3.fromRGB(38, 38, 68)
 
 -- ==========================================
 -- MAPA (lobby e arena refeitos na 0.6: Natal de terror)
@@ -2154,13 +2199,13 @@ local function addBlueTrail(player, duration)
 		ColorSequenceKeypoint.new(1, Color3.fromRGB(40, 90, 255)),
 	})
 	trail.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.25),
+		NumberSequenceKeypoint.new(0, 0.15), -- 0.9.5: comeco mais visivel (era 0,25)
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	trail.Lifetime = 0.45
 	trail.MinLength = 0.1
 	trail.FaceCamera = true
-	trail.LightEmission = 0.6
+	trail.LightEmission = 0.8 -- 0.9.5: brilho mais claro (era 0,6), mesmo Trail unico
 	trail.Parent = root
 
 	task.delay(duration, function()
@@ -2343,57 +2388,53 @@ end
 -- sem copiar personagem de filme):
 -- * MascaradoDoLago (gratis): corpo escuro + mascara clara simples.
 -- * VerdeNatalino (premium/bloqueado): corpo verde + gorro vermelho.
--- MOTOSSERRA CARTOON de brinquedo na mao do monstro (pedido do
--- filho): pecas coloridas soldadas na mao direita, lamina cinza
--- com dentinhos, sem sangue e sem nada realista. Fica dentro da
--- pasta SkinMonstroVisual, entao some junto na limpeza da rodada.
--- CanTouch desligado (skinPart): ela NAO captura ninguem.
-local function attachChainsaw(folder, character)
+-- FOICE DO ASSASSINO (0.9.5): a arma PADRAO das skins que
+-- usavam a motosserra. O filho achou a motosserra GRANDE
+-- demais no teste e pediu foice: cabo de madeira gasto +
+-- lamina curva de metal, num tamanho EQUILIBRADO (menor
+-- que a motosserra antiga e menor que a foice comprida
+-- do Espantalho, que e so dele). As pecas se chamam
+-- "Foice..." de proposito: o brilho do golpe (ATACAR)
+-- procura esse nome, igual ja fazia com a foice do
+-- Espantalho. Fica na pasta SkinMonstroVisual, entao
+-- some junto na limpeza da rodada. CanTouch desligado
+-- (skinPart): ela NAO captura ninguem; quem derruba e
+-- o golpe do botao, validado no servidor.
+local function attachAssassinScythe(folder, character)
 	local hand = character:FindFirstChild("RightHand") -- R15
 		or character:FindFirstChild("Right Arm") -- R6
 		or character:FindFirstChild("RightLowerArm")
 	if not hand then return end
 
-	local orange = Color3.fromRGB(154, 74, 30) -- ferrugem
-	local yellow = Color3.fromRGB(128, 96, 38) -- tinta gasta
-	local darkGrip = Color3.fromRGB(45, 40, 55)
-	local bladeColor = Color3.fromRGB(148, 152, 158) -- aco gasto
+	local wood = Color3.fromRGB(92, 66, 40) -- madeira gasta
+	local bladeColor = Color3.fromRGB(158, 162, 168) -- metal gasto
 
-	-- Cabo na mao + corpo do motor apontando para frente (-Z).
-	local grip = skinPart(folder, "MotosserraCabo", Vector3.new(0.42, 0.42, 1.1), darkGrip)
-	weldTo(grip, hand, CFrame.new(0, -0.15, -0.35))
+	-- Cabo atravessando a mao, inclinado para frente.
+	-- Comprimento 3,0 (a do Espantalho tem 4,4).
+	local handle = skinPart(folder, "FoiceCabo",
+		Vector3.new(0.18, 3.0, 0.18), wood, Enum.PartType.Cylinder)
+	handle.Material = Enum.Material.Wood
+	weldTo(handle, hand, CFrame.new(0, 0.55, -0.4)
+		* CFrame.Angles(math.rad(55), 0, math.rad(90)))
 
-	local body = skinPart(folder, "MotosserraCorpo", Vector3.new(1.05, 0.95, 1.7), orange)
-	weldTo(body, hand, CFrame.new(0, -0.2, -1.25))
-
-	local cover = skinPart(folder, "MotosserraTampa", Vector3.new(1.12, 0.35, 1.2), yellow)
-	weldTo(cover, hand, CFrame.new(0, 0.38, -1.2))
-
-	-- Alca de cima (cilindro deitado) para parecer brinquedo.
-	local handle = skinPart(folder, "MotosserraAlca", Vector3.new(1.15, 0.28, 0.28),
-		darkGrip, Enum.PartType.Cylinder)
-	weldTo(handle, hand, CFrame.new(0, 0.72, -1.55) * CFrame.Angles(0, 0, math.rad(90)))
-
-	-- Lamina achatada para frente, com ponta arredondada (bola).
-	local blade = skinPart(folder, "MotosserraLamina", Vector3.new(0.16, 0.62, 2.5), bladeColor)
-	weldTo(blade, hand, CFrame.new(0, -0.18, -3.25))
-
-	local tip = skinPart(folder, "MotosserraPonta", Vector3.new(0.18, 0.62, 0.62),
-		bladeColor, Enum.PartType.Ball)
-	weldTo(tip, hand, CFrame.new(0, -0.18, -4.5))
-
-	-- Dentes da corrente em cima e embaixo da lamina.
-	for i = 0, 5 do
-		local z = -2.35 - i * 0.38
-		local toothTop = skinPart(folder, "MotosserraDente", Vector3.new(0.2, 0.24, 0.24), yellow)
-		weldTo(toothTop, hand, CFrame.new(0, 0.22, z) * CFrame.Angles(math.rad(45), 0, 0))
-		local toothBottom = skinPart(folder, "MotosserraDente", Vector3.new(0.2, 0.24, 0.24), yellow)
-		weldTo(toothBottom, hand, CFrame.new(0, -0.58, z) * CFrame.Angles(math.rad(45), 0, 0))
+	-- Lamina curva: 5 pecinhas em arco na ponta de cima
+	-- do cabo, arco menor que o da foice do Espantalho.
+	for i = 0, 4 do
+		local angle = i * 22 -- graus de curva de cada pedaco
+		local piece = skinPart(folder, "FoiceLamina",
+			Vector3.new(0.08, 0.28, 0.72), bladeColor)
+		piece.Material = Enum.Material.Metal
+		weldTo(piece, hand, CFrame.new(
+			0,
+			1.78 + math.sin(math.rad(angle)) * 0.58,
+			-0.4 - (1 - math.cos(math.rad(angle))) * 0.58 - i * 0.19
+		) * CFrame.Angles(math.rad(55 + angle), 0, 0))
 	end
 end
 
--- FOICE do Espantalho da Colheita (so nessa skin, no lugar
--- da motosserra): cabo comprido de madeira gasto segurado
+-- FOICE COMPRIDA do Espantalho da Colheita (so nessa
+-- skin; as outras usam a foice padrao, mais curta):
+-- cabo comprido de madeira gasto segurado
 -- na mao direita, inclinado, com lamina curva de metal
 -- feita de pecinhas em arco na ponta. Terror sem gore.
 -- Tambem fica na pasta SkinMonstroVisual: some na limpeza.
@@ -3303,12 +3344,13 @@ local function applyMonsterSkin(player)
 		end
 	end
 
-	-- Arma na mao: o Espantalho segura a FOICE dele;
-	-- os outros monstros seguram a motosserra gasta.
+	-- Arma na mao: o Espantalho segura a FOICE comprida
+	-- dele; os outros monstros seguram a FOICE padrao
+	-- do assassino (0.9.5, no lugar da motosserra).
 	if skin == "EspantalhoDaColheita" then
 		attachScythe(folder, character)
 	else
-		attachChainsaw(folder, character)
+		attachAssassinScythe(folder, character)
 	end
 end
 
@@ -4108,20 +4150,22 @@ local function playAttackSwingEffect(attacker)
 	if not character then return end
 
 	-- Brilho/faisca rapida nas pecas da arma da skin
-	-- (motosserra ou foice, conforme o nome da peca).
+	-- (a foice: padrao do assassino e a do Espantalho
+	-- usam o mesmo comeco de nome, "Foice").
 	local folder = character:FindFirstChild("SkinMonstroVisual")
 	if folder then
 		local flashed = {}
 		for _, piece in ipairs(folder:GetDescendants()) do
 			if piece:IsA("BasePart")
-				and (piece.Name:sub(1, 10) == "Motosserra"
-					or piece.Name:sub(1, 5) == "Foice") then
+				and piece.Name:sub(1, 5) == "Foice" then
 				table.insert(flashed, { Part = piece, Material = piece.Material })
 				piece.Material = Enum.Material.Neon
 			end
 		end
 		if #flashed > 0 then
-			task.delay(0.15, function()
+			-- 0,2s de brilho (0.9.5: era 0,15): o flash da
+			-- foice fica legivel no balanco, sem exagero.
+			task.delay(0.2, function()
 				for _, entry in ipairs(flashed) do
 					if entry.Part.Parent then
 						entry.Part.Material = entry.Material
@@ -5669,6 +5713,24 @@ while true do
 		end
 		broadcast("A ROLETA DO ASSASSINO ESTA GIRANDO...", true)
 		task.wait(ROULETTE_SPIN_TIME + ROULETTE_REVEAL_TIME)
+
+		-- ==========================================
+		-- TELA DE ABERTURA (0.9.5)
+		-- A roleta acabou: agora a tela de cada
+		-- participante fica TODA PRETA com
+		-- "PEGA-PEGA EXTREMO", "COMECOU!" e o nome
+		-- dele (o cliente mostra o proprio nome).
+		-- Todo mundo CONTINUA congelado e a trava
+		-- rouletteActive segue ligada durante a
+		-- abertura: ninguem anda, ataca ou usa poder.
+		-- Quando a tela abre (OPENING_TIME depois),
+		-- soltamos todos de uma vez e a contagem de
+		-- 180s comeca junto: justo para todos.
+		-- ==========================================
+		for _, player in ipairs(playerList) do
+			aberturaEvent:FireClient(player, OPENING_TIME)
+		end
+		task.wait(OPENING_TIME)
 		for player in pairs(participants) do
 			if player.Parent == Players then
 				setFrozen(player, false)
@@ -5680,7 +5742,8 @@ while true do
 		-- captura mais. O monstro derruba so com o golpe
 		-- do botao ATACAR (evento "Atacar" -> monsterAttack).
 		broadcast(monster.Name .. " E O ASSASSINO! FUJAM!", true)
-		task.wait(1.2) -- tempo de ler o anuncio antes da contagem
+		-- Sem espera extra aqui: a contagem comeca junto
+		-- com a abertura da tela (0.9.5).
 
 		local winner = nil
 		local monsterDown = false
