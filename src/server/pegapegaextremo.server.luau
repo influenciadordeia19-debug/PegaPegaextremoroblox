@@ -1,7 +1,7 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO
 -- EXTREMO GAME BR SP
--- VERSAO 0.9.6
+-- VERSAO 0.9.7
 -- ServerScriptService
 -- ==========================================
 -- O que mudou na 0.3:
@@ -261,6 +261,20 @@
 -- * MARCA VERDE DO CAIDO reforcada no cliente de
 --   Poderes: verde claro AlwaysOnTop, so na tela dos
 --   inocentes, visivel de longe atraves das paredes.
+-- O que mudou na 0.9.7 (feedback do teste do filho):
+-- * CORRIMAO DAS ESCADAS DO TERRACO refeito: o filho
+--   testou e achou facil cair das escadas, com o
+--   corrimao TORTO e DO LADO CONTRARIO. Era verdade:
+--   o angulo da barra estava com o sinal trocado (ela
+--   inclinava ao contrario da subida), a barra ficava
+--   FORA da largura dos degraus, flutuando ao lado da
+--   escada, e o unico pe nem encostava nela. Agora o
+--   trilho e RETO, montado por dois pontos sobre a
+--   linha dos degraus (2,3 acima dela, do primeiro ao
+--   ultimo degrau), com MOURÕES verticais apoiados nos
+--   degraus dos DOIS lados de cada escada, e o topo
+--   encosta no guarda-corpo do deck na mesma altura.
+--   Detalhes na funcao buildStairs e no PROJETO.md.
 
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
@@ -1174,8 +1188,31 @@ deckRail(-40, -100, 40, -100)
 
 -- ESCADAS de degraus (9 degraus de 1 de altura x 2 de
 -- fundo): o degrau de cima fica nivelado com o piso do
--- deck e o de baixo quase no chao. Corrimao inclinado
--- acompanhando os degraus dos dois lados de cada escada.
+-- deck e o de baixo quase no chao.
+-- CORRIMAO refeito na 0.9.7 (feedback do teste do filho:
+-- "esta facil cair das escadas, o corrimao esta TORTO e
+-- do lado contrario"). O que estava errado na 0.9.3:
+-- * O angulo da barra tinha o SINAL trocado: com
+--   Angles(-26,57 graus) ela SUBIA para o lado do chao
+--   (ponta a ~11,8 em z=-46) e DESCIA para o lado do
+--   deck (ponta a ~2,8 em z=-64) — inclinada ao
+--   CONTRARIO da escada, que desce para o chao.
+-- * A barra ficava em x = centro +/- 4,3, FORA dos
+--   degraus (que vao ate +/- 4,0): flutuava ao lado da
+--   escada, sem nenhum apoio embaixo.
+-- * So existia UM pe ("PeCorrimao", 3,4 de altura em
+--   z=-46,5) e ele nem encostava na barra, que passava
+--   a ~11,6 de altura naquele ponto: o corrimao inteiro
+--   ficava solto no ar, torto de verdade.
+-- Agora: trilho RETO montado por DOIS PONTOS (pe e topo
+-- da linha dos degraus), sempre a 2,3 studs acima dessa
+-- linha, do primeiro ao ultimo degrau, com MOURÕES
+-- verticais apoiados nos degraus 1, 3, 5, 7 e 9, dos
+-- DOIS lados de cada escada. O topo do trilho termina a
+-- 11,3 de altura em z=-62, encostando no guarda-corpo
+-- do deck (trilho dele a 11,2, mourões da boca em
+-- z=-64): a juncao fica continua, sem degrau de altura.
+local STAIR_RAIL_H = 2.3 -- altura do corrimao acima da linha dos degraus
 local function buildStairs(centerX)
 	for i = 1, 9 do
 		local topY = DECK_TOP - (i - 1) -- degrau 1 = topo (y 9)
@@ -1184,16 +1221,50 @@ local function buildStairs(centerX)
 			Vector3.new(centerX, topY - 0.5, z),
 			WOOD_OLD, Enum.Material.WoodPlanks)
 	end
-	-- Corrimao: barra inclinada a ~2,3 studs acima da linha
-	-- dos degraus (angulo da escada: sobe 9 em 18 de fundo).
+	-- Linha dos degraus (a linha dos bicos): passa por
+	-- (z=-62, y=9) e (z=-46, y=1) — cada degrau desce 1
+	-- a cada 2 de fundo, o mesmo ritmo dos DegrauEscada.
+	local function nosingY(z)
+		return DECK_TOP - (z - (DECK_FRONT_Z + 2)) / 2
+	end
 	for _, side in ipairs({ -1, 1 }) do
-		local railX = centerX + side * 4.3
-		local rail = part("CorrimaoEscada", Vector3.new(0.5, 0.5, 20.2),
-			Vector3.new(railX, 7.3, -55), WOOD_DARK, Enum.Material.Wood)
-		rail.CFrame = CFrame.new(railX, 7.3, -55)
-			* CFrame.Angles(math.rad(-26.57), 0, 0)
-		part("PeCorrimao", Vector3.new(0.5, 3.4, 0.5),
-			Vector3.new(railX, 1.7, -46.5), WOOD_DARK, Enum.Material.Wood)
+		-- Trilho e mourões DENTRO da largura da escada
+		-- (degraus ate +/- 4,0): a +/- 3,7 as pecas de
+		-- 0,5 vao de 3,45 a 3,95, apoiadas no degrau, e
+		-- sobram ~6,9 studs livres de passagem no meio.
+		local railX = centerX + side * 3.7
+		-- Os DOIS PONTOS do trilho: pe da escada (bico do
+		-- ultimo degrau, z=-46, linha a y=1) e topo (bico
+		-- do primeiro degrau, z=-62, linha a y=9), sempre
+		-- a STAIR_RAIL_H acima da linha dos degraus.
+		local bottomPoint = Vector3.new(railX,
+			nosingY(DECK_FRONT_Z + 18) + STAIR_RAIL_H, DECK_FRONT_Z + 18)
+		local topPoint = Vector3.new(railX,
+			nosingY(DECK_FRONT_Z + 2) + STAIR_RAIL_H, DECK_FRONT_Z + 2)
+		local railDir = topPoint - bottomPoint
+		local railMid = (bottomPoint + topPoint) / 2
+		local rail = part("CorrimaoEscada",
+			Vector3.new(0.5, 0.5, railDir.Magnitude), railMid,
+			WOOD_DARK, Enum.Material.Wood)
+		-- CFrame do meio OLHANDO para o ponto do topo: o
+		-- eixo Z da barra fica exatamente sobre a linha
+		-- dos dois pontos. Sem angulo chutado e sem sinal
+		-- para trocar: o trilho acompanha a subida real
+		-- dos degraus, reto do comeco ao fim.
+		rail.CFrame = CFrame.new(railMid, topPoint)
+		-- Mourões verticais apoiados nos degraus: nascem
+		-- no piso do degrau (topY) e sobem 2,9, entrando
+		-- um pouco no trilho (a linha dele passa a
+		-- topY + 2,8 sobre o centro do degrau) — sem
+		-- folga, sem flutuar e sem bloquear a passagem,
+		-- porque ficam na borda do degrau (x = railX).
+		for _, i in ipairs({ 1, 3, 5, 7, 9 }) do
+			local topY = DECK_TOP - (i - 1)
+			local z = DECK_FRONT_Z + 1 + (i - 1) * 2
+			part("MouraoEscada", Vector3.new(0.5, 2.9, 0.5),
+				Vector3.new(railX, topY + 1.45, z),
+				WOOD_DARK, Enum.Material.Wood)
+		end
 	end
 end
 
