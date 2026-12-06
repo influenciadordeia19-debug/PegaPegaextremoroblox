@@ -798,3 +798,10 @@ A família testou a 1.0.4 no Studio (print `image-a28e7ea4.png`: jogador local c
 - **Correção**: a construção do mapa (lobby + arena, linhas ~742–2367, 64 locais) foi envolvida num bloco `do ... end`: ela roda uma vez na abertura, monta tudo e as variáveis morrem no fim do bloco, liberando registros para o resto do jogo. Só três nomes precisavam continuar vivos e foram declarados FORA do bloco: `part` (usada depois nos armários), `SNOW` (cor usada depois) e `MONSTER_SPAWN` (teleporte da rodada). Nenhuma mecânica mudou.
 - **Verificação**: `luau-compile` **completo** (não só parse) reproduziu o erro antes da correção (`8950: CompileError: Out of local registers... allocate i`) e compilou **sem nenhum erro** depois, nos 10 arquivos .luau. Cabeçalho do servidor em **VERSAO 1.0.6**.
 - **Lição permanente**: toda versão nova passa por `luau-compile` completo no script do servidor antes de subir; parse sozinho não basta. Se o erro voltar um dia, a saída é envolver outra seção autônoma em `do ... end` ou mover blocos para ModuleScripts.
+- **Confirmação (06/12/2026, 17:09)**: com a 1.0.6 no arquivo `.rbxl` pronto, o lobby montou inteiro no Studio (letreiro, login de Natal, MOEDAS/MISSÕES, LOJA/INVENTÁRIO/ASSISTIR/AFK) — a correção funcionou no jogo real.
+
+## 1.0.7 — Tela limpa no lobby: fora o letrero do login de Natal
+
+- **Pedido de Junior (06/12/2026, vendo o lobby montado)**: “tira esses textos da frente, ta bonito limpo” — o letrero grande no meio da tela (“🎄 LOGIN DIARIO DE NATAL: dia 1/12! +50 moedas | Partidas do evento: 0/3”) saía na frente de tudo ao entrar.
+- **Mudança (só no servidor)**: o `showStatus` grande do login diário foi **removido** — as moedas do dia são creditadas em silêncio e o progresso (dias, partidas, recompensa de hoje, barrinha) continua no painelzinho que abre no ícone 🎄, como já era desde a 1.0.4. O aviso de **Mochila Câmera desbloqueada** continua, mas como pílula **pequena** no topo (sem o modo grande), uma vez só.
+- Verificação: `luau-compile` completo sem erros; cabeçalho do servidor em **VERSAO 1.0.7**.

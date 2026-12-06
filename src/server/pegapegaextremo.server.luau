@@ -1,7 +1,7 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO
 -- EXTREMO GAME BR SP
--- VERSAO 1.0.6
+-- VERSAO 1.0.7
 -- ServerScriptService
 -- ==========================================
 -- O que mudou na 0.3:
@@ -5493,23 +5493,20 @@ local function processDailyLogin(player, saved)
 	-- so (a funcao confere os dois contadores).
 	local desbloqueouAgora = checkCameraUnlock(player)
 
-	-- Avisos na tela com um atrasinho, para o jogador ja
-	-- estar no lobby quando a mensagem aparecer.
-	if contouAgora or desbloqueouAgora then
+	-- 1.0.7 (pedido de Junior: "tira esses textos da
+	-- frente, ta bonito limpo"): NADA de letrero grande
+	-- no meio da tela ao entrar. As moedas do dia sao
+	-- creditadas em silencio e o progresso do evento
+	-- mora onde sempre morou: no painelzinho que abre
+	-- no icone 🎄. So o desbloqueio da Mochila Camera
+	-- ainda avisa, e como pílula PEQUENA no topo (sem
+	-- o "big"), uma vez so, porque e a recompensa
+	-- maior do evento.
+	if desbloqueouAgora then
 		task.delay(3, function()
 			if player.Parent ~= Players then return end
-			if contouAgora then
-				showStatus(player, "🎄 LOGIN DIARIO DE NATAL: dia "
-					.. dias .. "/" .. EVENTO_DIAS_META
-					.. "! +" .. ganhou .. " moedas"
-					.. " | Partidas do evento: "
-					.. (player:GetAttribute("LoginEventoPartidas") or 0)
-					.. "/" .. EVENTO_PARTIDAS_META, true)
-			end
-			if desbloqueouAgora then
-				showStatus(player, "🎒 MOCHILA CAMERA DESBLOQUEADA! "
-					.. "Equipa na aba ITENS da LOJA!", true)
-			end
+			showStatus(player, "🎒 MOCHILA CAMERA DESBLOQUEADA! "
+				.. "Equipa na aba ITENS da LOJA!")
 		end)
 	end
 end
