@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - LOBBY (cliente)
--- VERSAO 0.9.2
+-- VERSAO 0.9.3
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Este arquivo cuida destas coisas do lobby/partida:

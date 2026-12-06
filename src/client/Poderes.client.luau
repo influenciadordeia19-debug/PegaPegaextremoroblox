@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - PODERES (cliente)
--- VERSAO 0.9.2
+-- VERSAO 0.9.3
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Direcao de arte: TERROR de verdade, interface limpa e

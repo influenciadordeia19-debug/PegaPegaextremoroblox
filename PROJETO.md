@@ -281,3 +281,38 @@ Em 05/12/2026 Junior enviou `PegaPegaExtremo.rbxl`. O script integral `pegapegae
 - Textos de ajuda e mensagens do servidor que falavam "painel Classes" agora falam **LOJA**.
 
 - Sintaxe conferida com `luau-compile --only-parse` em todos os arquivos .luau. Não executado no Studio nesta etapa; conferir no teste: a roleta parando no nome certo e destravando a rodada, Câmera pedindo login + partidas, cada especial com a skin certa (e o botão ESPECIAL sumindo para o Sobrevivente normal), moedas no topo atualizando, barra de vida fora do lobby, LOJA com 4 abas e INVENTÁRIO só com o que já tem.
+
+## Versão 0.9.3 construída localmente em 05/12/2026 (mapa mais fechado + terraço, feedback do teste do filho)
+
+O filho de Junior testou a 0.9.2 e apontou: a arena estava **muito aberta/livre**, tinha **plataformas voando do nada** e **rampas sem sentido**. A 0.9.3 redesenha só o mapa da arena; mecânicas, spawns de partida, roleta, armários, doces, escudo e todo o resto ficam como estavam, salvo os ajustes de posição documentados abaixo.
+
+### O que foi removido
+- **"Plataforma Alta"** (28×3×18 flutuando em (0, 12, -70), sem nenhum apoio): apagada.
+- **"Rampa"** inclinada em (0, 5, -42), que não levava a lugar nenhum: apagada. Não resta nenhuma rampa nem WedgePart de circulação na arena (os únicos wedges restantes são telhados de casa, que são telhado mesmo).
+- **Plataforma Central**: não foi removida, mas **apoiada no chão** — antes o bloco de pedra (30×3×30 em y=3) flutuava 1,5 stud acima do piso; agora está centrado em y=1,5, encostado no chão, como um palanque baixo de subir pulando.
+
+### Como o mapa fechou (corredores e becos)
+Tudo novo é **apoiado no chão** e foi posicionado com folga dos spawns (~8 studs), sem cobrir geradores nem armários, e sem fechar os caminhos em cruz (eles continuam passando, só mais estreitos em trechos):
+- **2 casinhas da vila dentro da arena** (20×12×16, parede escura, telhado inclinado com janelinha acesa que entra no sistema de luzes falhando): uma a **noroeste (-72, -58)** e outra a **sudeste (74, 58, virada a 180°)**. São obstáculos sólidos para dar a volta; o espaço entre cada casa e a parede da arena vira um **beco de fuga**.
+- **4 muros de neve compacta** (5 de altura, com capinha de neve): horizontal em **(-20, -20)** (26 de comprimento), vertical em **(22, 18)** (26), horizontal em **(8, 58)** (30) e horizontal em **(58, -64)** (24). Quebram as retas e a visão; sempre dá para contornar pelas pontas.
+- **2 cercas altas de madeira** (trilhos + mourões com neve, 6,4 de altura): horizontal em **(-55, 30)** formando um corredor de ~7 studs com o presente gigante de (-45, 45); vertical em **(62, -20)** formando um beco de ~8 studs com o presente gigante de (45, -40). A cerca leste termina em z=-7 justamente para não apertar o spawn (65, 0).
+- **4 pinheiros extras nas bordas** (escala 0,9, sem enfeites): (-102, -44), (102, 48), (-40, 103) e (48, -105) — sombra e esconderijo visual encostados nas paredes.
+
+### A segunda área: Terraço da Vila (elevado, apoiado, com escadas)
+- **Deck de madeira de 80×36** no fundo norte da arena (x de -40 a 40, z de -100 a -64), **piso a 9 studs** de altura, sustentado por **9 pilares de madeira** (grade 3×3 em x ∈ {-34, 0, 34}, z ∈ {-94, -82, -70}) que nascem no chão: apoio visual completo, nada flutua. Faixa de neve decorativa na beirada sul.
+- **Embaixo do deck** fica uma área coberta e escura (7 studs livres entre o chão e o tabuado), que funciona como esconderijo no nível do chão.
+- **Duas escadas de degraus de verdade** (nada de rampa): uma a **oeste (x=-30)** e outra a **leste (x=30)**, cada uma com **9 degraus** de 1 de altura × 2 de fundo, descendo da borda sul do deck (z=-64) até quase o chão (z=-46), com **corrimão inclinado** dos dois lados acompanhando a subida. Quem sobe por uma escada pode descer pela outra ou pular das bordas do deck: **não é beco sem saída**.
+- **Guarda-corpo baixo** (mourões + trilho a 2,2 do piso) nas 4 bordas do deck, aberto **só** nas bocas das duas escadas (x de -34 a -26 e de 26 a 34 na borda sul). Luzinhas falhando nos cantos do guarda-corpo (só Neon, sem PointLight nova).
+
+### Impactos em spawns, geradores e armários (ajustes documentados)
+- **Gerador 3 subiu para o terraço:** de (20, 0, 82), no sul, para **(20, 9, -82)**, sobre o deck. Os geradores 1 (-78, 18) e 2 (78, -18) não mudaram. Continuam 3 geradores funcionando do mesmo jeito (conserto, prêmio, missões); quem conserta no terraço vê a arena toda, mas o assassino precisa subir por uma das escadas — e o fugitivo pode fugir pela outra escada ou pulando do deck.
+- **Spawn norte (0, 4, -65) → (0, 4, -52):** o ponto antigo ficou **embaixo do deck**; agora o jogador nasce na frente do terraço, entre as duas escadas, em área aberta. Os outros 7 spawns não mudaram.
+- **Armário da parede norte (24, -100) → (56, -100):** o antigo ficou embaixo do deck (o armário tem 9,5 de altura e o deck está a 9). O novo ponto fica no trecho livre da parede norte, a leste do terraço. Os outros 5 armários não mudaram.
+- **Árvore seca (0, -94) → (-58, -100):** também estava sob o deck; foi para o canto noroeste, fora da projeção do tabuado.
+- Doces de Natal (bengalas/biscoitos), presentes gigantes, lápides, postes e os caminhos em cruz não mudaram de lugar.
+
+### Limitações e o que conferir no Studio
+- Nada foi executado no Studio nesta etapa: conferir visualmente o terraço (pilares, escadas, guarda-corpo), se os degraus sobem com fluidez (degrau de 1×2 é o padrão confortável do Roblox), o corrimão inclinado acompanhando a escada e as casinhas/becos sem travar a movimentação.
+- O corrimão das escadas é uma barra inclinada calculada pelo ângulo da escada (sobe 9 em 18 de fundo, ~26,6°); se no Studio ela parecer deslocada, é ajuste fino de posição/ângulo, sem impacto na jogabilidade.
+- Quem está no terraço continua alcançável pelo poder de visão do assassino e pelos especiais normalmente; o terraço não tem regra própria, é só terreno elevado.
+- Sintaxe conferida com `luau-compile --only-parse` em todos os arquivos .luau.

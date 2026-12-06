@@ -1,7 +1,7 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO
 -- EXTREMO GAME BR SP
--- VERSAO 0.9.2
+-- VERSAO 0.9.3
 -- ServerScriptService
 -- ==========================================
 -- O que mudou na 0.3:
@@ -203,6 +203,26 @@
 --   de verdade (desbloqueio validado e salvo), com
 --   visual simples de cores + pecas de assinatura.
 --   Tabela completa no PROJETO.md e no CATALOGO.md.
+-- O que mudou na 0.9.3 (feedback do teste do filho):
+-- * MAPA MAIS FECHADO: a arena estava aberta demais.
+--   Entraram 2 casinhas da vila DENTRO da arena, muros de
+--   neve compacta, cercas altas de madeira e pinheiros
+--   extras nas bordas, criando corredores e becos de fuga
+--   sem fechar spawns, geradores nem armarios.
+-- * FORA as plataformas flutuantes e a rampa: a
+--   "Plataforma Alta" (que voava no ar) e a "Rampa" sem
+--   sentido foram REMOVIDAS. A Plataforma Central virou
+--   um palanque de pedra APOIADO no chao.
+-- * SEGUNDA AREA ELEVADA de verdade: o TERRACO DA VILA,
+--   um deck de madeira sobre PILARES apoiados no chao,
+--   no fundo norte da arena, com DUAS ESCADAS de degraus
+--   (oeste e leste, nada de rampa), guarda-corpo baixo e
+--   area coberta embaixo para se esconder. O gerador 3
+--   subiu para o terraco. Ajustes: spawn (0,-65) foi
+--   para (0,-52), a arvore seca de (0,-94) foi para
+--   (-58,-100) e o armario de (24,-100) foi para
+--   (56,-100), para nada ficar embaixo do deck.
+--   Desenho completo no PROJETO.md, secao 0.9.3.
 
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
@@ -832,7 +852,9 @@ local function snowfall(center, area)
 end
 
 -- ==========================================
--- ARENA: vila nevada sombria (mesmas rotas da 0.5)
+-- ARENA: vila nevada sombria (0.9.3: mapa mais fechado,
+-- com corredores/becos e o TERRACO elevado no norte;
+-- ate a 0.9.2 valiam as rotas abertas da 0.5)
 -- ==========================================
 part("Chao da Arena", Vector3.new(220, 4, 220),
 	Vector3.new(0, -2, 0), Color3.fromRGB(52, 58, 72), Enum.Material.Slate)
@@ -900,7 +922,108 @@ giftObstacle(45, -40, Vector3.new(18, 16, 18), Color3.fromRGB(34, 62, 52))
 giftObstacle(-45, 45, Vector3.new(22, 10, 16), Color3.fromRGB(52, 44, 84))
 giftObstacle(45, 45, Vector3.new(18, 14, 18), Color3.fromRGB(96, 58, 34))
 
--- Plataformas de pedra com neve (mesmos lugares da 0.5).
+-- ==========================================
+-- FECHAMENTO DO MAPA (0.9.3): a arena estava aberta
+-- demais, tudo reto e sem esconderijo. Entram casinhas
+-- da vila DENTRO da arena, muros de neve compacta, cercas
+-- altas de madeira e pinheiros extras nas bordas. Juntos
+-- eles quebram as retas e criam CORREDORES e BECOS de
+-- fuga entre os obstaculos que ja existiam.
+-- Regras do desenho: tudo APOIADO no chao, nada flutua;
+-- nenhum fechamento em cima de spawn (folga de ~8 studs),
+-- gerador ou armario; os caminhos em cruz continuam
+-- passando (so ficam mais estreitos em alguns trechos).
+-- ==========================================
+
+-- Casinha da vila dentro da arena: parede escura, telhado
+-- inclinado com neve e uma janelinha acesa falhando.
+-- Obstaculo solido: da para dar a volta nela, e o beco
+-- entre a casa e a parede da arena vira rota de fuga.
+local function arenaHouse(x, z, yaw)
+	local cf = CFrame.new(x, 0, z) * CFrame.Angles(0, math.rad(yaw), 0)
+	local base = part("CasaArena", Vector3.new(20, 12, 16),
+		Vector3.new(x, 6, z), Color3.fromRGB(40, 38, 52),
+		Enum.Material.WoodPlanks)
+	base.CFrame = cf
+	local roof = Instance.new("WedgePart")
+	roof.Name = "TelhadoCasaArena"
+	roof.Size = Vector3.new(16, 7, 23)
+	roof.Anchored = true
+	roof.Color = Color3.fromRGB(30, 28, 42)
+	roof.Material = Enum.Material.Slate
+	roof.TopSurface = Enum.SurfaceType.Smooth
+	roof.BottomSurface = Enum.SurfaceType.Smooth
+	roof.CFrame = cf * CFrame.new(0, 15.5, 0)
+		* CFrame.Angles(0, math.rad(90), 0)
+	roof.Parent = map
+	for _, offset in ipairs({ -5, 5 }) do
+		local window = part("JanelaCasaArena", Vector3.new(3.2, 4, 0.4),
+			Vector3.new(x, 7, z), Color3.fromRGB(255, 196, 110),
+			Enum.Material.Neon)
+		window.CFrame = cf * CFrame.new(offset, 7, -8.2)
+		window.CanCollide = false
+		table.insert(flickerLights,
+			{ Part = window, Color = Color3.fromRGB(255, 196, 110) })
+	end
+end
+
+arenaHouse(-72, -58, 0) -- noroeste: beco entre ela e a parede oeste
+arenaHouse(74, 58, 180) -- sudeste: beco entre ela e a parede leste
+
+-- Muros de neve compacta: blocos baixos (5 de altura) que
+-- quebram a visao e as retas, sem fechar a passagem:
+-- sempre da para contornar pelas pontas.
+local function snowWall(name, size, pos)
+	part(name, size, pos, SNOW_SHADOW, Enum.Material.Snow)
+	local cap = part("NeveMuro",
+		Vector3.new(size.X == 3 and 3.8 or size.X, 0.7,
+			size.Z == 3 and 3.8 or size.Z),
+		Vector3.new(pos.X, pos.Y + size.Y / 2 + 0.3, pos.Z),
+		SNOW, Enum.Material.Snow)
+	cap.CanCollide = false
+end
+
+snowWall("MuroNeve", Vector3.new(26, 5, 3), Vector3.new(-20, 2.5, -20))
+snowWall("MuroNeve", Vector3.new(3, 5, 26), Vector3.new(22, 2.5, 18))
+snowWall("MuroNeve", Vector3.new(30, 5, 3), Vector3.new(8, 2.5, 58))
+snowWall("MuroNeve", Vector3.new(24, 5, 3), Vector3.new(58, 2.5, -64))
+
+-- Cercas altas de madeira (trilhos + mourões com neve):
+-- fecham a visao como as casinhas, mas sao fininhas e
+-- criam corredores estreitos com os presentes gigantes.
+local function arenaFence(x, z, length, horizontal)
+	for _, y in ipairs({ 2, 4.2 }) do
+		part("CercaArena",
+			horizontal and Vector3.new(length, 0.7, 0.5)
+				or Vector3.new(0.5, 0.7, length),
+			Vector3.new(x, y, z), WOOD_DARK, Enum.Material.Wood)
+	end
+	local posts = math.floor(length / 8)
+	for i = 0, posts do
+		local t = posts > 0 and (i / posts - 0.5) * length or 0
+		local px = horizontal and (x + t) or x
+		local pz = horizontal and z or (z + t)
+		part("MouraoCercaArena", Vector3.new(0.9, 6.4, 0.9),
+			Vector3.new(px, 3.2, pz), WOOD_OLD, Enum.Material.Wood)
+		local cap = part("NeveMouraoArena", Vector3.new(1.3, 0.5, 1.3),
+			Vector3.new(px, 6.6, pz), SNOW, Enum.Material.Snow)
+		cap.CanCollide = false
+	end
+end
+
+arenaFence(-55, 30, 30, true) -- corredor com o presente gigante de (-45, 45)
+arenaFence(62, -20, 26, false) -- beco entre ela e o presente gigante de (45, -40); termina em z=-7 para nao apertar o spawn (65, 0)
+
+-- Pinheiros extras encostados nas bordas: sombra e
+-- esconderijo visual perto das paredes, longe dos spawns.
+pineTree(-102, -44, 0.9, false)
+pineTree(102, 48, 0.9, false)
+pineTree(-40, 103, 0.9, false)
+pineTree(48, -105, 0.9, false)
+
+-- Palanque central de pedra com neve. Na 0.9.3 ele foi
+-- APOIADO no chao (antes flutuava 1,5 stud acima do piso):
+-- agora e um bloco de pedra baixo, de subir pulando.
 local function stonePlatform(name, size, pos)
 	part(name, size, pos, STONE_DARK, Enum.Material.Slate)
 	local cap = part("NevePlataforma",
@@ -910,18 +1033,123 @@ local function stonePlatform(name, size, pos)
 	cap.CanCollide = false
 end
 
-stonePlatform("Plataforma Central", Vector3.new(30, 3, 30), Vector3.new(0, 3, 0))
-stonePlatform("Plataforma Alta", Vector3.new(28, 3, 18), Vector3.new(0, 12, -70))
+stonePlatform("Plataforma Central", Vector3.new(30, 3, 30), Vector3.new(0, 1.5, 0))
 
-local ramp = part("Rampa", Vector3.new(18, 2, 35),
-	Vector3.new(0, 5, -42), WOOD_OLD, Enum.Material.WoodPlanks)
-ramp.CFrame = CFrame.new(0, 5, -42) * CFrame.Angles(math.rad(-12), 0, 0)
+-- A "Plataforma Alta" (que voava no ar, em (0, 12, -70)) e
+-- a "Rampa" inclinada que nao levava a lugar nenhum foram
+-- REMOVIDAS na 0.9.3, a pedido do filho de Junior: nada de
+-- plataforma suspensa sem apoio visual nem rampa sem
+-- sentido. No lugar entra o TERRACO DA VILA, aqui embaixo.
+
+-- ==========================================
+-- TERRACO DA VILA (0.9.3): a segunda area da arena,
+-- ELEVADA de verdade e APOIADA no chao.
+-- Um deck de madeira de 80x36 no fundo norte da arena
+-- (x de -40 a 40, z de -100 a -64), com o piso a 9 studs
+-- de altura, sustentado por 9 PILARES de madeira que
+-- nascem no chao: nada flutua. Embaixo do deck fica uma
+-- area coberta e escura, boa para se esconder.
+-- Acesso por DUAS ESCADAS de degraus de verdade (nada de
+-- rampa): uma a oeste (x=-30) e outra a leste (x=30),
+-- descendo da borda sul do deck (z=-64) ate o chao
+-- (z=-46). Quem sobe por uma pode descer pela outra ou
+-- pular das bordas: o terraco NAO e beco sem saida.
+-- Guarda-corpo baixo (1 trilho + mourões) nas 4 bordas,
+-- aberto so nas bocas das duas escadas.
+-- O GERADOR 3 fica em cima do terraco (ver createGenerator
+-- mais abaixo): quem conserta la em cima ve a arena toda,
+-- mas o assassino precisa subir a escada para atrapalhar.
+-- ==========================================
+local DECK_TOP = 9 -- altura do piso do terraco
+local DECK_FRONT_Z = -64 -- borda sul do deck (lado das escadas)
+
+-- Pilares apoiados no chao (grade 3x3 sob o deck).
+for _, px in ipairs({ -34, 0, 34 }) do
+	for _, pz in ipairs({ -94, -82, -70 }) do
+		part("PilarTerraco", Vector3.new(3.5, DECK_TOP - 2, 3.5),
+			Vector3.new(px, (DECK_TOP - 2) / 2, pz),
+			WOOD_DARK, Enum.Material.Wood)
+	end
+end
+
+-- Tabuado do deck (topo em y = DECK_TOP).
+part("TerracoDeck", Vector3.new(80, 2, 36), Vector3.new(0, DECK_TOP - 1, -82),
+	WOOD_OLD, Enum.Material.WoodPlanks)
+-- Faixa de neve na beirada sul do deck (so visual).
+local deckSnow = part("NeveTerraco", Vector3.new(80, 0.5, 2.4),
+	Vector3.new(0, DECK_TOP + 0.2, DECK_FRONT_Z + 1.2), SNOW, Enum.Material.Snow)
+deckSnow.CanCollide = false
+
+-- Guarda-corpo baixo: mourões + trilho de cima a 2,2 do piso.
+local function deckRail(x1, z1, x2, z2)
+	local length = math.sqrt((x2 - x1) ^ 2 + (z2 - z1) ^ 2)
+	local midX, midZ = (x1 + x2) / 2, (z1 + z2) / 2
+	local yaw = math.atan2(-(z2 - z1), x2 - x1)
+	local rail = part("TrilhoTerraco", Vector3.new(length, 0.5, 0.5),
+		Vector3.new(midX, DECK_TOP + 2.2, midZ), WOOD_DARK, Enum.Material.Wood)
+	rail.CFrame = CFrame.new(midX, DECK_TOP + 2.2, midZ)
+		* CFrame.Angles(0, yaw, 0)
+	local posts = math.max(1, math.floor(length / 9))
+	for i = 0, posts do
+		local t = i / posts
+		part("MouraoTerraco", Vector3.new(0.6, 2.2, 0.6),
+			Vector3.new(x1 + (x2 - x1) * t, DECK_TOP + 1.1,
+				z1 + (z2 - z1) * t),
+			WOOD_DARK, Enum.Material.Wood)
+	end
+end
+
+-- Borda sul (frente): 3 trechos, com as bocas das escadas
+-- abertas em x de -34 a -26 (oeste) e de 26 a 34 (leste).
+deckRail(-40, DECK_FRONT_Z, -34, DECK_FRONT_Z)
+deckRail(-26, DECK_FRONT_Z, 26, DECK_FRONT_Z)
+deckRail(34, DECK_FRONT_Z, 40, DECK_FRONT_Z)
+-- Bordas laterais e fundo (encostado na parede norte).
+deckRail(-40, -100, -40, DECK_FRONT_Z)
+deckRail(40, -100, 40, DECK_FRONT_Z)
+deckRail(-40, -100, 40, -100)
+
+-- ESCADAS de degraus (9 degraus de 1 de altura x 2 de
+-- fundo): o degrau de cima fica nivelado com o piso do
+-- deck e o de baixo quase no chao. Corrimao inclinado
+-- acompanhando os degraus dos dois lados de cada escada.
+local function buildStairs(centerX)
+	for i = 1, 9 do
+		local topY = DECK_TOP - (i - 1) -- degrau 1 = topo (y 9)
+		local z = DECK_FRONT_Z + 1 + (i - 1) * 2
+		part("DegrauEscada", Vector3.new(8, 1, 2),
+			Vector3.new(centerX, topY - 0.5, z),
+			WOOD_OLD, Enum.Material.WoodPlanks)
+	end
+	-- Corrimao: barra inclinada a ~2,3 studs acima da linha
+	-- dos degraus (angulo da escada: sobe 9 em 18 de fundo).
+	for _, side in ipairs({ -1, 1 }) do
+		local railX = centerX + side * 4.3
+		local rail = part("CorrimaoEscada", Vector3.new(0.5, 0.5, 20.2),
+			Vector3.new(railX, 7.3, -55), WOOD_DARK, Enum.Material.Wood)
+		rail.CFrame = CFrame.new(railX, 7.3, -55)
+			* CFrame.Angles(math.rad(-26.57), 0, 0)
+		part("PeCorrimao", Vector3.new(0.5, 3.4, 0.5),
+			Vector3.new(railX, 1.7, -46.5), WOOD_DARK, Enum.Material.Wood)
+	end
+end
+
+buildStairs(-30) -- escada oeste
+buildStairs(30) -- escada leste
+
+-- Luzinhas falhando nos cantos do guarda-corpo do terraco
+-- (so Neon, sem PointLight nova, para nao pesar).
+bulb(Vector3.new(-40, DECK_TOP + 2.9, -100), BULB_COLORS[2], true)
+bulb(Vector3.new(40, DECK_TOP + 2.9, -100), BULB_COLORS[1], true)
+bulb(Vector3.new(0, DECK_TOP + 2.9, DECK_FRONT_Z), BULB_COLORS[3], true)
 
 -- Pinheiros sombrios nos cantos e arvores secas com enfeites.
 for _, pos in ipairs({ {-88,-88}, {-88,88}, {88,-88}, {88,88} }) do
 	pineTree(pos[1], pos[2], 1.05, true)
 end
-for _, pos in ipairs({ {-92,0}, {92,0}, {0,94}, {0,-94} }) do
+-- A arvore seca que ficava em (0,-94) foi para (-58,-100)
+-- na 0.9.3: o lugar antigo ficou embaixo do TERRACO.
+for _, pos in ipairs({ {-92,0}, {92,0}, {0,94}, {-58,-100} }) do
 	deadTree(pos[1], pos[2])
 end
 
@@ -1406,7 +1634,7 @@ local arenaPositions = {
 	Vector3.new(-75, 4, 75),
 	Vector3.new(75, 4, 75),
 	Vector3.new(0, 4, 65),
-	Vector3.new(0, 4, -65),
+	Vector3.new(0, 4, -52), -- 0.9.3: era (0,4,-65), que ficou embaixo do TERRACO; agora nasce na frente dele, entre as escadas
 	Vector3.new(-65, 4, 0),
 	Vector3.new(65, 4, 0)
 }
@@ -4174,7 +4402,10 @@ end
 
 createGenerator(1, Vector3.new(-78, 0, 18))
 createGenerator(2, Vector3.new(78, 0, -18))
-createGenerator(3, Vector3.new(20, 0, 82))
+-- 0.9.3: o gerador 3 SUBIU para o TERRACO DA VILA (piso
+-- em y=9, fundo norte da arena). Era (20, 0, 82), no sul.
+-- Os geradores 1 e 2 nao mudaram de lugar.
+createGenerator(3, Vector3.new(20, 9, -82))
 
 -- ==========================================
 -- ARMARIOS PARA SE ESCONDER (0.9.1, Junior e o filho)
@@ -4396,7 +4627,7 @@ buildLocker(98, -28, 90)
 buildLocker(-98, 34, -90)
 buildLocker(98, 34, 90)
 buildLocker(-24, 100, 0)
-buildLocker(24, -100, 180)
+buildLocker(56, -100, 180) -- 0.9.3: era (24,-100), que ficou embaixo do TERRACO; mudou para o trecho livre da parede norte
 
 -- ==========================================
 -- PODERES (validados no servidor) - revisao do filho
