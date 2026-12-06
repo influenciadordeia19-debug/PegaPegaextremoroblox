@@ -1,7 +1,7 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO
 -- EXTREMO GAME BR SP
--- VERSAO 1.0.10
+-- VERSAO 1.0.11
 -- ServerScriptService
 -- ==========================================
 -- O que mudou na 0.3:
@@ -440,7 +440,7 @@ local HIGH_JUMP_SPEED = 80 -- impulso para cima (pulo normal e ~50)
 local TACKLE_SPEED = 55 -- velocidade do deslize da rasteira da vitima
 local TACKLE_SPEED_INJURED = 42 -- ferido desliza um pouco menos
 local TACKLE_TIME = 0.35 -- segundos deslizando
-local TACKLE_HIT_DISTANCE = 5.5 -- distancia para acertar o assassino
+local TACKLE_HIT_DISTANCE = 7 -- distancia para acertar o assassino (1.0.11: era 5,5; familia achou a rasteira/investida dificil de acertar)
 local TACKLE_DAMAGE = 50 -- dano de cada rasteira que acerta
 local STUN_TIME = 2.5 -- segundos que o assassino fica tonto
 
@@ -448,8 +448,8 @@ local STUN_TIME = 2.5 -- segundos que o assassino fica tonto
 -- o botao ATACAR. O golpe so vale com a vitima PERTO e na
 -- FRENTE do assassino (cone), durante o balanco da arma.
 local ATTACK_COOLDOWN = 1.2 -- segundos entre um golpe e outro
-local ATTACK_RANGE = 6.5 -- alcance do golpe (a arma alcanca longe)
-local ATTACK_CONE_DOT = 0.25 -- 1 = so na frente exata; 0.25 = cone aberto (~75 graus)
+local ATTACK_RANGE = 8 -- alcance do golpe (1.0.11: era 6,5; familia relatou que o golpe "nao acertava muito")
+local ATTACK_CONE_DOT = -0.17 -- 1 = so na frente exata; -0,17 = cone bem aberto (~100 graus; era 0,25, ~75 graus)
 local ATTACK_SPAWN_PROTECT = 2.5 -- protecao do fugitivo ao nascer na arena
 -- Som do balanco da arma (0.9.1): o projeto ainda nao tem
 -- audio proprio, entao o ID fica VAZIO de proposito (mesma
@@ -5531,6 +5531,12 @@ do
 				or roles[player] == "FUGITIVO" then return end
 			player:SetAttribute("ComBola", true)
 			giveSnowball(player)
+			-- 1.0.11: pegar era SILENCIOSO (so a bolinha
+			-- na mao, facil de nao perceber no celular) e
+			-- a familia achou que "nao pegava". Avisa na
+			-- tela que pegou e como arremessa.
+			showStatus(player, "Pegou a bola de neve! "
+				.. "Toque no mundo para arremessar!")
 		end)
 	end
 end
@@ -6074,6 +6080,18 @@ local function setupPlayer(player)
 		if (player:GetAttribute("SkinVitima") or "NENHUMA") ~= "NENHUMA"
 			and roles[player] ~= "MONSTRO" then
 			attachSurvivorSkin(player)
+		end
+
+		-- 1.0.11 (bola de neve): o atributo ComBola
+		-- sobrevive ao respawn, mas o VISUAL da bola na
+		-- mao morre com o personagem antigo -- o jogador
+		-- ficava "com bola" sem ver bola nenhuma e o
+		-- ciclo parecia quebrado. No lobby, recoloca o
+		-- visual no personagem novo.
+		if player:GetAttribute("ComBola") == true
+			and not roundActive
+			and player:GetAttribute("EmTeste") ~= true then
+			giveSnowball(player)
 		end
 
 		-- 1.0.5 (item 6, print do teste): o monstro
@@ -8483,6 +8501,15 @@ local function sairTeste(player, silencioso)
 	player:SetAttribute("TesteOriginalVitima", "")
 	player:SetAttribute("TesteOriginalMonstro", "")
 	player:SetAttribute("TesteTipo", "")
+	-- 1.0.11: os especiais do teste agora ligam estado
+	-- REAL (escudo do Militar, Foco Calmo do TEA, fumaca
+	-- do Ninja) -- nada disso pode vazar para o lobby.
+	tacticalShield[player] = nil
+	player:SetAttribute("EscudoTatico", false)
+	removeShieldVisual(player)
+	player:SetAttribute("FocoCalmo", false)
+	player:SetAttribute("FumacaAtiva", false)
+	setNinjaInvisibility(player, false)
 	dataDirty[player] = true
 	resetCharacterVisual(player)
 	-- 1.0.2: era "LOBBY_SPAWN_POSITION", constante que
@@ -8540,141 +8567,339 @@ local function dummyDistance(player, model)
 	return (root.Position - torso.Position).Magnitude
 end
 
+-- 1.0.11: destaque temporario num boneco (Visao e Mapa
+-- do teste usam): um Highlight que atravessa parede e
+-- some sozinho depois do tempo.
+local function highlightDummy(model, color, duration)
+	if not model then return end
+	local old = model:FindFirstChild("DestaqueTeste")
+	if old then old:Destroy() end
+	local highlight = Instance.new("Highlight")
+	highlight.Name = "DestaqueTeste"
+	highlight.FillColor = color
+	highlight.FillTransparency = 0.45
+	highlight.OutlineColor = color
+	highlight.OutlineTransparency = 0.05
+	highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	highlight.Parent = model
+	task.delay(duration, function()
+		if highlight.Parent then highlight:Destroy() end
+	end)
+end
+
+-- 1.0.11: deslize do teste (rasteira, dash do Skatista
+-- e investida do Guardiao). E o MESMO mecanismo da
+-- partida (LinearVelocity no HumanoidRootPart), mas
+-- SEM a condicao de rodada ativa que o specialDash da
+-- partida exige -- na area de teste nao ha rodada, e
+-- reutilizar o specialDash direto faria o deslize
+-- morrer no primeiro quadro ("nada anda"). Se
+-- onMonsterHit vier, durante o deslize confere o
+-- boneco monstro e chama UMA vez ao encostar.
+local function testeDash(player, speed, duration, onMonsterHit)
+	local _, root = getHumanoid(player)
+	if not root then return end
+	local look = root.CFrame.LookVector
+	local direction = Vector3.new(look.X, 0, look.Z)
+	if direction.Magnitude < 0.01 then
+		direction = Vector3.new(0, 0, -1)
+	else
+		direction = direction.Unit
+	end
+	local attachment = Instance.new("Attachment")
+	attachment.Name = "TesteDeslizePonto"
+	attachment.Parent = root
+	local velocity = Instance.new("LinearVelocity")
+	velocity.Name = "TesteDeslizeVelocidade"
+	velocity.Attachment0 = attachment
+	velocity.RelativeTo = Enum.ActuatorRelativeTo.World
+	velocity.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
+	velocity.VectorVelocity = direction * speed
+	velocity.MaxForce = 100000
+	velocity.Parent = root
+	task.spawn(function()
+		local untilTime = os.clock() + duration
+		local hitDone = false
+		while os.clock() < untilTime
+			and player.Parent == Players
+			and player:GetAttribute("EmTeste") == true do
+			if onMonsterHit and not hitDone
+				and dummyDistance(player, dummyMonster)
+					<= TACKLE_HIT_DISTANCE + 2 then
+				hitDone = true
+				onMonsterHit()
+			end
+			task.wait(0.03)
+		end
+		if velocity.Parent then velocity:Destroy() end
+		if attachment.Parent then attachment:Destroy() end
+		if onMonsterHit and not hitDone then
+			showStatus(player, "Passou raspando! Mira no "
+				.. "boneco MONSTRO e tenta de novo.")
+		end
+	end)
+end
+
+-- 1.0.11: efeito GLITCH no BONECO (regra do dono: a
+-- tela de erro falsa e SO dos oponentes, NUNCA do
+-- proprio hacker -- nem na partida, nem no teste).
+-- No teste, quem "recebe" o glitch e o boneco: as
+-- pecas dele piscam verde/preto em Neon por ~1,4s e
+-- depois cor, material e pose voltam ao normal.
+local function glitchDummyEffect(model)
+	if not model then return end
+	local saved = {}
+	for _, piece in ipairs(model:GetDescendants()) do
+		if piece:IsA("BasePart") then
+			table.insert(saved, {
+				Part = piece, Color = piece.Color,
+				Material = piece.Material,
+			})
+		end
+	end
+	task.spawn(function()
+		local endsAt = os.clock() + 1.4
+		local on = false
+		while os.clock() < endsAt and model.Parent do
+			on = not on
+			for _, entry in ipairs(saved) do
+				if entry.Part.Parent then
+					entry.Part.Color = if on
+						then Color3.fromRGB(40, 255, 120)
+						else Color3.fromRGB(8, 10, 8)
+					entry.Part.Material = if on
+						then Enum.Material.Neon
+						else entry.Material
+				end
+			end
+			task.wait(0.09)
+		end
+		for _, entry in ipairs(saved) do
+			if entry.Part.Parent then
+				entry.Part.Color = entry.Color
+				entry.Part.Material = entry.Material
+			end
+		end
+		poseDummy(model, dummyLying[model])
+	end)
+end
+
 -- As acoes de partida DENTRO do teste: vao para os
 -- bonecos, com as mesmas mensagens de cliente da
 -- partida (o gesto da animacao toca igual).
+-- 1.0.11 (AUDITORIA A PEDIDO DA FAMILIA): o roteamento
+-- cliente -> dispatcher -> testeAcao estava intacto
+-- (como a 1.0.8 concluiu), mas a maioria dos EFEITOS
+-- era so TEXTO na tela + faisquinha no proprio corpo:
+-- Visao nao destacava ninguem, Foco Calmo nao ligava
+-- o atributo, Escudo nao armava, Fumaca nao escondia,
+-- Mapa nao mostrava nada e o Correr mexia no WalkSpeed
+-- na mao, sem raios. No celular, com o boneco longe do
+-- spawn, o teste inteiro parecia "nenhum poder
+-- funciona". Agora cada poder do teste usa o MESMO
+-- mecanismo real da partida (impulso, invisibilidade,
+-- escudo, highlight), mirando nos bonecos.
 local function testeAcao(player, powerName)
 	local tipo = player:GetAttribute("TesteTipo")
 	local skin = if tipo == "Monstro"
 		then player:GetAttribute("SkinMonstro")
 		else player:GetAttribute("SkinVitima")
+
 	if powerName == "Atacar" then
-		if tipo ~= "Monstro" then return end
+		-- 1.0.11: alcance do teste acompanha o NOVO
+		-- alcance da partida (8) + 2 de folga, porque o
+		-- alvo medido e o TORSO do boneco.
 		playAttackSwingEffect(player)
 		emitSound(player, "GolpeFoice")
 		powerEvent:FireClient(player, "AtaqueAceito")
-		if dummyDistance(player, dummyFugitive) <= 7.5 then
+		if dummyDistance(player, dummyFugitive) <= ATTACK_RANGE + 2 then
 			dummyFeedback(dummyFugitive, "caido")
-			showStatus(player, "Golpe de teste: derrubou o boneco!")
+			showStatus(player, "ACERTOU! O boneco caiu -- "
+				.. "na partida, a vitima cai e espera resgate.")
 		else
-			showStatus(player, "Golpe de teste: chega perto do boneco de chapeu!")
+			showStatus(player, "Golpe no ar! Chega perto do "
+				.. "boneco FUGITIVO (o de pe) e ataca de novo.")
 		end
 	elseif powerName == "Rasteira" then
+		-- 1.0.11: agora DESLIZA de verdade, igual a
+		-- partida (antes o testador nem se mexia: so
+		-- atordoava parado, se ja estivesse colado).
 		powerEvent:FireClient(player, "PoderAceito", "Rasteira")
-		if dummyDistance(player, dummyMonster) <= 8 then
+		spawnSparkBurst(player, Color3.fromRGB(215, 208, 195), 5,
+			{ Material = Enum.Material.SmoothPlastic, Size = 0.4,
+				Life = 0.4, Rise = 0.7, StartTransparency = 0.25 })
+		testeDash(player, TACKLE_SPEED, TACKLE_TIME, function()
 			dummyFeedback(dummyMonster, "tonto")
-			showStatus(player, "Rasteira de teste: boneco TONTO!")
-		else
-			showStatus(player, "Rasteira de teste: chega perto do boneco de monstro!")
-		end
+			showStatus(player, "RASTEIRA! O boneco monstro ficou "
+				.. "tonto -- na partida, ele perde vida e para "
+				.. "por uns segundos.")
+		end)
 	elseif powerName == "Visao" then
-		showStatus(player, "Visao de teste: na partida, os inocentes "
-			.. "aparecem em VERDE vivo atraves das paredes.")
-		spawnSparkBurst(player, Color3.fromRGB(140, 255, 120), 8,
+		-- 1.0.11: antes era SO TEXTO. Agora os bonecos
+		-- fugitivos BRILHAM em verde vivo atraves das
+		-- paredes, igual aos inocentes na partida.
+		spawnSparkBurst(player, Color3.fromRGB(120, 255, 120), 10,
 			{ Size = 0.3, Life = 0.5, Rise = 1.4 })
-	elseif powerName == "Glitch" then
-		if skin == "HackerX1" then
-			-- 1.0.4 (item 13b): a tela de erro NUNCA aparece
-			-- na tela do proprio hacker, NEM no teste. O
-			-- feedback aqui e o efeito Matrix em volta dele
-			-- + a mensagem explicando o que a vitima ve.
-			addMatrixEffect(player, 1.2)
-			showStatus(player, "ATAQUE GLITCH de teste: as vitimas "
-				.. "proximas veriam a tela de erro por "
-				.. GLITCH_DURATION .. "s (na sua tela, nao)!")
-		end
+		highlightDummy(dummyFugitive,
+			Color3.fromRGB(120, 255, 60), VISION_TIME)
+		highlightDummy(dummyFallen,
+			Color3.fromRGB(120, 255, 60), VISION_TIME)
+		showStatus(player, "VISAO DO ASSASSINO: os bonecos "
+			.. "brilham em VERDE vivo atraves das paredes por "
+			.. VISION_TIME .. "s!")
 	elseif powerName == "Correr" then
-		local humanoid = getHumanoid(player)
-		if humanoid then
-			humanoid.WalkSpeed += 9
-			powerEvent:FireClient(player, "PoderAceito", "Correr")
-			showStatus(player, "Disparada de teste!")
-			task.delay(2.5, function()
-				local h = player.Character
-					and player.Character:FindFirstChildOfClass("Humanoid")
-				if h and player:GetAttribute("EmTeste") == true then
-					-- Velocidades base da 0.9.8 (as mesmas
-					-- literais do applySpeed).
-					h.WalkSpeed = if tipo == "Monstro"
-						then 18.375 else 16.8
-				end
-			end)
+		-- 1.0.11: antes somava 9 no WalkSpeed na mao, sem
+		-- efeito visual nenhum. Agora usa o MESMO
+		-- impulso da partida (grantSpeedBoost) com os
+		-- raios amarelos -- ou a Matrix, se for o Hacker.
+		powerEvent:FireClient(player, "PoderAceito", "Correr")
+		if player:GetAttribute("SkinMonstro") == "HackerX1" then
+			addMatrixEffect(player, MONSTER_BOOST_TIME)
+		else
+			addLightningEffect(player, MONSTER_BOOST_TIME)
+		end
+		grantSpeedBoost(player, MONSTER_BOOST_TIME, MONSTER_BOOST_SPEED)
+		showStatus(player, "CORRENDO! O assassino acelera por "
+			.. MONSTER_BOOST_TIME .. "s (repara nos raios).")
+	elseif powerName == "Glitch" then
+		-- 1.0.11 (REGRA DO DONO): a tela de erro falsa
+		-- NUNCA aparece para o proprio hacker. No teste,
+		-- o efeito visual vai no BONECO (ele pisca
+		-- verde/preto); na partida, so os inocentes
+		-- perto recebem a tela (o caminho da partida ja
+		-- era assim e foi conferido nesta auditoria).
+		if dummyDistance(player, dummyMonster) <= GLITCH_RADIUS then
+			glitchDummyEffect(dummyMonster)
+			powerEvent:FireClient(player, "GlitchAceito")
+			showStatus(player, "GLITCH! Na partida, os inocentes "
+				.. "perto veem a TELA DE ERRO falsa por "
+				.. GLITCH_DURATION .. "s -- a sua tela, nunca.")
+		else
+			showStatus(player, "Sem alvo no alcance! Chega perto "
+				.. "do boneco MONSTRO e usa o GLITCH de novo.")
 		end
 	elseif powerName == "Especial" then
 		powerEvent:FireClient(player, "EspecialAceito", 1)
-		if tipo == "Monstro" then
-			showStatus(player, "Assassino nao tem ESPECIAL: os poderes "
-				.. "dele sao VISAO e CORRER (e o GLITCH, no Hacker X1).")
-			return
-		end
-		local _, root = getHumanoid(player)
-		if skin == "Anjo" then
-			-- A Bencao do Anjo levanta o boneco caido A
-			-- DISTANCIA (raio de teste 30, maior que o da
-			-- partida, para dar para testar de longe).
-			if dummyLying[dummyFallen]
-				and dummyDistance(player, dummyFallen) <= 30 then
-				poseDummy(dummyFallen, false)
-				emitSound(player, "Cura")
-				showStatus(player, "Bencao de teste: levantou o boneco caido!")
-				task.delay(8, function()
-					if not dummyLying[dummyFallen] then
-						poseDummy(dummyFallen, true)
-					end
-				end)
-			else
-				showStatus(player, "Bencao de teste: o boneco caido esta "
-					.. "longe demais (chega a 30 passos dele).")
-			end
-		elseif skin == "Astronauta" then
-			if root then
-				local v = root.AssemblyLinearVelocity
-				root.AssemblyLinearVelocity = Vector3.new(v.X, 55, v.Z)
-				showStatus(player, "Pulo Lunar de teste!")
-			end
-		elseif skin == "SkatistaNeon" or skin == "Atleta"
-			or skin == "GuardiaoBranco" then
-			if root then
-				-- 1.0.1: no teste o Atleta tambem drible:
-				-- a bola quica antes da disparada de teste.
-				if skin == "Atleta" then
-					animateDribbleBall(player)
+		if skin == "InclusaoTEA" then
+			-- 1.0.11: liga o FocoCalmo DE VERDADE (o
+			-- cliente para o PiscaPisca da tensao por 5s,
+			-- igual a partida). Antes era so texto.
+			player:SetAttribute("FocoCalmo", true)
+			spawnSparkBurst(player, Color3.fromRGB(255, 220, 90), 10,
+				{ Size = 0.3, Life = 0.5, Rise = 1.4 })
+			showStatus(player, "FOCO CALMO: sua tela parou de "
+				.. "piscar por 5s, igual na partida!")
+			task.delay(5, function()
+				if player.Parent == Players then
+					player:SetAttribute("FocoCalmo", false)
 				end
-				local look = root.CFrame.LookVector
-				root.AssemblyLinearVelocity = Vector3.new(
-					look.X * 46, 6, look.Z * 46)
-				emitSound(player, "Dash")
-				showStatus(player, "Disparada de teste!")
-				if skin == "GuardiaoBranco" then
-					task.delay(0.35, function()
-						if dummyDistance(player, dummyMonster) <= 9 then
-							dummyFeedback(dummyMonster, "tonto")
-							showStatus(player, "Investida de teste: boneco TONTO!")
-						end
-					end)
-				end
-			end
-		elseif skin == "NinjaNeon" then
-			emitSound(player, "Fumaca")
-			spawnSparkBurst(player, Color3.fromRGB(120, 120, 135), 14,
-				{ Size = 0.7, Life = 0.7, Rise = 0.8 })
-			showStatus(player, "Fumaca de teste: na partida, voce some por 3s!")
+			end)
+		elseif skin == "Atleta" then
+			-- 1.0.11: MESMO impulso da partida (antes era
+			-- um tranco seco de AssemblyLinearVelocity).
+			animateDribbleBall(player)
+			grantSpeedBoost(player, 2, 30)
+			addLightningEffect(player, 2)
+			showStatus(player, "DISPARADA DO XR7: velocidade "
+				.. "maxima por 2s, com a bolinha no pe!")
 		elseif skin == "Militar" then
-			spawnSparkBurst(player, Color3.fromRGB(120, 190, 255), 8,
+			-- 1.0.11: ARMA o escudo de verdade (estado +
+			-- atributo + a bolha azul no corpo, igual a
+			-- partida). Antes era so texto e faiscas.
+			tacticalShield[player] = true
+			player:SetAttribute("EscudoTatico", true)
+			attachShieldVisual(player)
+			spawnSparkBurst(player, Color3.fromRGB(140, 210, 255), 10,
 				{ Size = 0.3, Life = 0.5, Rise = 1.4 })
-			showStatus(player, "Escudo Tatico de teste: na partida, ele "
-				.. "bloqueia o proximo golpe do assassino.")
+			showStatus(player, "ESCUDO TATICO ARMADO: a bolha "
+				.. "azul segura o proximo golpe do assassino!")
+		elseif skin == "Astronauta" then
+			-- 1.0.11: MESMO impulso da partida (80). Antes
+			-- o teste usava 55, mais fraco que o oficial,
+			-- e sem a guarda de "so com o pe no chao".
+			local humanoid, root = getHumanoid(player)
+			if root and humanoid
+				and humanoid.FloorMaterial ~= Enum.Material.Air then
+				local velocity = root.AssemblyLinearVelocity
+				root.AssemblyLinearVelocity = Vector3.new(
+					velocity.X, HIGH_JUMP_SPEED, velocity.Z)
+				spawnSparkBurst(player, Color3.fromRGB(220, 220, 235), 10,
+					{ Size = 0.3, Life = 0.5, Rise = 1.2 })
+				showStatus(player, "PULO LUNAR! Na partida, no "
+					.. "alto da para MERGULHAR com o ESPECIAL.")
+			else
+				showStatus(player, "Pulo Lunar so com o pe no "
+					.. "chao -- pousa e tenta de novo!")
+			end
+		elseif skin == "SkatistaNeon" then
+			-- 1.0.11: dash sustentado (LinearVelocity),
+			-- igual ao da partida; antes era tranco seco.
+			testeDash(player, 70, 0.5, nil)
+			showStatus(player, "DASH DO SKATISTA: arrancada "
+				.. "relampago para frente!")
+		elseif skin == "Anjo" then
+			if dummyDistance(player, dummyFallen) <= 30 then
+				dummyFeedback(dummyFallen, "levantar")
+				highlightDummy(dummyFallen,
+					Color3.fromRGB(255, 215, 110), 2)
+				showStatus(player, "BENCAO DO ANJO: o boneco "
+					.. "caido LEVANTOU sem ninguem encostar!")
+			else
+				showStatus(player, "Sem aliado caido perto! A "
+					.. "Bencao levanta o boneco CAIDO (o deitado).")
+			end
 		elseif skin == "Pirata" then
-			showStatus(player, "Mapa do Tesouro: na partida, cada uso da "
-				.. "+10 moedinhas (aqui no teste nao paga nada).")
-		elseif skin == "InclusaoTEA" then
-			spawnSparkBurst(player, Color3.fromRGB(140, 220, 255), 8,
+			-- 1.0.11: agora MOSTRA o efeito: os bonecos
+			-- brilham em dourado, do mesmo jeito que os
+			-- GERADORES brilham na partida (a area de
+			-- teste nao tem geradores). Sem moedas, como
+			-- manda a regra do teste. Antes era so texto.
+			highlightDummy(dummyMonster,
+				Color3.fromRGB(255, 200, 60), 6)
+			highlightDummy(dummyFugitive,
+				Color3.fromRGB(255, 200, 60), 6)
+			highlightDummy(dummyFallen,
+				Color3.fromRGB(255, 200, 60), 6)
+			spawnSparkBurst(player, Color3.fromRGB(255, 205, 80), 10,
 				{ Size = 0.3, Life = 0.5, Rise = 1.4 })
-			showStatus(player, "Foco Calmo de teste: na partida, ele apaga "
-				.. "o pisca-pisca de tensao por uns segundos.")
+			showStatus(player, "MAPA DO TESOURO: na partida, os "
+				.. "GERADORES brilham em dourado assim por 6s. "
+				.. "Aqui os bonecos mostram o efeito (sem moedas).")
+		elseif skin == "NinjaNeon" then
+			-- 1.0.11: INVISIBILIDADE DE VERDADE, a mesma
+			-- da partida, por 3s. Antes era so faiscas e
+			-- texto -- ninguem sumia de verdade.
+			player:SetAttribute("FumacaAtiva", true)
+			setNinjaInvisibility(player, true)
+			spawnSparkBurst(player, Color3.fromRGB(150, 150, 160), 14,
+				{ Material = Enum.Material.SmoothPlastic, Size = 0.5,
+					Life = 0.6, Rise = 0.9, StartTransparency = 0.15 })
+			showStatus(player, "FUMACA DO NINJA: voce ficou "
+				.. "INVISIVEL por 3s -- o assassino nao te ve!")
+			task.delay(3, function()
+				if player.Parent == Players then
+					setNinjaInvisibility(player, false)
+					player:SetAttribute("FumacaAtiva", false)
+				end
+			end)
+		elseif skin == "GuardiaoBranco" then
+			-- 1.0.11: investida com deslize sustentado e
+			-- acerto DURANTE o deslize (antes: tranco seco
+			-- + uma checagem de distancia 0,25s depois).
+			testeDash(player, 60, 0.45, function()
+				dummyFeedback(dummyMonster, "tonto")
+				showStatus(player, "INVESTIDA! O boneco monstro "
+					.. "foi empurrado e ficou tonto -- na partida "
+					.. "acontece o mesmo com o assassino.")
+			end)
+			showStatus(player, "INVESTIDA DO GUARDIAO: mira no "
+				.. "boneco MONSTRO e avanca!")
 		else
-			showStatus(player, "Este sobrevivente nao tem poder especial.")
+			showStatus(player, "Esta skin nao tem especial proprio "
+				.. "no teste -- usa RASTEIRA e corre!")
 		end
+	else
+		showStatus(player, "Esse poder nao roda na area de teste.")
 	end
 end
 

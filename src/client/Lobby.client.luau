@@ -3014,21 +3014,13 @@ refreshAfkButton()
 -- jogabilidade. Na partida e no teste o servidor
 -- limpa a bola -- aqui o toque simplesmente nao
 -- arremessa fora do lobby.
-UserInputService.InputBegan:Connect(function(input, gameProcessed)
-	-- Toque em botao da tela chega como gameProcessed:
-	-- so vale o toque/clique no MUNDO. E so com a
-	-- bola na mao (ComBola), pega no montinho.
-	if gameProcessed then return end
+local function arremessarBola(posicaoToque)
 	if player:GetAttribute("ComBola") ~= true then return end
 	if not inLobby() then return end
 	if player:GetAttribute("EmTeste") == true then return end
-	if input.UserInputType ~= Enum.UserInputType.Touch
-		and input.UserInputType ~= Enum.UserInputType.MouseButton1 then
-		return
-	end
 	local camera = Workspace.CurrentCamera
 	if not camera then return end
-	local ray = camera:ScreenPointToRay(input.Position.X, input.Position.Y)
+	local ray = camera:ScreenPointToRay(posicaoToque.X, posicaoToque.Y)
 	local destino = ray.Origin + ray.Direction * 45
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
@@ -3038,6 +3030,34 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	local hit = Workspace:Raycast(ray.Origin, ray.Direction * 60, params)
 	if hit then destino = hit.Position end
 	powerEvent:FireServer("BolaDeNeve", destino)
+end
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	-- Toque em botao da tela chega como gameProcessed:
+	-- so vale o toque/clique no MUNDO. E so com a
+	-- bola na mao (ComBola), pega no montinho.
+	-- MOUSE: mantem a protecao gameProcessed (clique em
+	-- botao nao arremessa). TOQUE: NAO retorna aqui --
+	-- no celular quase todo toque no mundo chega como
+	-- gameProcessed (camera/controles), e o arremesso
+	-- nunca saia (relato da familia na 1.0.10). Quem
+	-- cobre o toque e o TouchTap logo abaixo, que ja
+	-- ignora toques em elementos de GUI.
+	if gameProcessed then return end
+	if input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
+	arremessarBola(input.Position)
+end)
+
+-- TOQUE no celular: o TouchTap dispara no toque curto
+-- sobre o mundo e NAO dispara quando o toque cai num
+-- elemento de GUI (botao/painel) -- e o caminho que
+-- faltava para o arremesso funcionar no celular.
+UserInputService.TouchTap:Connect(function(touchPositions, gameProcessedEvent)
+	if gameProcessedEvent then return end
+	local posicao = touchPositions[1]
+	if posicao then
+		arremessarBola(posicao)
+	end
 end)
 
 -- ==========================================

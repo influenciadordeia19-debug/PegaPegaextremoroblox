@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - PODERES (cliente)
--- VERSAO 1.0.9
+-- VERSAO 1.0.11
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Direcao de arte: TERROR de verdade, interface limpa e
@@ -841,6 +841,15 @@ end)
 -- porque e rapido demais para ler: so a barrinha anda).
 local function showCooldown(entry, duration)
 	duration = duration or POWER_COOLDOWN
+	-- 1.0.11: na AREA DE TESTE o servidor aceita o poder
+	-- de novo quase na hora (testar e para repetir), mas
+	-- a pintura usava a recarga da PARTIDA (15-20s) e o
+	-- botao ficava cinza/meio morto -- um dos motivos de
+	-- a familia achar que "o poder nao funciona". No
+	-- teste, a pintura e de 1s so.
+	if player:GetAttribute("EmTeste") == true then
+		duration = math.min(duration, 1)
+	end
 	entry.Token += 1
 	local token = entry.Token
 	entry.ReadyAt = os.clock() + duration
