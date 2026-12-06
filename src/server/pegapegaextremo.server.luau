@@ -1,7 +1,7 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO
 -- EXTREMO GAME BR SP
--- VERSAO 1.0.9
+-- VERSAO 1.0.10
 -- ServerScriptService
 -- ==========================================
 -- O que mudou na 0.3:
@@ -659,6 +659,27 @@ if not somEvent then
 	somEvent.Parent = ReplicatedStorage
 end
 
+-- Evento da ROLETA DE PREMIOS do lobby (giro gratis
+-- de 1 em 1 hora). 1.0.10: a criacao morava no fim do
+-- arquivo (junto do handler, linha ~8575 da 1.0.9);
+-- como o script morria nos armarios ANTES de chegar
+-- la, o evento nunca nascia e o cliente da roleta
+-- ficava esperando para sempre ("Infinite yield" no
+-- console). Agora ele nasce AQUI, junto dos outros
+-- eventos; o handler continua onde estava.
+local prizeEvent = ReplicatedStorage:FindFirstChild("RoletaPremiosEvento")
+if not prizeEvent then
+	prizeEvent = Instance.new("RemoteEvent")
+	prizeEvent.Name = "RoletaPremiosEvento"
+	prizeEvent.Parent = ReplicatedStorage
+end
+
+-- 1.0.10: checkpoints de inicializacao. Se o script
+-- parar de novo em algum ponto, o console do Studio
+-- (Fn+F9 -> Server) mostra o ULTIMO checkpoint que
+-- passou -- e o erro logo depois dele.
+warn("PEGA-PEGA CHECKPOINT: eventos criados")
+
 -- Manda UM jogador tocar um som no cliente dele.
 local function emitSound(player, nome)
 	if player and player.Parent == Players then
@@ -767,20 +788,42 @@ map.Parent = Workspace
 -- A construcao do mapa (lobby + arena) roda UMA vez e
 -- as variaveis dela agora vivem dentro deste bloco
 -- do/end: nascem, constroem tudo e morrem, liberando
--- espaco para o resto do jogo. Tres nomes precisam
--- continuar vivos depois (part, SNOW, MONSTER_SPAWN),
--- por isso sao declarados FORA do bloco.
+-- espaco para o resto do jogo. Quatro nomes precisam
+-- continuar vivos depois (part, SNOW, MONSTER_SPAWN,
+-- GOLD_DULL), por isso sao declarados FORA do bloco.
+-- 1.0.10: o GOLD_DULL ficou de fora desta lista na
+-- 1.0.6 e era usado pelos armarios (buildLocker, fora
+-- do bloco): virava nil, o part() quebrava com "Unable
+-- to assign property Color. Color3 expected, got nil"
+-- e o script MORRIA na construcao do primeiro armario
+-- (erro real do console do Studio, 06/12/2026).
 local part
 local SNOW
 local MONSTER_SPAWN
+local GOLD_DULL
 do
 -- CRIAR PECAS
+-- 1.0.10 (blindagem): cor nil NUNCA mais derruba o
+-- script. O part() e o ajudante mais chamado do jogo;
+-- se alguma cor vier nil (variavel fora de escopo,
+-- tabela furada), ele usa branco, avisa UMA vez e
+-- segue construindo -- em vez de matar o servidor
+-- inteiro como aconteceu na 1.0.9 (armarios).
+local partColorWarned = false
 part = function(name, size, pos, color, material, shape)
 	local p = Instance.new("Part")
 	p.Name = name
 	p.Size = size
 	p.Position = pos
 	p.Anchored = true
+	if color == nil then
+		if not partColorWarned then
+			partColorWarned = true
+			warn("PegaPega: part() recebeu cor nil em \""
+				.. tostring(name) .. "\"; usando branco.")
+		end
+		color = Color3.fromRGB(255, 255, 255)
+	end
 	p.Color = color
 	p.Material = material or Enum.Material.SmoothPlastic
 	p.TopSurface = Enum.SurfaceType.Smooth
@@ -845,7 +888,7 @@ local PINE = Color3.fromRGB(24, 52, 36)
 local PINE_DARK = Color3.fromRGB(16, 38, 27)
 local BLOOD_RED = Color3.fromRGB(122, 32, 40)
 local BONE = Color3.fromRGB(238, 232, 222)
-local GOLD_DULL = Color3.fromRGB(168, 132, 62)
+GOLD_DULL = Color3.fromRGB(168, 132, 62) -- 1.0.10: sem "local" -- declarado FORA do bloco (ver nota na abertura do bloco)
 
 -- Luzinhas de Natal que piscam com falha. A lista guarda a
 -- pecinha e a cor acesa; um loop troca entre acesa e apagada.
@@ -2536,7 +2579,7 @@ candyCane(276, -10, 8, 15)
 candyCane(324, -10, 8, -15)
 candyCane(264, -32, 8, 70)
 candyCane(336, -32, 8, -70)
-candyCane(270, 56, 8, 160)
+candyCane(292, 50, 8, 160) -- 1.0.10: era (270, 56), bem na frente do texto da placa de inclusao (z=60, x 248-276); mudou para o lado, fora da leitura
 candyCane(338, 54, 8, -160)
 -- (Os biscoitos de gengibre que ficavam aqui perto da
 -- arvore e das barracas sairam na 1.0.4 -- ver a nota
@@ -2550,6 +2593,8 @@ moon.CanTouch = false
 
 
 end
+
+warn("PEGA-PEGA CHECKPOINT: mapa pronto") -- 1.0.10
 
 -- POSICOES
 local lobbyPosition = Vector3.new(300, 4, 22)
@@ -5413,6 +5458,84 @@ local function setLimp(player, limping)
 end
 
 -- ==========================================
+-- BOLA DE NEVE DO LOBBY (1.0.10 -- redesenho do
+-- pedido da familia: SEM botao de HUD)
+-- ==========================================
+-- Na 1.0.9 a bolinha era um BOTAO na tela: tocar
+-- armava e o proximo toque jogava. A familia pediu
+-- do jeito "de verdade": montinhos de neve ESPALHADOS
+-- pelo chao da praca; o jogador chega perto, segura o
+-- prompt PEGAR e fica com a bola NA MAO (visual
+-- soldado na mao direita); ai toca/clica no mundo e
+-- arremessa (o cliente manda o destino; o servidor
+-- valida e dispara o "BolaDeNeveFx" para todos --
+-- o mesmo efeito em arco + espirro da 1.0.9).
+-- Sem dano, sem efeito em jogabilidade.
+local function removeSnowballHand(player)
+	local character = player.Character
+	if not character then return end
+	local ball = character:FindFirstChild("BolaNeveMao")
+	if ball then ball:Destroy() end
+end
+
+local function giveSnowball(player)
+	local character = player.Character
+	if not character then return end
+	local hand = character:FindFirstChild("RightHand") -- R15
+		or character:FindFirstChild("Right Arm") -- R6
+		or character:FindFirstChild("RightLowerArm")
+	if not hand then return end
+	removeSnowballHand(player)
+	local ball = skinPart(character, "BolaNeveMao",
+		Vector3.new(0.9, 0.9, 0.9), SNOW, Enum.PartType.Ball)
+	ball.Material = Enum.Material.Snow
+	weldTo(ball, hand, CFrame.new(0, -0.5, -0.35))
+end
+
+-- Seis montinhos espalhados pela praca do lobby.
+do
+	local pileSpots = {
+		{ 262, -40 }, { 338, -40 },
+		{ 252, 8 }, { 348, 8 },
+		{ 284, 48 }, { 316, 48 },
+	}
+	for _, spot in ipairs(pileSpots) do
+		local x, z = spot[1], spot[2]
+		local base = part("MontinhoDeNeve",
+			Vector3.new(2.3, 1.1, 2.3),
+			Vector3.new(x, 0.55, z), SNOW,
+			Enum.Material.Snow, Enum.PartType.Ball)
+		base.CanCollide = false -- nao bloqueia o caminho
+		local topo = part("MontinhoDeNeveTopo",
+			Vector3.new(1.4, 0.9, 1.4),
+			Vector3.new(x, 1.35, z), SNOW,
+			Enum.Material.Snow, Enum.PartType.Ball)
+		topo.CanCollide = false
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "PegarBolaNevePrompt"
+		prompt.ActionText = "PEGAR"
+		prompt.ObjectText = "Bola de neve"
+		prompt.HoldDuration = 0
+		prompt.MaxActivationDistance = 10
+		prompt.RequiresLineOfSight = false
+		prompt.Parent = base
+		prompt.Triggered:Connect(function(player)
+			-- So no lobby: sem partida, sem area de
+			-- teste e sem bola na mao (o prompt nao
+			-- desliga por jogador; quem ja tem, o
+			-- servidor simplesmente ignora).
+			if player:GetAttribute("ComBola") == true then return end
+			if player:GetAttribute("EmPartida") == true then return end
+			if player:GetAttribute("EmTeste") == true then return end
+			if roles[player] == "MONSTRO"
+				or roles[player] == "FUGITIVO" then return end
+			player:SetAttribute("ComBola", true)
+			giveSnowball(player)
+		end)
+	end
+end
+
+-- ==========================================
 -- LIMPEZA DE UM JOGADOR (volta ao normal, sem apagar moedas)
 -- ==========================================
 local function clearDownEffects(player)
@@ -5439,6 +5562,10 @@ local function resetPlayer(player)
 
 	clearDownEffects(player)
 	restoreBody(player)
+	-- 1.0.10: entrou na partida/teste, a bolinha de
+	-- neve do lobby some da mao e o atributo limpa.
+	player:SetAttribute("ComBola", false)
+	removeSnowballHand(player)
 	removeBackpack(player)
 	removeInclusionSkin(player)
 	-- Especiais da rodada anterior nao vazam (0.9.2).
@@ -5739,6 +5866,7 @@ local function setupPlayer(player)
 	player:SetAttribute("SkinOgroSombrioDesbloqueada", false)
 	player:SetAttribute("RoletaPremiosProximo", 0)
 	player:SetAttribute("EmTeste", false)
+	player:SetAttribute("ComBola", false) -- 1.0.10: bolinha de neve do lobby
 	player:SetAttribute("TesteOriginalVitima", "")
 	player:SetAttribute("TesteOriginalMonstro", "")
 	-- Skins de sobrevivente (0.9.2): desbloqueios e totais.
@@ -5891,7 +6019,13 @@ local function setupPlayer(player)
 
 	-- Evento de Natal: conta o login diario de hoje
 	-- (moedas do dia + progresso da Mochila Camera).
-	processDailyLogin(player, saved)
+	-- 1.0.10 (blindagem): em pcall -- um erro no login
+	-- diario nao pode impedir o jogador de entrar nem
+	-- travar a inicializacao de quem ja esta no jogo.
+	local loginOk, loginErr = pcall(processDailyLogin, player, saved)
+	if not loginOk then
+		warn("PegaPega: processDailyLogin falhou:", loginErr)
+	end
 
 	task.defer(function()
 		if player.Parent == Players then
@@ -5992,8 +6126,14 @@ end
 
 Players.PlayerAdded:Connect(setupPlayer)
 
+-- 1.0.10 (blindagem): pcall por jogador -- se o setup
+-- de UM jogador falhar, os outros entram e o script
+-- segue ate o loop de rodadas.
 for _, player in ipairs(Players:GetPlayers()) do
-	setupPlayer(player)
+	local ok, err = pcall(setupPlayer, player)
+	if not ok then
+		warn("PegaPega: setupPlayer falhou:", err)
+	end
 end
 
 Players.PlayerRemoving:Connect(function(player)
@@ -7155,12 +7295,27 @@ end
 
 -- Seis armarios: paredes oeste/leste e fundos norte/sul,
 -- sempre com a frente livre para fugir ao sair.
-buildLocker(-98, -28, -90)
-buildLocker(98, -28, 90)
-buildLocker(-98, 34, -90)
-buildLocker(98, 34, 90)
-buildLocker(-24, 100, 0)
-buildLocker(56, -100, 180) -- 0.9.3: era (24,-100), que ficou embaixo do TERRACO; mudou para o trecho livre da parede norte
+-- 1.0.10 (blindagem): cada armario nasce em pcall
+-- proprio. Foi AQUI que o script morreu na 1.0.9
+-- (GOLD_DULL nil na macaneta do primeiro armario) --
+-- agora, se um armario falhar, os outros nascem e o
+-- jogo inteiro continua de pe.
+for _, lockerArgs in ipairs({
+	{ -98, -28, -90 },
+	{ 98, -28, 90 },
+	{ -98, 34, -90 },
+	{ 98, 34, 90 },
+	{ -24, 100, 0 },
+	{ 56, -100, 180 }, -- 0.9.3: era (24,-100), que ficou embaixo do TERRACO; mudou para o trecho livre da parede norte
+}) do
+	local ok, err = pcall(buildLocker,
+		lockerArgs[1], lockerArgs[2], lockerArgs[3])
+	if not ok then
+		warn("PegaPega: buildLocker falhou:", err)
+	end
+end
+
+warn("PEGA-PEGA CHECKPOINT: armarios prontos") -- 1.0.10
 
 -- ==========================================
 -- PODERES (validados no servidor) - revisao do filho
@@ -8344,6 +8499,9 @@ local function entrarTeste(player, skinId, tipo)
 		showStatus(player, "Teste so fora de partida!")
 		return
 	end
+	-- 1.0.10: a bolinha de neve e so do lobby.
+	player:SetAttribute("ComBola", false)
+	removeSnowballHand(player)
 	if tipo == "Monstro" then
 		if not TEST_MONSTER_SKINS[skinId] then return end
 	elseif tipo == "Vitima" then
@@ -8572,9 +8730,10 @@ local PRIZE_SEGMENTS = {
 		Cor = Color3.fromRGB(20, 26, 20) },
 }
 
-local prizeEvent = Instance.new("RemoteEvent")
-prizeEvent.Name = "RoletaPremiosEvento"
-prizeEvent.Parent = ReplicatedStorage
+-- 1.0.10: o prizeEvent (RoletaPremiosEvento) agora e
+-- criado no INICIO do arquivo, junto dos outros
+-- RemoteEvents -- ver a nota la. Aqui fica so o
+-- handler dele.
 
 local girandoPremios = {} -- trava anti-giro-duplo
 
@@ -8699,13 +8858,18 @@ powerEvent.OnServerEvent:Connect(function(player, powerName, extra)
 		return
 	end
 	-- BOLINHA DE NEVE DO LOBBY (1.0.9, acrescimo C --
-	-- ideia do Theo): diversao enquanto espera a
-	-- partida. O cliente manda o PONTO DE DESTINO que
-	-- o jogador mirou; o servidor valida o basico
-	-- (esta no LOBBY de verdade: sem partida, sem
-	-- teste; recarga de 1s; destino a ate 75 studs) e
-	-- manda TODOS os clientes desenharem o voo e o
-	-- espirro ("BolaDeNeveFx" no Poderes.client).
+	-- ideia do Theo; 1.0.10: redesenho SEM botao).
+	-- Diversao enquanto espera a partida. A bola vem
+	-- dos montinhos de neve da praca (prompt PEGAR):
+	-- so arremessa quem esta COM a bola (atributo
+	-- ComBola). O cliente manda o PONTO DE DESTINO
+	-- que o jogador mirou (direcao da camera); o
+	-- servidor valida o basico (esta no LOBBY de
+	-- verdade: sem partida, sem teste; tem a bola;
+	-- recarga de 1s; destino a ate 75 studs), CONSOME
+	-- a bola (atributo + visual da mao) e manda TODOS
+	-- os clientes desenharem o voo e o espirro
+	-- ("BolaDeNeveFx" no Poderes.client).
 	-- Sem dano, sem efeito em jogabilidade nenhuma.
 	if powerName == "BolaDeNeve" then
 		if player:GetAttribute("EmPartida") == true
@@ -8713,6 +8877,9 @@ powerEvent.OnServerEvent:Connect(function(player, powerName, extra)
 			or roles[player] == "MONSTRO"
 			or roles[player] == "FUGITIVO" then
 			return
+		end
+		if player:GetAttribute("ComBola") ~= true then
+			return -- 1.0.10: sem bola na mao, sem arremesso
 		end
 		if type(extra) ~= "userdata" then return end
 		local agora = os.clock()
@@ -8727,6 +8894,9 @@ powerEvent.OnServerEvent:Connect(function(player, powerName, extra)
 			destino = root.Position + delta.Unit * 75
 		end
 		bolaNeveCooldowns[player] = agora
+		-- 1.0.10: jogou, acabou -- pega outra no montinho.
+		player:SetAttribute("ComBola", false)
+		removeSnowballHand(player)
 		powerEvent:FireAllClients("BolaDeNeveFx",
 			root.Position + Vector3.new(0, 1.5, 0), destino)
 		return
@@ -9185,6 +9355,8 @@ end)
 -- ==========================================
 -- LOOP PRINCIPAL DAS RODADAS
 -- ==========================================
+warn("PEGA-PEGA CHECKPOINT: sistemas prontos") -- 1.0.10
+warn("PEGA-PEGA CHECKPOINT: loop de rodadas iniciando") -- 1.0.10
 while true do
 	-- Limpeza completa antes de cada rodada.
 	roundActive = false

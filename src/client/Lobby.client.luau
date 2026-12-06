@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - LOBBY (cliente)
--- VERSAO 1.0.9
+-- VERSAO 1.0.10
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Este arquivo cuida destas coisas do lobby/partida:
@@ -2231,65 +2231,38 @@ player:GetAttributeChangedSignal("AFK"):Connect(refreshAfkButton)
 refreshAfkButton()
 
 -- ==========================================
--- BOTAO BOLA DE NEVE (1.0.9, acrescimo C -- ideia
--- do Theo): diversao no LOBBY enquanto a partida
--- nao comeca. Tocar no botao ARMA a bolinha (ele
--- acende e o texto muda); o PROXIMO toque/clique
--- no mundo (fora dos botoes) arremessa na direcao
--- do toque: a mira sai da camera pelo ponto tocado,
--- com raycast para a bolinha "bater" no que estiver
--- na frente (chao, parede, amiguinho). Quem valida
--- e desenha o voo para todos e o SERVIDOR (comando
--- "BolaDeNeve" no handler de poderes; o efeito
--- "BolaDeNeveFx" e desenhado pelo Poderes.client).
--- Sem dano, sem efeito em jogabilidade. Na partida
--- e no teste o botao some e a bolinha desarma.
+-- BOLA DE NEVE DO LOBBY (1.0.9, acrescimo C --
+-- ideia do Theo; 1.0.10: redesenho SEM botao,
+-- pedido da familia)
 -- ==========================================
-local bolaArmada = false
-local snowButton = Instance.new("TextButton")
-snowButton.Name = "BotaoBolaDeNeve"
-snowButton.AnchorPoint = Vector2.new(0, 0)
-snowButton.Position = UDim2.new(0, 12, 0, 252)
-snowButton.Size = UDim2.fromOffset(132, 40)
-snowButton.ZIndex = 10
-snowButton.BackgroundColor3 = Color3.fromRGB(24, 20, 34)
-snowButton.BackgroundTransparency = 0.08
-snowButton.Text = "❄ BOLA DE NEVE"
-snowButton.TextColor3 = BONE
-snowButton.Font = Enum.Font.GothamBlack
-snowButton.TextSize = 12
-snowButton.Visible = false
-snowButton.Parent = gui
-rounded(snowButton, 10)
-stroke(snowButton, Color3.fromRGB(150, 205, 245), 1.5)
-
-local function refreshSnowButton()
-	snowButton.Text = if bolaArmada
-		then "❄ NA MÃO! TOQUE P/ JOGAR"
-		else "❄ BOLA DE NEVE"
-	snowButton.BackgroundColor3 = if bolaArmada
-		then Color3.fromRGB(30, 62, 96)
-		else Color3.fromRGB(24, 20, 34)
-end
-
-aoClicar(snowButton, function()
-	if not inLobby() then return end
-	if player:GetAttribute("EmTeste") == true then return end
-	bolaArmada = not bolaArmada
-	somLocal("Clique")
-	refreshSnowButton()
-end)
-
+-- A bolinha NAO tem mais botao na tela: ela fica
+-- nos montinhos de neve espalhados pela praca.
+-- O jogador pega no montinho (prompt PEGAR do
+-- servidor) e fica com a bola NA MAO (atributo
+-- ComBola + visual no servidor). Com a bola na
+-- mao, o toque/clique NO MUNDO arremessa: a mira
+-- sai da camera pelo ponto tocado, com raycast
+-- para a bolinha "bater" no que estiver na frente
+-- (chao, parede, amiguinho). Quem valida, consome
+-- a bola e desenha o voo para todos e o SERVIDOR
+-- (comando "BolaDeNeve" no handler de poderes; o
+-- efeito "BolaDeNeveFx" e desenhado pelo
+-- Poderes.client). Sem dano, sem efeito em
+-- jogabilidade. Na partida e no teste o servidor
+-- limpa a bola -- aqui o toque simplesmente nao
+-- arremessa fora do lobby.
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	-- Toque em botao da tela chega como gameProcessed:
-	-- so vale o toque/clique no MUNDO.
-	if gameProcessed or not bolaArmada then return end
+	-- so vale o toque/clique no MUNDO. E so com a
+	-- bola na mao (ComBola), pega no montinho.
+	if gameProcessed then return end
+	if player:GetAttribute("ComBola") ~= true then return end
+	if not inLobby() then return end
+	if player:GetAttribute("EmTeste") == true then return end
 	if input.UserInputType ~= Enum.UserInputType.Touch
 		and input.UserInputType ~= Enum.UserInputType.MouseButton1 then
 		return
 	end
-	bolaArmada = false
-	refreshSnowButton()
 	local camera = Workspace.CurrentCamera
 	if not camera then return end
 	local ray = camera:ScreenPointToRay(input.Position.X, input.Position.Y)
@@ -2314,13 +2287,9 @@ local function refreshLobbyButtons()
 	classesButton.Visible = lobby and not testando
 	inventoryButton.Visible = lobby and not testando
 	afkButton.Visible = lobby and not testando
-	-- 1.0.9: a bolinha de neve e so do lobby; entrou
-	-- na partida ou no teste, o botao some e desarma.
-	snowButton.Visible = lobby and not testando
-	if not (lobby and not testando) and bolaArmada then
-		bolaArmada = false
-		refreshSnowButton()
-	end
+	-- 1.0.10: a bolinha de neve nao tem mais botao
+	-- (fica nos montinhos da praca); nada para
+	-- mostrar/esconder aqui.
 	exitTestButton.Visible = testando
 	if testando then
 		classesPanel.Visible = false
