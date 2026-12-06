@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - ROLETA DO ASSASSINO (cliente)
--- VERSAO 1.0.5
+-- VERSAO 1.0.9
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Quando o lobby acaba, o SERVIDOR sorteia o assassino
@@ -128,6 +128,11 @@ rimStroke.Parent = rim
 
 -- Bolinhas do aro: 12 esferinhas douradas igualmente
 -- espacadas sobre o anel, como os pinos da roleta real.
+-- 1.0.9 (item F): elas ficam guardadas na lista
+-- aroStuds -- durante o giro, piscam alternadas
+-- (perseguicao de luz de cassino); ao parar, voltam
+-- ao dourado firme.
+local aroStuds = {}
 for i = 0, 11 do
 	local angle = math.rad(i * 30)
 	local stud = Instance.new("Frame")
@@ -141,6 +146,7 @@ for i = 0, 11 do
 	stud.BorderSizePixel = 0
 	stud.ZIndex = 2
 	stud.Parent = centerFrame
+	aroStuds[#aroStuds + 1] = stud
 	local studCorner = Instance.new("UICorner")
 	studCorner.CornerRadius = UDim.new(0.5, 0)
 	studCorner.Parent = stud
@@ -367,7 +373,7 @@ local function makeSegment(index, name, angle, plateHeight)
 	label.Parent = plate
 	local labelSize = Instance.new("UITextSizeConstraint")
 	labelSize.MinTextSize = 10
-	labelSize.MaxTextSize = 16
+	labelSize.MaxTextSize = 18 -- 1.0.9: nome um tico maior
 	labelSize.Parent = label
 	return plate
 end
@@ -414,6 +420,26 @@ local function spin(names, winnerIndex, spinTime)
 	announce.Visible = false
 	gui.Enabled = true
 
+	-- 1.0.9 (item F): as bolinhas do aro PISCAM em
+	-- perseguicao enquanto a roda gira (duas fases
+	-- alternadas a cada 0,16s) e apagam de volta ao
+	-- dourado firme quando o giro termina.
+	task.spawn(function()
+		local fase = false
+		while spinning do
+			fase = not fase
+			for idx, stud in ipairs(aroStuds) do
+				local aceso = (idx % 2 == 0) == fase
+				stud.BackgroundColor3 = if aceso then GOLD
+					else Color3.fromRGB(120, 88, 34)
+			end
+			task.wait(0.16)
+		end
+		for _, stud in ipairs(aroStuds) do
+			stud.BackgroundColor3 = GOLD
+		end
+	end)
+
 	-- Matematica da parada: o centro do segmento vencedor
 	-- tem angulo (indice-1)*segmento + segmento/2 na roda.
 	-- Girando a roda de R, ele vai para esse angulo + R.
@@ -428,6 +454,10 @@ local function spin(names, winnerIndex, spinTime)
 	tween.Completed:Wait()
 
 	-- Vencedor acende em dourado.
+	-- 1.0.9 (item F): e BRILHA -- o fundo pulsa entre o
+	-- dourado queimado e o dourado vivo durante a
+	-- leitura do anuncio (o REVEAL_HOLD), para o olho
+	-- nao sair do nome sorteado.
 	local winnerPlate = plates[winnerIndex]
 	if winnerPlate then
 		winnerPlate.BackgroundColor3 = Color3.fromRGB(146, 112, 44)
@@ -435,6 +465,17 @@ local function spin(names, winnerIndex, spinTime)
 		stroke.Color = GOLD
 		stroke.Thickness = 3
 		stroke.Parent = winnerPlate
+		task.spawn(function()
+			local fim = os.clock() + REVEAL_HOLD + 0.4
+			local vivo = false
+			while os.clock() < fim and winnerPlate.Parent do
+				vivo = not vivo
+				winnerPlate.BackgroundColor3 = if vivo
+					then Color3.fromRGB(232, 178, 60)
+					else Color3.fromRGB(146, 112, 44)
+				task.wait(0.22)
+			end
+		end)
 	end
 
 	-- A FACA voa de cima e crava no segmento vencedor.

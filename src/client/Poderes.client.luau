@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - PODERES (cliente)
--- VERSAO 1.0.8
+-- VERSAO 1.0.9
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Direcao de arte: TERROR de verdade, interface limpa e
@@ -1492,7 +1492,91 @@ local function showThroughWalls(target, duration, color, highlightName)
 	end)
 end
 
+-- ==========================================
+-- BOLINHA DE NEVE DO LOBBY (1.0.9, acrescimo C)
+-- O servidor valida o arremesso e manda para TODOS
+-- ("BolaDeNeveFx", origem, destino): cada cliente
+-- desenha a SUA copia do voo -- uma bolinha branca
+-- em arco e, na chegada, um espirro de flocos que
+-- caem e somem. Tudo local e temporario (as pecas
+-- sao destruidas no fim), sem tocar em jogabilidade.
+-- ==========================================
+local function lancarBolaFx(origem, destino)
+	if typeof(origem) ~= "Vector3" or typeof(destino) ~= "Vector3" then
+		return
+	end
+	local ball = Instance.new("Part")
+	ball.Name = "BolinhaDeNeveFx"
+	ball.Shape = Enum.PartType.Ball
+	ball.Size = Vector3.new(0.55, 0.55, 0.55)
+	ball.Color = Color3.fromRGB(245, 248, 252)
+	ball.Material = Enum.Material.Snow
+	ball.Anchored = true
+	ball.CanCollide = false
+	ball.CanTouch = false
+	ball.CanQuery = false
+	ball.Position = origem
+	ball.Parent = Workspace
+	task.spawn(function()
+		local distancia = (destino - origem).Magnitude
+		local duracao = math.clamp(distancia / 55, 0.3, 0.85)
+		local altura = 3 + distancia * 0.07
+		local inicio = os.clock()
+		while true do
+			local t = (os.clock() - inicio) / duracao
+			if t >= 1 then break end
+			local pos = origem:Lerp(destino, t)
+			ball.Position = pos
+				+ Vector3.new(0, 4 * altura * t * (1 - t), 0)
+			task.wait()
+		end
+		ball:Destroy()
+		-- Espirro de neve no alvo: 10 floquinhos que
+		-- voam para os lados, caem e desvanecem.
+		local flocos = {}
+		for _ = 1, 10 do
+			local floco = Instance.new("Part")
+			floco.Name = "FlocoFx"
+			floco.Shape = Enum.PartType.Ball
+			floco.Size = Vector3.new(0.22, 0.22, 0.22)
+			floco.Color = Color3.fromRGB(245, 248, 252)
+			floco.Material = Enum.Material.Snow
+			floco.Anchored = true
+			floco.CanCollide = false
+			floco.CanTouch = false
+			floco.CanQuery = false
+			floco.Position = destino
+			floco.Parent = Workspace
+			flocos[#flocos + 1] = {
+				Peca = floco,
+				Vel = Vector3.new(math.random(-40, 40) / 10,
+					math.random(25, 55) / 10,
+					math.random(-40, 40) / 10),
+			}
+		end
+		local inicio2 = os.clock()
+		while os.clock() - inicio2 < 0.55 do
+			local dt = task.wait()
+			local decorrido = os.clock() - inicio2
+			for _, f in ipairs(flocos) do
+				f.Vel -= Vector3.new(0, 22 * dt, 0)
+				f.Peca.Position += f.Vel * dt
+				f.Peca.Transparency = math.clamp(decorrido / 0.55, 0, 1)
+			end
+		end
+		for _, f in ipairs(flocos) do
+			f.Peca:Destroy()
+		end
+	end)
+end
+
 powerEvent.OnClientEvent:Connect(function(action, duration, extra)
+	if action == "BolaDeNeveFx" then
+		-- duration = origem, extra = destino (o
+		-- servidor reutiliza os dois campos do evento).
+		lancarBolaFx(duration, extra)
+		return
+	end
 	if action == "AtaqueAceito" then
 		-- O servidor aceitou o golpe: pinta a recarga de
 		-- 1,2s no botao ATACAR (golpe no vazio tambem conta).

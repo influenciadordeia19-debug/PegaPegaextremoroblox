@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - ROLETA DE PREMIOS (cliente)
--- VERSAO 1.0.5
+-- VERSAO 1.0.9
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- A ROLETA DE PREMIOS do LOBBY (nao confundir com a
@@ -39,6 +39,22 @@ gui.Parent = player:WaitForChild("PlayerGui")
 local function somLocal(nome)
 	local evento = ReplicatedStorage:FindFirstChild("SomLocalEvento")
 	if evento then evento:Fire(nome) end
+end
+
+-- Clique unificado (1.0.9, item 7): um toque dispara
+-- MouseButton1Click E Activated -- os dois sinais com
+-- trava de 0,35s por botao, para um toque = uma acao
+-- (o bug do AFK na 1.0.8; ver Lobby.client).
+local function aoClicar(botao, funcao)
+	local ultimo = 0
+	local function protegido()
+		local agora = os.clock()
+		if agora - ultimo < 0.35 then return end
+		ultimo = agora
+		funcao()
+	end
+	botao.MouseButton1Click:Connect(protegido)
+	botao.Activated:Connect(protegido)
 end
 
 -- ==========================================
@@ -119,8 +135,17 @@ panelCorner.CornerRadius = UDim.new(0, 14)
 panelCorner.Parent = panel
 local panelStroke = Instance.new("UIStroke")
 panelStroke.Color = GOLD
-panelStroke.Thickness = 2
+panelStroke.Thickness = 3
 panelStroke.Parent = panel
+-- 1.0.9 (item E): brilho de cassino no fundo do
+-- painel -- um degradê roxo suave de cima para baixo.
+local panelGradient = Instance.new("UIGradient")
+panelGradient.Rotation = 90
+panelGradient.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(196, 178, 235)),
+})
+panelGradient.Parent = panel
 
 -- 1.0.4: o painel mede 440x540, maior que a tela de um
 -- celular deitado (~360px de altura logica): no teste
@@ -280,6 +305,57 @@ pointerStroke.Color = BONE
 pointerStroke.Thickness = 2
 pointerStroke.Parent = pointer
 
+-- ==========================================
+-- LUZINHAS DO ARO (1.0.9, item E -- visual
+-- "tigrinho"): 16 bolinhas coloridas em volta da
+-- roda, piscando alternadas sem parar (o pisca so
+-- roda com o painel aberto). E o enfeite classico
+-- de cassino que faltava para a roda parecer premio
+-- de verdade -- o mesmo espirito das luzinhas da
+-- arvore do lobby.
+-- ==========================================
+local aroLuzes = {}
+do
+	local coresAro = {
+		Color3.fromRGB(255, 205, 64), Color3.fromRGB(255, 84, 112),
+		Color3.fromRGB(96, 200, 255), Color3.fromRGB(110, 255, 150),
+	}
+	for i = 0, 15 do
+		local ang = math.rad(i * 22.5)
+		local luz = Instance.new("Frame")
+		luz.Name = "LuzAro" .. i
+		luz.AnchorPoint = Vector2.new(0.5, 0.5)
+		luz.Position = UDim2.fromScale(
+			0.5 + 0.485 * math.cos(ang), 0.5 + 0.485 * math.sin(ang))
+		luz.Size = UDim2.fromOffset(13, 13)
+		luz.BackgroundColor3 = coresAro[(i % #coresAro) + 1]
+		luz.BorderSizePixel = 0
+		luz.ZIndex = 13
+		luz.Parent = wheel
+		local canto = Instance.new("UICorner")
+		canto.CornerRadius = UDim.new(1, 0)
+		canto.Parent = luz
+		aroLuzes[#aroLuzes + 1] = {
+			Frame = luz, Cor = coresAro[(i % #coresAro) + 1],
+			Fase = i % 2,
+		}
+	end
+	task.spawn(function()
+		local fase = false
+		while true do
+			task.wait(0.45)
+			if panel.Visible then
+				fase = not fase
+				for _, l in ipairs(aroLuzes) do
+					local acesa = (l.Fase == 0) == fase
+					l.Frame.BackgroundColor3 = if acesa then l.Cor
+						else Color3.fromRGB(70, 62, 52)
+				end
+			end
+		end
+	end)
+end
+
 local chancesLabel = Instance.new("TextLabel")
 chancesLabel.Name = "Chances"
 chancesLabel.Size = UDim2.new(1, -32, 0, 66)
@@ -355,6 +431,7 @@ spinCorner.Parent = spinButton
 -- ==========================================
 local segmentosAtuais = nil
 local segmentosCentros = {}
+local segmentosRotulos = {} -- 1.0.9: rotulo de cada segmento (pulso do vencedor)
 local girando = false
 
 local function montarRoda(segmentos)
@@ -363,6 +440,7 @@ local function montarRoda(segmentos)
 		child:Destroy()
 	end
 	table.clear(segmentosCentros)
+	table.clear(segmentosRotulos)
 	local totalPeso = 0
 	for _, seg in ipairs(segmentos) do
 		totalPeso += math.max(0, seg.Peso or 0)
@@ -431,6 +509,7 @@ local function montarRoda(segmentos)
 			label.TextXAlignment = Enum.TextXAlignment.Center
 			label.ZIndex = 13
 			label.Parent = spinGroup
+			segmentosRotulos[i] = label
 			local size = Instance.new("UITextSizeConstraint")
 			size.MinTextSize = 9
 			size.MaxTextSize = 13
@@ -439,12 +518,17 @@ local function montarRoda(segmentos)
 		angulo += varredura
 	end
 	-- As chances, escritas na tela (peso = % direto).
+	-- 1.0.9 (item E): CADA premio com a porcentagem ao
+	-- lado, e o HACKER X1 destacado numa linha propria
+	-- como o PERSONAGEM ESPECIAL da roleta.
 	local partes = { "CHANCES:" }
 	for _, seg in ipairs(segmentos) do
 		partes[#partes + 1] = string.format("%s %d%%",
 			seg.Nome or "?", seg.Peso or 0)
 	end
 	chancesLabel.Text = table.concat(partes, "  •  ")
+		.. "\n⭐ PERSONAGEM ESPECIAL: HACKER X1 — 1%"
+		.. " (a skin premium, PARA SEMPRE!)"
 	spinGroup.Rotation = 0
 end
 
@@ -488,19 +572,19 @@ task.spawn(function()
 	end
 end)
 
-openButton.MouseButton1Click:Connect(function()
+aoClicar(openButton, function()
 	somLocal("AbrirLoja")
 	panel.Visible = true
 	setFundoHUD(false)
 	resultLabel.Text = ""
 	prizeEvent:FireServer("Dados")
 end)
-closeButton.MouseButton1Click:Connect(function()
+aoClicar(closeButton, function()
 	somLocal("Clique")
 	panel.Visible = false
 	setFundoHUD(true)
 end)
-spinButton.MouseButton1Click:Connect(function()
+aoClicar(spinButton, function()
 	if girando or segundosRestantes() > 0 then return end
 	somLocal("Clique")
 	prizeEvent:FireServer("Girar")
@@ -541,9 +625,28 @@ prizeEvent.OnClientEvent:Connect(function(comando, segmentos, extra1, extra2)
 		somLocal("RoletaParou")
 		girando = false
 		resultLabel.Text = resultado or ""
-		resultLabel.TextColor3 = if segmentosAtuais[winnerIndex]
+		local ehHacker = segmentosAtuais[winnerIndex]
 			and segmentosAtuais[winnerIndex].Nome == "HACKER X1"
+		resultLabel.TextColor3 = if ehHacker
 			then HACKER_GREEN else GOLD
+		-- 1.0.9 (item E): o rotulo do segmento vencedor
+		-- PULSA (dourado/verde <-> branco) por ~2s --
+		-- o olho vai direto para onde a roda parou.
+		local rotuloVencedor = segmentosRotulos[winnerIndex]
+		if rotuloVencedor then
+			local corBase = rotuloVencedor.TextColor3
+			task.spawn(function()
+				for _ = 1, 6 do
+					if not rotuloVencedor.Parent then break end
+					rotuloVencedor.TextColor3 =
+						Color3.fromRGB(255, 255, 255)
+					task.wait(0.18)
+					if not rotuloVencedor.Parent then break end
+					rotuloVencedor.TextColor3 = corBase
+					task.wait(0.18)
+				end
+			end)
+		end
 		atualizarBotaoGirar()
 	end
 end)

@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - LOBBY (cliente)
--- VERSAO 1.0.8
+-- VERSAO 1.0.9
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Este arquivo cuida destas coisas do lobby/partida:
@@ -49,6 +49,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
 local powerEvent = ReplicatedStorage:WaitForChild("PoderesEvento")
@@ -122,6 +123,32 @@ end
 local function somLocal(nome)
 	local evento = ReplicatedStorage:FindFirstChild("SomLocalEvento")
 	if evento then evento:Fire(nome) end
+end
+
+-- ==========================================
+-- CLIQUE UNIFICADO DOS BOTOES (1.0.9, item 7)
+-- Um toque no celular dispara DOIS sinais do mesmo
+-- botao (MouseButton1Click E Activated). Ligar a
+-- mesma acao nos dois SEM trava executa a acao DUAS
+-- vezes -- foi o bug do AFK na 1.0.8: o toque ligava
+-- e desligava no mesmo aperto e o botao parecia
+-- MORTO para a familia. E usar SO o MouseButton1Click
+-- e o caminho mais fraco em tela de toque (a queixa
+-- original da 1.0.8). A partir da 1.0.9, TODOS os
+-- botoes deste arquivo passam por aqui: os dois
+-- sinais ligados, com trava de 0,35s por botao --
+-- um toque = uma acao, no PC e no celular.
+-- ==========================================
+local function aoClicar(botao, funcao)
+	local ultimo = 0
+	local function protegido()
+		local agora = os.clock()
+		if agora - ultimo < 0.35 then return end
+		ultimo = agora
+		funcao()
+	end
+	botao.MouseButton1Click:Connect(protegido)
+	botao.Activated:Connect(protegido)
 end
 
 -- ==========================================
@@ -236,7 +263,7 @@ local inventoryButton = lobbyButton("BotaoInventario", "🎒 INVENTÁRIO", 134, 
 -- do lobby (quem mostra/esconde e o refreshLobbyButtons).
 local exitTestButton = lobbyButton("BotaoSairTeste", "✖ SAIR DO TESTE", 0, RED)
 exitTestButton.Size = UDim2.new(0, 200, 0, 42)
-exitTestButton.MouseButton1Click:Connect(function()
+aoClicar(exitTestButton, function()
 	somLocal("Clique")
 	powerEvent:FireServer("Teste:Sair")
 end)
@@ -349,7 +376,7 @@ local function applySpectate()
 	return true
 end
 
-watchButton.MouseButton1Click:Connect(function()
+aoClicar(watchButton, function()
 	if not inLobby() then return end
 	if #spectateTargets() == 0 then
 		-- Sem partida: avisa usando o proprio botao.
@@ -373,17 +400,17 @@ watchButton.MouseButton1Click:Connect(function()
 	applySpectate()
 end)
 
-prevButton.MouseButton1Click:Connect(function()
+aoClicar(prevButton, function()
 	spectateIndex -= 1
 	applySpectate()
 end)
 
-nextButton.MouseButton1Click:Connect(function()
+aoClicar(nextButton, function()
 	spectateIndex += 1
 	applySpectate()
 end)
 
-exitSpecButton.MouseButton1Click:Connect(function()
+aoClicar(exitSpecButton, function()
 	stopSpectating()
 end)
 
@@ -1373,7 +1400,7 @@ local function buildList()
 			action.TextColor3 = if clickable then BONE
 				else Color3.fromRGB(160, 155, 165)
 			if clickable then
-				action.MouseButton1Click:Connect(function()
+				aoClicar(action, function()
 					somLocal("Clique")
 					entryAction(entry)
 					task.delay(0.3, buildList)
@@ -1396,7 +1423,7 @@ local function buildList()
 				testButton.AutoButtonColor = true
 				testButton.Parent = frame
 				rounded(testButton, 8)
-				testButton.MouseButton1Click:Connect(function()
+				aoClicar(testButton, function()
 					somLocal("Clique")
 					powerEvent:FireServer("Teste:Entrar:" .. entry.Id
 						.. ":" .. (if entry.Tipo == "Monstro"
@@ -1411,22 +1438,22 @@ local function buildList()
 	listFrame.CanvasSize = UDim2.new(0, 0, 0, order * 130 + 6)
 end
 
-tabAssassins.MouseButton1Click:Connect(function()
+aoClicar(tabAssassins, function()
 	somLocal("Clique")
 	currentTab = "Assassinos"
 	buildList()
 end)
-tabSurvivors.MouseButton1Click:Connect(function()
+aoClicar(tabSurvivors, function()
 	somLocal("Clique")
 	currentTab = "Sobreviventes"
 	buildList()
 end)
-tabItems.MouseButton1Click:Connect(function()
+aoClicar(tabItems, function()
 	somLocal("Clique")
 	currentTab = "Itens"
 	buildList()
 end)
-tabProducts.MouseButton1Click:Connect(function()
+aoClicar(tabProducts, function()
 	somLocal("Clique")
 	currentTab = "Produtos"
 	buildList()
@@ -1602,7 +1629,7 @@ local function invAddRow(nome, detalhe, botaoTexto, acao, previewId)
 		action.Parent = frame
 		rounded(action, 8)
 		if acao then
-			action.MouseButton1Click:Connect(function()
+			aoClicar(action, function()
 				somLocal("Clique")
 				acao()
 				task.delay(0.3, buildInventory)
@@ -1765,12 +1792,12 @@ for _, attributeName in ipairs({
 	end)
 end
 
-inventoryClose.MouseButton1Click:Connect(function()
+aoClicar(inventoryClose, function()
 	somLocal("Clique")
 	inventoryPanel.Visible = false
 	setFundoHUD(true)
 end)
-inventoryButton.MouseButton1Click:Connect(function()
+aoClicar(inventoryButton, function()
 	if not inLobby() then return end
 	inventoryPanel.Visible = not inventoryPanel.Visible
 	if inventoryPanel.Visible then
@@ -1783,12 +1810,12 @@ inventoryButton.MouseButton1Click:Connect(function()
 	end
 end)
 
-closeButton.MouseButton1Click:Connect(function()
+aoClicar(closeButton, function()
 	somLocal("Clique")
 	classesPanel.Visible = false
 	setFundoHUD(true)
 end)
-classesButton.MouseButton1Click:Connect(function()
+aoClicar(classesButton, function()
 	if not inLobby() then return end
 	classesPanel.Visible = not classesPanel.Visible
 	if classesPanel.Visible then
@@ -1927,7 +1954,7 @@ local function mirrorUsable()
 		and (player:GetAttribute("MochilaEquipada") or "NENHUMA") ~= "NENHUMA"
 end
 
-mirrorButton.MouseButton1Click:Connect(function()
+aoClicar(mirrorButton, function()
 	if not mirrorUsable() then return end
 	if mirrorOn then
 		stopMirror()
@@ -1990,7 +2017,7 @@ loginButton.Visible = false
 loginButton.Parent = gui
 rounded(loginButton, 14)
 stroke(loginButton, Color3.fromRGB(46, 110, 60), 1.5)
-loginButton.MouseButton1Click:Connect(function()
+aoClicar(loginButton, function()
 	somLocal("Clique")
 	loginAberto = not loginAberto
 	refreshLoginPanel()
@@ -2020,7 +2047,7 @@ loginClose.Font = Enum.Font.GothamBlack
 loginClose.TextSize = 11
 loginClose.Parent = loginPanel
 rounded(loginClose, 6)
-loginClose.MouseButton1Click:Connect(function()
+aoClicar(loginClose, function()
 	somLocal("Clique")
 	loginAberto = false
 	refreshLoginPanel()
@@ -2162,6 +2189,9 @@ player:GetAttributeChangedSignal("MochilaCameraDesbloqueada"):Connect(refreshLog
 --     MouseButton1Click sozinho e falho em telas de
 --     toque);
 -- (c) ZIndex 10, acima dos vizinhos da coluna.
+-- 1.0.9: o (b) da 1.0.8 ligou os dois sinais SEM
+-- trava e criou o bug do toque duplo (ver a nota no
+-- aoClicar e na conexao do botao, logo abaixo).
 -- ==========================================
 local afkButton = Instance.new("TextButton")
 afkButton.Name = "BotaoAFK"
@@ -2189,13 +2219,90 @@ local function alternarAfk()
 	somLocal("Clique")
 	powerEvent:FireServer("AlternarAFK")
 end
-afkButton.MouseButton1Click:Connect(alternarAfk)
--- 1.0.8 (item 6C): Activated = toque no celular E
--- clique no PC; e o caminho que faltava para o botao
--- responder no aparelho.
-afkButton.Activated:Connect(alternarAfk)
+-- 1.0.9 (item 7, O BUG DO AFK): na 1.0.8 o botao
+-- escutava MouseButton1Click E Activated direto na
+-- alternancia, SEM trava: um toque so disparava os
+-- dois sinais, o servidor alternava DUAS vezes
+-- (ligou+desligou no mesmo aperto) e o AFK parecia
+-- nao funcionar de jeito nenhum. Agora passa pelo
+-- aoClicar (trava de 0,35s): um toque = uma troca.
+aoClicar(afkButton, alternarAfk)
 player:GetAttributeChangedSignal("AFK"):Connect(refreshAfkButton)
 refreshAfkButton()
+
+-- ==========================================
+-- BOTAO BOLA DE NEVE (1.0.9, acrescimo C -- ideia
+-- do Theo): diversao no LOBBY enquanto a partida
+-- nao comeca. Tocar no botao ARMA a bolinha (ele
+-- acende e o texto muda); o PROXIMO toque/clique
+-- no mundo (fora dos botoes) arremessa na direcao
+-- do toque: a mira sai da camera pelo ponto tocado,
+-- com raycast para a bolinha "bater" no que estiver
+-- na frente (chao, parede, amiguinho). Quem valida
+-- e desenha o voo para todos e o SERVIDOR (comando
+-- "BolaDeNeve" no handler de poderes; o efeito
+-- "BolaDeNeveFx" e desenhado pelo Poderes.client).
+-- Sem dano, sem efeito em jogabilidade. Na partida
+-- e no teste o botao some e a bolinha desarma.
+-- ==========================================
+local bolaArmada = false
+local snowButton = Instance.new("TextButton")
+snowButton.Name = "BotaoBolaDeNeve"
+snowButton.AnchorPoint = Vector2.new(0, 0)
+snowButton.Position = UDim2.new(0, 12, 0, 252)
+snowButton.Size = UDim2.fromOffset(132, 40)
+snowButton.ZIndex = 10
+snowButton.BackgroundColor3 = Color3.fromRGB(24, 20, 34)
+snowButton.BackgroundTransparency = 0.08
+snowButton.Text = "❄ BOLA DE NEVE"
+snowButton.TextColor3 = BONE
+snowButton.Font = Enum.Font.GothamBlack
+snowButton.TextSize = 12
+snowButton.Visible = false
+snowButton.Parent = gui
+rounded(snowButton, 10)
+stroke(snowButton, Color3.fromRGB(150, 205, 245), 1.5)
+
+local function refreshSnowButton()
+	snowButton.Text = if bolaArmada
+		then "❄ NA MÃO! TOQUE P/ JOGAR"
+		else "❄ BOLA DE NEVE"
+	snowButton.BackgroundColor3 = if bolaArmada
+		then Color3.fromRGB(30, 62, 96)
+		else Color3.fromRGB(24, 20, 34)
+end
+
+aoClicar(snowButton, function()
+	if not inLobby() then return end
+	if player:GetAttribute("EmTeste") == true then return end
+	bolaArmada = not bolaArmada
+	somLocal("Clique")
+	refreshSnowButton()
+end)
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	-- Toque em botao da tela chega como gameProcessed:
+	-- so vale o toque/clique no MUNDO.
+	if gameProcessed or not bolaArmada then return end
+	if input.UserInputType ~= Enum.UserInputType.Touch
+		and input.UserInputType ~= Enum.UserInputType.MouseButton1 then
+		return
+	end
+	bolaArmada = false
+	refreshSnowButton()
+	local camera = Workspace.CurrentCamera
+	if not camera then return end
+	local ray = camera:ScreenPointToRay(input.Position.X, input.Position.Y)
+	local destino = ray.Origin + ray.Direction * 45
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	if player.Character then
+		params.FilterDescendantsInstances = { player.Character }
+	end
+	local hit = Workspace:Raycast(ray.Origin, ray.Direction * 60, params)
+	if hit then destino = hit.Position end
+	powerEvent:FireServer("BolaDeNeve", destino)
+end)
 
 -- ==========================================
 -- MOSTRAR/ESCONDER OS BOTOES DO LOBBY
@@ -2207,6 +2314,13 @@ local function refreshLobbyButtons()
 	classesButton.Visible = lobby and not testando
 	inventoryButton.Visible = lobby and not testando
 	afkButton.Visible = lobby and not testando
+	-- 1.0.9: a bolinha de neve e so do lobby; entrou
+	-- na partida ou no teste, o botao some e desarma.
+	snowButton.Visible = lobby and not testando
+	if not (lobby and not testando) and bolaArmada then
+		bolaArmada = false
+		refreshSnowButton()
+	end
 	exitTestButton.Visible = testando
 	if testando then
 		classesPanel.Visible = false

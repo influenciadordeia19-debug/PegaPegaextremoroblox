@@ -1,7 +1,7 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO
 -- EXTREMO GAME BR SP
--- VERSAO 1.0.8
+-- VERSAO 1.0.9
 -- ServerScriptService
 -- ==========================================
 -- O que mudou na 0.3:
@@ -1185,11 +1185,18 @@ end
 -- para ninguem travar correndo em volta dela. No
 -- lobby o comportamento antigo fica como estava.
 -- ==========================================
-local function buildGiantTree(treeX, treeZ, soTroncoColide)
+-- 1.0.9 (item 3, pedido da familia): o parametro "reta"
+-- endireita a arvore (tronco sem inclinacao, camadas
+-- SEM o desvio progressivo e estrela centrada). So o
+-- LOBBY usa reta = true: a familia reclamou duas vezes
+-- da arvore torta ("arruma certinho"). A da ARENA
+-- continua torta de proposito (clima de terror), como
+-- sempre foi -- as duas seguem nascendo desta funcao.
+local function buildGiantTree(treeX, treeZ, soTroncoColide, reta)
 	local trunk = part("TroncoArvoreGigante", Vector3.new(5.5, 18, 5.5),
 		Vector3.new(treeX, 9, treeZ), WOOD_DARK, Enum.Material.Wood)
 	trunk.CFrame = CFrame.new(treeX, 9, treeZ)
-		* CFrame.Angles(0, 0, math.rad(3))
+		* CFrame.Angles(0, 0, if reta then 0 else math.rad(3))
 	for k = 1, 3 do
 		local a = (k / 3) * math.pi * 2 + 0.5
 		local rootPos = Vector3.new(treeX + math.cos(a) * 3.6, 0.9,
@@ -1206,6 +1213,7 @@ local function buildGiantTree(treeX, treeZ, soTroncoColide)
 	}
 	for i, layer in ipairs(giantLayers) do
 		local w, y, th, lean = layer[1], layer[2], layer[3], layer[4]
+		if reta then lean = 0 end -- 1.0.9: lobby reto, sem desvio
 		local disc = part("CopaArvoreGigante", Vector3.new(th, w, w),
 			Vector3.new(treeX + lean, y, treeZ),
 			i % 2 == 0 and PINE or PINE_DARK, Enum.Material.Grass,
@@ -1255,14 +1263,18 @@ local function buildGiantTree(treeX, treeZ, soTroncoColide)
 			end
 		end
 	end
-	-- Estrela torta e apagando no topo (com a luz dela:
-	-- na arena, esta PointLight conta como uma das
-	-- luzes reais novas do item 3 da 1.0.5).
+	-- Estrela no topo (com a luz dela: na arena, esta
+	-- PointLight conta como uma das luzes reais novas
+	-- do item 3 da 1.0.5). Na arvore RETA (lobby, 1.0.9)
+	-- ela nasce CENTRADA no topo e virada a 45 graus
+	-- (losango); na torta (arena), segue deslocada e
+	-- inclinada como sempre.
+	local starX = if reta then treeX else treeX + 7.4
 	local star = part("EstrelaArvore", Vector3.new(4.6, 4.6, 1),
-		Vector3.new(treeX + 7.4, 49, treeZ),
+		Vector3.new(starX, 49, treeZ),
 		Color3.fromRGB(255, 214, 120), Enum.Material.Neon)
-	star.CFrame = CFrame.new(treeX + 7.4, 49, treeZ)
-		* CFrame.Angles(0, 0, math.rad(24))
+	star.CFrame = CFrame.new(starX, 49, treeZ)
+		* CFrame.Angles(0, 0, if reta then math.rad(45) else math.rad(24))
 	star.CanCollide = false
 	table.insert(flickerLights, { Part = star,
 		Color = Color3.fromRGB(255, 214, 120) })
@@ -2039,9 +2051,12 @@ end
 -- As casas da ARENA nao mudaram: la elas fazem parte
 -- do gameplay (esconderijo e rotas).
 
--- ARVORE DE NATAL GIGANTE TORTA.
--- Cada camada desvia um pouco para o lado: arvore cansada,
--- ameacadora, com luzes falhando e estrela torta no topo.
+-- ARVORE DE NATAL GIGANTE DO LOBBY.
+-- 1.0.9 (item 3, familia): a do LOBBY agora e RETA
+-- (reta = true na chamada): tronco alinhado, camadas
+-- sem desvio e estrela centrada -- a familia reclamou
+-- da torta duas vezes. A gemea da ARENA continua
+-- torta de proposito (la o clima e de terror).
 -- 1.0.8 (item 1, pedido do Theo): a arvore SAIU do fundo
 -- da praca e foi para o CENTRO dela (300, 6) -- bem no
 -- meio do cruzamento dos caminhos, sobre a praca de
@@ -2064,14 +2079,14 @@ local treeX, treeZ = 300, 6
 -- 1.0.5: a construcao inteira mora agora na funcao
 -- buildGiantTree (acima da ARENA) -- a arvore da ARENA
 -- e uma COPIA desta, feita pela mesma funcao.
-buildGiantTree(treeX, treeZ, false)
+buildGiantTree(treeX, treeZ, false, true)
 
 -- ==========================================
 -- DECORACAO EXTRA DA ARVORE DO LOBBY (1.0.8, item 1)
 -- So o LOBBY recebe esta funcao (a da arena continua
 -- a arvore padrao da buildGiantTree, sem custo extra):
--- * GUIRLANDA em espiral subindo pela copa (3 voltas),
---   seguindo a inclinacao torta das camadas;
+-- * GUIRLANDA em espiral subindo pela copa (3 voltas)
+--   -- 1.0.9: reta, junto com a arvore endireitada;
 -- * BOLAS grandes em espiral defasada, metade piscando;
 -- * ANEL de luzinhas no chao em volta do tronco;
 -- * ESTRELA MAIOR no topo: duas placas Neon giradas a
@@ -2085,11 +2100,14 @@ buildGiantTree(treeX, treeZ, false)
 -- uma unica luz real nova (a da estrela maior).
 -- ==========================================
 local function decorateLobbyTree(cx, cz)
+	-- 1.0.9: a arvore do lobby ficou RETA, entao as
+	-- espirais NAO seguem mais inclinacao nenhuma
+	-- (leanX era o desvio torto das camadas antigas).
+	local leanX = 0
 	-- Guirlanda em espiral (luzinhas comuns da vila).
 	for i = 0, 35 do
 		local t = i / 35
 		local y = 13 + t * 30
-		local leanX = math.clamp((y - 12) / 30, 0, 1) * 6.4
 		local radius = 16.2 - t * 11.4
 		local ang = t * math.pi * 2 * 3 + 0.6
 		bulb(Vector3.new(cx + leanX + math.cos(ang) * radius, y,
@@ -2100,7 +2118,6 @@ local function decorateLobbyTree(cx, cz)
 	for i = 0, 27 do
 		local t = i / 27
 		local y = 12 + t * 30
-		local leanX = math.clamp((y - 12) / 30, 0, 1) * 6.4
 		local radius = 17 - t * 11.6
 		local ang = t * math.pi * 2 * 2.5 + 2.4
 		local cor = BULB_COLORS[(i % #BULB_COLORS) + 1]
@@ -2124,7 +2141,9 @@ local function decorateLobbyTree(cx, cz)
 	-- Estrela maior: duas placas giradas (24 e 69 graus)
 	-- no mesmo centro da estrela original (que fica por
 	-- baixo, como camada do brilho).
-	local starCenter = Vector3.new(cx + 7.4, 50.6, cz)
+	-- 1.0.9: centrada na arvore reta (era cx + 7,4,
+	-- seguindo o topo torto antigo).
+	local starCenter = Vector3.new(cx, 50.6, cz)
 	local starA = part("EstrelaMaiorArvore",
 		Vector3.new(7.2, 7.2, 0.9), starCenter,
 		Color3.fromRGB(255, 214, 120), Enum.Material.Neon)
@@ -2162,6 +2181,19 @@ giftBox(282, -6, 4.5, Color3.fromRGB(40, 70, 78), -22)
 giftBox(288, -14, 4, Color3.fromRGB(120, 44, 60), -8)
 giftBox(314, 14, 3.6, Color3.fromRGB(44, 84, 110), 18)
 giftBox(296, 30, 3.2, Color3.fromRGB(140, 108, 40), 40)
+-- 1.0.9 (acrescimo B, familia): o DOBRO de presentes
+-- na base da arvore -- mais 8, de tamanhos variados,
+-- espalhados em volta do tronco (raio ~10-17 do
+-- centro 300, 6), sem tapar o spawn (300, 22) nem os
+-- caminhos em cruz.
+giftBox(286, 12, 4.6, Color3.fromRGB(150, 60, 70), -30)
+giftBox(314, 2, 5.2, Color3.fromRGB(60, 110, 70), 22)
+giftBox(290, -2, 3.4, Color3.fromRGB(70, 60, 130), 48)
+giftBox(308, 16, 3.8, Color3.fromRGB(120, 90, 40), -12)
+giftBox(296, -16, 5.6, Color3.fromRGB(44, 84, 110), 34)
+giftBox(318, -12, 4.2, Color3.fromRGB(96, 44, 84), -40)
+giftBox(284, -18, 3.1, Color3.fromRGB(150, 120, 50), 15)
+giftBox(312, 28, 4.8, Color3.fromRGB(52, 44, 84), -25)
 
 -- Treno quebrado a leste da praca: patins, ripas tortas e saco.
 local sledX, sledZ = 338, 34
@@ -2186,57 +2218,10 @@ end
 -- continua (patins, ripas e o presente ao lado).
 giftBox(sledX + 6, sledZ - 6, 4, Color3.fromRGB(34, 62, 52), 30)
 
--- Boneco de neve assustador a oeste: olhos de carvao, chapeu
--- torto, cachecol vermelho e bracos de galho levantados.
-local snowX, snowZ = 262, 34
-part("BonecoNeveBase", Vector3.new(9, 7.5, 9), Vector3.new(snowX, 3.4, snowZ),
-	SNOW, Enum.Material.Snow, Enum.PartType.Ball)
-part("BonecoNeveMeio", Vector3.new(6.6, 6, 6.6), Vector3.new(snowX, 9.4, snowZ),
-	SNOW, Enum.Material.Snow, Enum.PartType.Ball)
-part("BonecoNeveCabeca", Vector3.new(4.6, 4.4, 4.6),
-	Vector3.new(snowX, 14.6, snowZ), SNOW, Enum.Material.Snow, Enum.PartType.Ball)
-for _, x in ipairs({ -1, 1 }) do
-	local eye = part("OlhoBoneco", Vector3.new(0.62, 0.62, 0.62),
-		Vector3.new(snowX + x, 15.4, snowZ + 2.05),
-		Color3.fromRGB(16, 16, 22), Enum.Material.SmoothPlastic, Enum.PartType.Ball)
-	eye.CanCollide = false
-end
-local nose = part("NarizBoneco", Vector3.new(0.7, 0.7, 3),
-	Vector3.new(snowX, 14.7, snowZ + 3.4), Color3.fromRGB(232, 116, 36),
-	Enum.Material.SmoothPlastic, Enum.PartType.Cylinder)
-nose.CFrame = CFrame.new(snowX, 14.7, snowZ + 3.4)
-	* CFrame.Angles(math.rad(90), 0, 0)
-nose.CanCollide = false
-for i = -2, 2 do
-	local tooth = part("DenteBoneco", Vector3.new(0.42, 0.8, 0.42),
-		Vector3.new(snowX + i * 0.72, 13.7 - math.abs(i) * 0.16, snowZ + 2.15),
-		Color3.fromRGB(16, 16, 22))
-	tooth.CanCollide = false
-end
-local scarf = part("CachecolBoneco", Vector3.new(5.2, 1.5, 5.2),
-	Vector3.new(snowX, 12.4, snowZ), BLOOD_RED, Enum.Material.Fabric)
-scarf.CanCollide = false
-local scarfTail = part("CachecolPonta", Vector3.new(1.6, 4.6, 0.7),
-	Vector3.new(snowX + 2.2, 9.8, snowZ + 2.2), BLOOD_RED, Enum.Material.Fabric)
-scarfTail.CFrame = CFrame.new(snowX + 2.2, 9.8, snowZ + 2.2)
-	* CFrame.Angles(0, 0, math.rad(-10))
-scarfTail.CanCollide = false
-local hatTop = part("ChapeuBoneco", Vector3.new(3.4, 3.6, 3.4),
-	Vector3.new(snowX + 0.5, 18.4, snowZ), Color3.fromRGB(24, 24, 34),
-	Enum.Material.SmoothPlastic, Enum.PartType.Cylinder)
-hatTop.CFrame = CFrame.new(snowX + 0.5, 18.4, snowZ)
-	* CFrame.Angles(0, 0, math.rad(90))
-local hatBrim = part("AbaChapeuBoneco", Vector3.new(5.4, 0.45, 5.4),
-	Vector3.new(snowX + 0.5, 16.7, snowZ), Color3.fromRGB(24, 24, 34))
-hatBrim.CFrame = CFrame.new(snowX + 0.5, 16.7, snowZ)
-	* CFrame.Angles(0, 0, math.rad(7))
-for _, side in ipairs({ -1, 1 }) do
-	local arm = part("BracoBoneco", Vector3.new(9, 0.8, 0.8),
-		Vector3.new(snowX + side * 5.6, 11.4, snowZ), WOOD_DARK,
-		Enum.Material.Wood)
-	arm.CFrame = CFrame.new(snowX + side * 5.6, 11.4, snowZ)
-		* CFrame.Angles(0, 0, math.rad(side * -32))
-end
+-- 1.0.9 (item 2, pedido do Theo): o BONECO DE NEVE
+-- gigante do lobby SAIU -- a familia achou ele muito
+-- grande e torto. (Nunca existiu boneco de neve na
+-- arena; era so este, a oeste da praca.)
 
 -- Pinheiros e arvores secas espalhados pela praca.
 -- 1.0.8 (item 7, paisagismo do Theo: "arvore plantada
@@ -2326,14 +2311,25 @@ local function booth(x, z, yaw, title, subtitle, accent)
 	-- funcionario de pecas (mesmo estilo dos bonecos
 	-- de treino) ATRAS do balcao (balcao em z local
 	-- -5,5; ele fica em -2,2, de frente para a praca),
-	-- com camisa na cor da loja, bone e a plaquinha
-	-- ATENDENTE sobre a cabeca. So decoracao: nenhuma
-	-- peca colide nem toca, ninguem conversa com ele
-	-- e ele nao vende nada -- quem vende e o painel
-	-- da LOJA, como sempre. O balanco de leve dele
-	-- roda no loop unico depois das 4 lojinhas (a
-	-- lista boothNPCs guarda as pecas e a CFrame base
-	-- de cada um).
+	-- com camisa na cor da loja e bone. So decoracao:
+	-- nenhuma peca colide nem toca, ninguem conversa
+	-- com ele e ele nao vende nada -- quem vende e o
+	-- painel da LOJA, como sempre. O balanco de leve
+	-- dele roda no loop unico depois das 4 lojinhas
+	-- (a lista boothNPCs guarda as pecas e a CFrame
+	-- base de cada um).
+	-- 1.0.9 (itens 1 e A, familia): a PLAQUINHA
+	-- "ATENDENTE" sobre a cabeca SAIU ("ninguem quer
+	-- saber que e atendente") e o NPC CRESCEU: do
+	-- tamanho antigo (~5,3 studs) ele ficava ESCONDIDO
+	-- atras do balcao, que tem 5,25 de altura com o
+	-- tampo -- so aparecia o bone, e a familia leu
+	-- "muito baixinho". Agora ele e montado com escala
+	-- 1,25 sobre um CAIXOTE de 1 stud (o truque classico
+	-- do lojista): cabeca e ombros bem acima do balcao,
+	-- altura total ~7,6 studs no cenario (as lojinhas
+	-- tem 17-19 de altura; na cena ele le como um
+	-- personagem normal atras do balcao).
 	-- ==========================================
 	local shirt = if title == "LOJA"
 			then Color3.fromRGB(216, 144, 60)
@@ -2342,9 +2338,22 @@ local function booth(x, z, yaw, title, subtitle, accent)
 		elseif title == "MONSTROS"
 			then Color3.fromRGB(176, 116, 224)
 		else Color3.fromRGB(110, 190, 230)
+	-- Caixote onde o atendente fica de pe (estatico:
+	-- nao entra no balanco, que e de 0,07 stud).
+	local crate = localPart("NPCCaixote", Vector3.new(3, 1, 3),
+		Vector3.new(0, 0.5, -2.2), WOOD_OLD, Enum.Material.WoodPlanks)
+	crate.CanCollide = false
+	crate.CanTouch = false
 	local npcParts = {}
+	local NPC_ESCALA = 1.25 -- 1.0.9: ver a nota acima
+	local NPC_BASE = 1 -- altura do caixote
 	local function npcPart(name, size, offset, color, material)
-		local p = localPart(name, size, offset, color, material)
+		local scaledSize = size * NPC_ESCALA
+		local scaledOffset = Vector3.new(
+			offset.X * NPC_ESCALA,
+			offset.Y * NPC_ESCALA + NPC_BASE,
+			-2.2 + (offset.Z + 2.2) * NPC_ESCALA)
+		local p = localPart(name, scaledSize, scaledOffset, color, material)
 		p.CanCollide = false
 		p.CanTouch = false
 		npcParts[#npcParts + 1] = { Part = p, Base = p.CFrame }
@@ -2372,23 +2381,8 @@ local function booth(x, z, yaw, title, subtitle, accent)
 		Vector3.new(0, 5.42, -2.2), shirt, Enum.Material.SmoothPlastic)
 	npcPart("NPCBoneTopo", Vector3.new(1.2, 0.5, 1.2),
 		Vector3.new(0, 5.75, -2.2), shirt, Enum.Material.SmoothPlastic)
-	-- Plaquinha da funcao sobre a cabeca (o mesmo
-	-- BillboardGui dos bonecos de treino).
-	local npcGui = Instance.new("BillboardGui")
-	npcGui.Name = "NomeNPC"
-	npcGui.Size = UDim2.new(0, 150, 0, 40)
-	npcGui.StudsOffset = Vector3.new(0, 2.6, 0)
-	npcGui.AlwaysOnTop = true
-	npcGui.Parent = npcHead
-	local npcLabel = Instance.new("TextLabel")
-	npcLabel.Size = UDim2.fromScale(1, 1)
-	npcLabel.BackgroundTransparency = 1
-	npcLabel.Text = "ATENDENTE"
-	npcLabel.TextColor3 = Color3.fromRGB(255, 226, 150)
-	npcLabel.TextStrokeTransparency = 0.35
-	npcLabel.Font = Enum.Font.GothamBlack
-	npcLabel.TextScaled = true
-	npcLabel.Parent = npcGui
+	-- 1.0.9 (item 1): SEM plaquinha sobre a cabeca --
+	-- a familia mandou tirar o nome "ATENDENTE".
 	boothNPCs[#boothNPCs + 1] = { Parts = npcParts, Phase = (x + z) % 6 }
 	return cf
 end
@@ -2424,23 +2418,35 @@ end)
 -- brilhante na Mirror Backpack (so visual, sem compra ainda).
 giftBox(252, -24, 3.6, Color3.fromRGB(88, 44, 52), 10)
 giftBox(252, -9, 3, Color3.fromRGB(34, 62, 52), -14)
-local mirror = part("EspelhoVitrine", Vector3.new(0.7, 8.5, 6),
-	Vector3.new(348, 7.5, 44), Color3.fromRGB(196, 224, 238),
+-- 1.0.9 (item 6, familia: "tem um espelho cobrindo o
+-- atendente"): o espelho de vitrine antigo era um
+-- painel de vidro de 8,5 x 6 plantado ENTRE o balcao
+-- e o NPC da lojinha MIRROR -- de frente, ele tampava
+-- o atendente inteiro. Agora ele e um espelho de
+-- mostruario MENOR (5,6 x 3,4), de pe na praca ao
+-- lado da lojinha (340, 36), sem cobrir ninguem.
+local mirror = part("EspelhoVitrine", Vector3.new(0.6, 5.6, 3.4),
+	Vector3.new(340, 3.1, 36), Color3.fromRGB(196, 224, 238),
 	Enum.Material.Glass)
 mirror.CanCollide = false
-local mirrorFrame = part("MolduraEspelho", Vector3.new(0.5, 9.6, 7),
-	Vector3.new(348.5, 7.5, 44), GOLD_DULL, Enum.Material.Metal)
+local mirrorFrame = part("MolduraEspelho", Vector3.new(0.5, 6.4, 4),
+	Vector3.new(340.6, 3.4, 36), GOLD_DULL, Enum.Material.Metal)
 mirrorFrame.CanCollide = false
 
 -- Placa de RANKING perto do portao, com moedas de verdade dos
 -- jogadores que estao no servidor (sem nome inventado).
-part("PosteRanking1", Vector3.new(1.1, 13, 1.1), Vector3.new(322, 6.5, 60),
+-- 1.0.9 (item 4, familia: "a patente esta muito baixo"):
+-- o quadro SUBIU -- o corpo ia de 3,6 a 10 studs (a
+-- parte de baixo na altura do joelho); agora vai de
+-- 5,4 a 11,8 (centro 8,6, altura de leitura), o titulo
+-- foi para 14,6 e os postes cresceram junto (17).
+part("PosteRanking1", Vector3.new(1.1, 17, 1.1), Vector3.new(322, 8.5, 60),
 	WOOD_DARK, Enum.Material.Wood)
-part("PosteRanking2", Vector3.new(1.1, 13, 1.1), Vector3.new(342, 6.5, 60),
+part("PosteRanking2", Vector3.new(1.1, 17, 1.1), Vector3.new(342, 8.5, 60),
 	WOOD_DARK, Enum.Material.Wood)
-local rankingLabel = sign("RANKING", Vector3.new(332, 12.4, 60),
+local rankingLabel = sign("RANKING", Vector3.new(332, 14.6, 60),
 	Color3.fromRGB(36, 30, 24), Vector3.new(24, 4.6, 1.1), 0)
-local rankingBody = sign("AGUARDANDO JOGADORES", Vector3.new(332, 6.8, 60),
+local rankingBody = sign("AGUARDANDO JOGADORES", Vector3.new(332, 8.6, 60),
 	Color3.fromRGB(28, 28, 40), Vector3.new(24, 6.4, 1.1), 0)
 rankingBody.Font = Enum.Font.GothamBold
 rankingBody.TextScaled = false
@@ -2669,6 +2675,7 @@ local roles = {} -- [player] = "MONSTRO" / "FUGITIVO"
 local states = {} -- [player] = "NORMAL" / "CAIDO" / "FERIDO" / "ELIMINADO"
 local rescuedOnce = {} -- [player] = true se ja foi resgatado nesta rodada
 local downTokens = {} -- numero que muda a cada queda (cancela contagem antiga)
+local bolaNeveCooldowns = {} -- [player] = ultimo arremesso da bolinha de neve do lobby (1.0.9)
 local downBonus = {} -- [player] = segundos extras na contagem do caido (Bencao do Anjo, 0.9.2)
 local tacticalShield = {} -- [player] = true: Escudo Tatico do Militar armado (0.9.2)
 local downYaw = {} -- direcao que a vitima olhava ao cair (para levantar certo)
@@ -6003,6 +6010,7 @@ Players.PlayerRemoving:Connect(function(player)
 	states[player] = nil
 	rescuedOnce[player] = nil
 	downTokens[player] = nil
+	bolaNeveCooldowns[player] = nil
 	powerCooldowns[player] = nil
 	speedBoosts[player] = nil
 	healthPoints[player] = nil
@@ -8168,21 +8176,71 @@ for _, lp in ipairs({ { -30, 505 }, { 30, 505 }, { -30, 540 }, { 30, 540 } }) do
 	testLight.Parent = lampHead
 end
 do
-	-- Mini-arvore de Natal (tronco + 3 caixas verdes +
-	-- estrelinha) e presentes com laco no canto.
-	block("ArvoreTesteTronco", Vector3.new(0.5, 1.2, 0.5),
-		CFrame.new(24, 0.6, 528), Color3.fromRGB(96, 66, 38),
-		Enum.Material.Wood, testFolder)
-	local treeSizes = { 4.6, 3.4, 2.2 }
-	for i, size in ipairs(treeSizes) do
-		block("ArvoreTeste", Vector3.new(size, 1.5, size),
-			CFrame.new(24, 1.2 + i * 1.25, 528),
+	-- Arvore de Natal da area de teste.
+	-- 1.0.9 (item 5a, pedido do Theo): a mini-arvore
+	-- pelada de caixas SAIU -- no lugar, uma arvore BEM
+	-- DECORADA, versao menor da do lobby: tronco, 4
+	-- camadas de cilindros estreitando com neve em
+	-- cima, 14 bolinhas Neon coloridas em espiral e
+	-- estrela de verdade no topo (duas placas cruzadas
+	-- + bolinha de luz). ~25 pecas, nenhuma luz real.
+	local troncoT = block("ArvoreTesteTronco", Vector3.new(1.6, 1.6, 1.6),
+		CFrame.new(24, 0.8, 528) * CFrame.Angles(0, 0, math.rad(90)),
+		Color3.fromRGB(96, 66, 38), Enum.Material.Wood, testFolder)
+	troncoT.Shape = Enum.PartType.Cylinder
+	local camadaDiam = { 7.5, 5.8, 4.2, 2.7 }
+	local camadaY = { 2.2, 3.9, 5.5, 7.0 }
+	local bolaCores = {
+		Color3.fromRGB(255, 84, 84), Color3.fromRGB(96, 255, 138),
+		Color3.fromRGB(255, 205, 84), Color3.fromRGB(96, 178, 255),
+		Color3.fromRGB(255, 138, 216),
+	}
+	for i, diam in ipairs(camadaDiam) do
+		local camada = block("ArvoreTesteCamada",
+			Vector3.new(1.5, diam, diam),
+			CFrame.new(24, camadaY[i], 528)
+				* CFrame.Angles(0, 0, math.rad(90)),
 			Color3.fromRGB(26, 92, 44), Enum.Material.Grass, testFolder)
+		camada.Shape = Enum.PartType.Cylinder
+		local neve = block("ArvoreTesteNeve",
+			Vector3.new(0.5, diam * 0.82, diam * 0.82),
+			CFrame.new(24, camadaY[i] + 0.85, 528)
+				* CFrame.Angles(0, 0, math.rad(90)),
+			Color3.fromRGB(240, 244, 250), Enum.Material.Snow, testFolder)
+		neve.Shape = Enum.PartType.Cylinder
+		neve.CanCollide = false
 	end
-	local star = block("ArvoreTesteEstrela", Vector3.new(0.7, 0.7, 0.7),
-		CFrame.new(24, 5.6, 528), Color3.fromRGB(255, 214, 90),
-		Enum.Material.Neon, testFolder)
-	star.CanCollide = false
+	for i = 0, 13 do
+		local t = i / 13
+		local ang = t * math.pi * 2 * 2 + 0.5
+		local raio = 3.6 - t * 2.2
+		local bolinha = block("ArvoreTesteBolinha",
+			Vector3.new(0.42, 0.42, 0.42),
+			CFrame.new(24 + math.cos(ang) * raio,
+				2.1 + t * 5.4, 528 + math.sin(ang) * raio),
+			bolaCores[(i % #bolaCores) + 1], Enum.Material.Neon, testFolder)
+		bolinha.Shape = Enum.PartType.Ball
+		bolinha.CanCollide = false
+		bolinha.CanTouch = false
+	end
+	local starA = block("ArvoreTesteEstrela", Vector3.new(1.7, 1.7, 0.25),
+		CFrame.new(24, 8.6, 528) * CFrame.Angles(0, 0, math.rad(24)),
+		Color3.fromRGB(255, 214, 90), Enum.Material.Neon, testFolder)
+	starA.CanCollide = false
+	local starB = block("ArvoreTesteEstrela", Vector3.new(1.7, 1.7, 0.25),
+		CFrame.new(24, 8.6, 528) * CFrame.Angles(0, 0, math.rad(69)),
+		Color3.fromRGB(255, 196, 90), Enum.Material.Neon, testFolder)
+	starB.CanCollide = false
+	for _, gp in ipairs({ { 20, 532.5, Color3.fromRGB(178, 34, 44) },
+		{ 28, 532, Color3.fromRGB(34, 102, 178) } }) do
+		block("PresenteTeste", Vector3.new(1.7, 1.4, 1.7),
+			CFrame.new(gp[1], 0.7, gp[2]), gp[3],
+			Enum.Material.SmoothPlastic, testFolder)
+		local ribbon = block("PresenteTesteLaco", Vector3.new(1.8, 0.25, 0.4),
+			CFrame.new(gp[1], 1.5, gp[2]), Color3.fromRGB(255, 214, 90),
+			Enum.Material.Neon, testFolder)
+		ribbon.CanCollide = false
+	end
 	for _, gp in ipairs({ { -22, 528, Color3.fromRGB(178, 34, 44) },
 		{ -19.5, 531, Color3.fromRGB(34, 102, 178) } }) do
 		block("PresenteTeste", Vector3.new(1.7, 1.4, 1.7),
@@ -8221,9 +8279,15 @@ local function dummyLabel(dummy, text, color)
 	label.TextScaled = true
 	label.Parent = gui
 end
+-- 1.0.9 (item 5b, pedido do Theo): placas SIMPLES e
+-- diretas nos bonecos -- um para SALVAR (o caido, que
+-- ja nasce deitado com o prompt de resgate de 3s) e
+-- um para ATACAR (o fugitivo, alvo do golpe do
+-- monstro); o de monstro segue "MONSTRO" (alvo da
+-- rasteira e dos especiais de empurrao).
 dummyLabel(dummyMonster, "MONSTRO", Color3.fromRGB(255, 120, 120))
-dummyLabel(dummyFugitive, "SOBREVIVENTE", Color3.fromRGB(140, 255, 170))
-dummyLabel(dummyFallen, "CAIDO: resgate aqui", Color3.fromRGB(120, 220, 255))
+dummyLabel(dummyFugitive, "ATAQUE", Color3.fromRGB(140, 255, 170))
+dummyLabel(dummyFallen, "SALVE ELE", Color3.fromRGB(120, 220, 255))
 
 local TEST_MONSTER_SKINS = {
 	MascaradoDoLago = true, EspantalhoDaColheita = true,
@@ -8468,29 +8532,44 @@ end
 -- segmento sorteado) e as CHANCES aparecem na tela.
 --
 -- Tabela (pesos somam 100): moedas modestas para nao
--- inflacionar a economia (o premio esperado por giro e
--- ~189 moedas, perto do que 1-2 partidas pagam) e UM
--- segmento especial: HACKER X1 com 1% -- quem tira,
--- desbloqueia a skin premium dele PARA SEMPRE (salvo);
--- se ja tiver o Hacker, o segmento vira 1.000 moedas.
+-- inflacionar a economia e UM segmento especial:
+-- HACKER X1 com 1% -- quem tira, desbloqueia a skin
+-- premium dele PARA SEMPRE (salvo); se ja tiver o
+-- Hacker, o segmento vira 1.000 moedas.
+-- 1.0.9: a tabela foi refeita (ver PRIZE_SEGMENTS).
 local PRIZE_ROULETTE_COOLDOWN = 3600 -- 1 hora
+-- 1.0.9 (item E, pedido do Theo): tabela NOVA da roleta
+-- de premios -- a escala agora comeca em 40 e inclui
+-- 40/50/100 como o Theo pediu, com cores VIVAS de
+-- cassino ("tigrinho") e o HACKER X1 como O premio
+-- especial (1%). Pesos somam 100:
+--   40x25 + 50x22 + 100x20 + 150x13 + 250x9 + 400x5
+--   + 750x3 + 1500x2 + HACKERx1 = 100.
+-- Valor esperado (EV) por giro: 155,5 moedas
+-- (0,25*40 + 0,22*50 + 0,20*100 + 0,13*150 + 0,09*250
+-- + 0,05*400 + 0,03*750 + 0,02*1500); quem ja tem o
+-- Hacker recebe 1.000 moedas no lugar (+10 de EV,
+-- ~165,5 no total). Um giro gratis por hora: EV
+-- parecido com o da tabela antiga (~189), sem inflar.
 local PRIZE_SEGMENTS = {
-	{ Nome = "50 moedas", Peso = 30, Moedas = 50,
-		Cor = Color3.fromRGB(64, 140, 220) },
-	{ Nome = "250 moedas", Peso = 12, Moedas = 250,
-		Cor = Color3.fromRGB(46, 170, 110) },
-	{ Nome = "100 moedas", Peso = 25, Moedas = 100,
-		Cor = Color3.fromRGB(90, 110, 200) },
-	{ Nome = "750 moedas", Peso = 4, Moedas = 750,
-		Cor = Color3.fromRGB(200, 140, 40) },
-	{ Nome = "150 moedas", Peso = 18, Moedas = 150,
-		Cor = Color3.fromRGB(120, 90, 200) },
+	{ Nome = "40 moedas", Peso = 25, Moedas = 40,
+		Cor = Color3.fromRGB(46, 170, 255) },
+	{ Nome = "50 moedas", Peso = 22, Moedas = 50,
+		Cor = Color3.fromRGB(46, 205, 110) },
+	{ Nome = "100 moedas", Peso = 20, Moedas = 100,
+		Cor = Color3.fromRGB(255, 196, 40) },
+	{ Nome = "150 moedas", Peso = 13, Moedas = 150,
+		Cor = Color3.fromRGB(255, 130, 40) },
+	{ Nome = "250 moedas", Peso = 9, Moedas = 250,
+		Cor = Color3.fromRGB(255, 84, 112) },
+	{ Nome = "400 moedas", Peso = 5, Moedas = 400,
+		Cor = Color3.fromRGB(178, 102, 255) },
+	{ Nome = "750 moedas", Peso = 3, Moedas = 750,
+		Cor = Color3.fromRGB(255, 64, 200) },
 	{ Nome = "1.500 moedas", Peso = 2, Moedas = 1500,
-		Cor = Color3.fromRGB(220, 90, 160) },
-	{ Nome = "400 moedas", Peso = 8, Moedas = 400,
-		Cor = Color3.fromRGB(50, 160, 190) },
+		Cor = Color3.fromRGB(255, 215, 0) },
 	{ Nome = "HACKER X1", Peso = 1, Hacker = true,
-		Cor = Color3.fromRGB(18, 22, 18) },
+		Cor = Color3.fromRGB(20, 26, 20) },
 }
 
 local prizeEvent = Instance.new("RemoteEvent")
@@ -8583,13 +8662,27 @@ powerEvent.OnServerEvent:Connect(function(player, powerName, extra)
 	-- bloqueadas (testar nao compra nem equipa).
 	if powerName:sub(1, 6) == "Teste:" then
 		local resto = powerName:sub(7)
-		if resto == "Sair" then
-			sairTeste(player, false)
-		else
-			local partes = string.split(resto, ":")
-			if partes[1] == "Entrar" and partes[2] and partes[3] then
-				entrarTeste(player, partes[2], partes[3])
+		-- 1.0.9 (item 7, endurecimento): entrar/sair do
+		-- teste em pcall -- se algo der errado no meio,
+		-- o jogador NAO fica preso no estado EmTeste
+		-- (que o excluiria das rodadas para sempre):
+		-- cai na saida segura, de volta ao lobby.
+		local okTeste, errTeste = pcall(function()
+			if resto == "Sair" then
+				sairTeste(player, false)
+			else
+				local partes = string.split(resto, ":")
+				if partes[1] == "Entrar" and partes[2] and partes[3] then
+					entrarTeste(player, partes[2], partes[3])
+				end
 			end
+		end)
+		if not okTeste then
+			warn("PegaPega: comando de teste falhou:", errTeste)
+			player:SetAttribute("EmTeste", false)
+			player:SetAttribute("TesteTipo", "")
+			teleport(player, lobbyPosition)
+			showStatus(player, "O teste falhou aqui -- voce voltou ao lobby.")
 		end
 		return
 	end
@@ -8603,6 +8696,39 @@ powerEvent.OnServerEvent:Connect(function(player, powerName, extra)
 		showStatus(player, if novo
 			then "AFK LIGADO: voce fica no lobby na proxima partida."
 			else "AFK DESLIGADO: voce volta a jogar!")
+		return
+	end
+	-- BOLINHA DE NEVE DO LOBBY (1.0.9, acrescimo C --
+	-- ideia do Theo): diversao enquanto espera a
+	-- partida. O cliente manda o PONTO DE DESTINO que
+	-- o jogador mirou; o servidor valida o basico
+	-- (esta no LOBBY de verdade: sem partida, sem
+	-- teste; recarga de 1s; destino a ate 75 studs) e
+	-- manda TODOS os clientes desenharem o voo e o
+	-- espirro ("BolaDeNeveFx" no Poderes.client).
+	-- Sem dano, sem efeito em jogabilidade nenhuma.
+	if powerName == "BolaDeNeve" then
+		if player:GetAttribute("EmPartida") == true
+			or player:GetAttribute("EmTeste") == true
+			or roles[player] == "MONSTRO"
+			or roles[player] == "FUGITIVO" then
+			return
+		end
+		if type(extra) ~= "userdata" then return end
+		local agora = os.clock()
+		if agora - (bolaNeveCooldowns[player] or 0) < 1 then
+			return
+		end
+		local _, root = getHumanoid(player)
+		if not root then return end
+		local destino = extra -- Vector3 (conferido acima)
+		local delta = destino - root.Position
+		if delta.Magnitude > 75 then
+			destino = root.Position + delta.Unit * 75
+		end
+		bolaNeveCooldowns[player] = agora
+		powerEvent:FireAllClients("BolaDeNeveFx",
+			root.Position + Vector3.new(0, 1.5, 0), destino)
 		return
 	end
 	if player:GetAttribute("EmTeste") == true then
@@ -9089,14 +9215,28 @@ while true do
 	-- 1.0: quem estava na AREA DE TESTE sai dela (em
 	-- silencio, com a skin original de volta) ANTES do
 	-- reset e da selecao de participantes da rodada.
+	-- 1.0.9 (item 7, endurecimento): as duas limpezas
+	-- rodam em pcall POR JOGADOR -- se o estado de UM
+	-- jogador estiver estranho (personagem no meio de
+	-- um respawn, por exemplo), o erro fica contido
+	-- nele e o LOOP DE RODADAS nao morre para todo
+	-- mundo (era assim que um erro sozinho podia virar
+	-- "nada funciona, so o mapa").
 	for _, player in ipairs(Players:GetPlayers()) do
 		if player:GetAttribute("EmTeste") == true then
-			sairTeste(player, true)
+			local ok, err = pcall(sairTeste, player, true)
+			if not ok then
+				warn("PegaPega: sairTeste falhou na limpeza:", err)
+				player:SetAttribute("EmTeste", false)
+			end
 		end
 	end
 
 	for _, player in ipairs(Players:GetPlayers()) do
-		resetPlayer(player)
+		local ok, err = pcall(resetPlayer, player)
+		if not ok then
+			warn("PegaPega: resetPlayer falhou na limpeza:", err)
+		end
 		teleport(player, lobbyPosition)
 	end
 

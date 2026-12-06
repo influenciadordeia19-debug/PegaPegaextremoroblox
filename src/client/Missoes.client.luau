@@ -49,6 +49,22 @@ local function somLocal(nome)
 	if evento then evento:Fire(nome) end
 end
 
+-- Clique unificado (1.0.9, item 7): um toque dispara
+-- MouseButton1Click E Activated -- os dois sinais com
+-- trava de 0,35s por botao, para um toque = uma acao
+-- (o bug do AFK na 1.0.8; ver Lobby.client).
+local function aoClicar(botao, funcao)
+	local ultimo = 0
+	local function protegido()
+		local agora = os.clock()
+		if agora - ultimo < 0.35 then return end
+		ultimo = agora
+		funcao()
+	end
+	botao.MouseButton1Click:Connect(protegido)
+	botao.Activated:Connect(protegido)
+end
+
 -- Esconde/mostra a HUD de fundo enquanto o cartaz esta
 -- aberto (nil-safe, mesmo padrao da Roleta de Premios).
 local function setFundoHUD(visivel)
@@ -307,7 +323,7 @@ local function rebuildRows()
 			claim.Parent = row
 			rounded(claim, 9)
 			local tipo, id = mission.Tipo, mission.Id
-			claim.MouseButton1Click:Connect(function()
+			aoClicar(claim, function()
 				somLocal("Clique")
 				missionsEvent:FireServer("Resgatar", tipo, id)
 			end)
@@ -370,11 +386,11 @@ local function setPanelOpen(open)
 	setFundoHUD(not open)
 end
 
-openButton.MouseButton1Click:Connect(function()
+aoClicar(openButton, function()
 	somLocal("AbrirLoja")
 	setPanelOpen(true)
 end)
-closeButton.MouseButton1Click:Connect(function()
+aoClicar(closeButton, function()
 	somLocal("Clique")
 	setPanelOpen(false)
 end)
