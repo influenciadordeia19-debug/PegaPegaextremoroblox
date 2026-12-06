@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - LOBBY (cliente)
--- VERSAO 1.0.3
+-- VERSAO 1.0.4
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Este arquivo cuida destas coisas do lobby/partida:
@@ -64,6 +64,22 @@ local BONE = Color3.fromRGB(238, 232, 222)
 local RED = Color3.fromRGB(150, 44, 52)
 local GOLD = Color3.fromRGB(214, 178, 92)
 local BLUE = Color3.fromRGB(70, 170, 255)
+
+-- 1.0.4 (item 6 + diretriz TELA LIMPA): com a LOJA ou o
+-- INVENTARIO abertos, a HUD de fundo some (missoes,
+-- roleta, pilula de status) -- nenhum painel desenhado
+-- por cima do outro, como a familia viu nos prints.
+local function setFundoHUD(visivel)
+	local playerGui = player:FindFirstChild("PlayerGui")
+	if not playerGui then return end
+	for _, nome in ipairs({ "MissoesHUD", "RoletaPremiosGui",
+		"PegaPegaHUD" }) do
+		local outro = playerGui:FindFirstChild(nome)
+		if outro and outro:IsA("ScreenGui") then
+			outro.Enabled = visivel
+		end
+	end
+end
 
 local function rounded(object, radius)
 	local corner = Instance.new("UICorner")
@@ -140,20 +156,46 @@ coinPill.Parent = gui
 rounded(coinPill, 9)
 stroke(coinPill, GOLD, 2)
 
+-- 1.0.4 (PRIMEIRO TESTE REAL no celular): o emoji da
+-- moeda NAO existe na fonte do aparelho da familia --
+-- a pilula mostrava um RETANGULO (glifo ausente) antes
+-- do texto. O icone agora e DESENHADO: um circulo
+-- dourado de UI com borda mais escura, do lado do
+-- texto "MOEDAS". Nada de emoji em icone importante.
+local coinIcon = Instance.new("Frame")
+coinIcon.Name = "IconeMoeda"
+coinIcon.Size = UDim2.new(0, 22, 0, 22)
+coinIcon.AnchorPoint = Vector2.new(0, 0.5)
+coinIcon.Position = UDim2.new(0, 10, 0.5, 0)
+coinIcon.BackgroundColor3 = Color3.fromRGB(255, 205, 84)
+coinIcon.BorderSizePixel = 0
+coinIcon.Parent = coinPill
+rounded(coinIcon, 11)
+stroke(coinIcon, Color3.fromRGB(146, 112, 44), 2)
+local coinIconInner = Instance.new("Frame")
+coinIconInner.Name = "MioloMoeda"
+coinIconInner.Size = UDim2.new(0, 10, 0, 10)
+coinIconInner.AnchorPoint = Vector2.new(0.5, 0.5)
+coinIconInner.Position = UDim2.new(0.5, 0, 0.5, 0)
+coinIconInner.BackgroundColor3 = Color3.fromRGB(232, 178, 74)
+coinIconInner.BorderSizePixel = 0
+coinIconInner.Parent = coinIcon
+rounded(coinIconInner, 5)
+
 local coinText = Instance.new("TextLabel")
 coinText.Name = "TextoMoedas"
-coinText.Size = UDim2.new(1, -12, 1, 0)
-coinText.Position = UDim2.new(0, 6, 0, 0)
+coinText.Size = UDim2.new(1, -44, 1, 0)
+coinText.Position = UDim2.new(0, 38, 0, 0)
 coinText.BackgroundTransparency = 1
-coinText.Text = "🪙 MOEDAS 0"
+coinText.Text = "MOEDAS 0"
 coinText.TextColor3 = GOLD
 coinText.Font = Enum.Font.GothamBlack
 coinText.TextSize = 16
-coinText.TextXAlignment = Enum.TextXAlignment.Center
+coinText.TextXAlignment = Enum.TextXAlignment.Left
 coinText.Parent = coinPill
 
 local function refreshCoinPill()
-	coinText.Text = "🪙 MOEDAS " .. formatCoins(myCoins())
+	coinText.Text = "MOEDAS " .. formatCoins(myCoins())
 end
 refreshCoinPill()
 
@@ -453,6 +495,37 @@ classesLimit.Parent = classesPanel
 local classesScale = Instance.new("UIScale")
 classesScale.Parent = classesPanel
 
+-- 1.0.4 (item 6): os UIScale existiam desde a 1.0 mas
+-- NINGUEM escrevia neles (Scale ficava 1): no celular
+-- os paineis de 470px nasciam maiores que a tela e o
+-- titulo cortava ("VENTARIO"). Agora uma funcao so
+-- encolhe LOJA e INVENTARIO ate caberem com folga.
+local paineisAjustaveis = {}
+local function registrarAjuste(scaleObj, largura, altura)
+	table.insert(paineisAjustaveis,
+		{ Scale = scaleObj, L = largura, A = altura })
+end
+local function ajustarPaineis()
+	local camera = Workspace.CurrentCamera
+	if not camera then return end
+	local vp = camera.ViewportSize
+	for _, item in ipairs(paineisAjustaveis) do
+		item.Scale.Scale = math.min(1,
+			(vp.X - 16) / item.L, (vp.Y - 16) / item.A)
+	end
+end
+local function ligarAjustePaineis()
+	local camera = Workspace.CurrentCamera
+	if not camera then return end
+	ajustarPaineis()
+	camera:GetPropertyChangedSignal("ViewportSize")
+		:Connect(ajustarPaineis)
+end
+Workspace:GetPropertyChangedSignal("CurrentCamera")
+	:Connect(ligarAjustePaineis)
+ligarAjustePaineis()
+registrarAjuste(classesScale, 470, 400)
+
 local classesTitle = Instance.new("TextLabel")
 classesTitle.Size = UDim2.new(1, -50, 0, 34)
 classesTitle.Position = UDim2.new(0, 12, 0, 4)
@@ -483,7 +556,7 @@ coinsLabel.Name = "MinhasMoedas"
 coinsLabel.Size = UDim2.new(1, -24, 0, 20)
 coinsLabel.Position = UDim2.new(0, 12, 0, 37)
 coinsLabel.BackgroundTransparency = 1
-coinsLabel.Text = "🪙 MOEDAS 0"
+coinsLabel.Text = "MOEDAS 0"
 coinsLabel.TextColor3 = GOLD
 coinsLabel.Font = Enum.Font.GothamBlack
 coinsLabel.TextSize = 14
@@ -768,9 +841,13 @@ local PREVIA_CORES = {
 -- ViewportFrame. deCostas = true mostra as costas
 -- (e onde as MOCHILAS aparecem).
 local function montarBoneco(viewport, id, deCostas)
-	viewport.Ambient = Color3.fromRGB(140, 140, 160)
-	viewport.LightColor = Color3.fromRGB(255, 240, 220)
-	viewport.LightDirection = Vector3.new(-0.4, -1, -0.6)
+	-- 1.0.4 (item 19): a previa parecia um boneco cinza
+	-- de teste nos prints -- luz FRACA e ambiente escuro
+	-- apagavam as cores das pecas. Ambiente bem mais
+	-- claro e luz quente vindo de frente/cima.
+	viewport.Ambient = Color3.fromRGB(208, 208, 224)
+	viewport.LightColor = Color3.fromRGB(255, 244, 224)
+	viewport.LightDirection = Vector3.new(-0.5, -0.9, -0.85)
 	local world = Instance.new("WorldModel")
 	world.Parent = viewport
 	local cores = PREVIA_CORES[id]
@@ -949,10 +1026,16 @@ local function montarBoneco(viewport, id, deCostas)
 			Vector3.new(0, 0.3, -1.14), Color3.fromRGB(120, 160, 190))
 	end
 	local camera = Instance.new("Camera")
+	-- 1.0.4 (item 19): camera MAIS PERTO e ANGULADA
+	-- (3/4, um pouco de cima), com FOV fechado (40 em
+	-- vez dos ~70 padrao): o personagem enche o cartao
+	-- e as pecas/roupas aparecem de verdade, em vez do
+	-- bonequinho longe e achatado dos prints.
+	camera.FieldOfView = 40
 	camera.CFrame = if deCostas
-		then CFrame.new(Vector3.new(0, 0.3, -8.8 * escala),
+		then CFrame.new(Vector3.new(-3.4 * escala, 1.6, -8.4 * escala),
 			Vector3.new(0, 0.1, 0))
-		else CFrame.new(Vector3.new(0, 0.3, 8.8 * escala),
+		else CFrame.new(Vector3.new(3.4 * escala, 1.6, 8.4 * escala),
 			Vector3.new(0, 0.1, 0))
 	viewport.CurrentCamera = camera
 	return torso
@@ -964,7 +1047,7 @@ local function criarPrevia(parent, id, deCostas, tamanho, posicao)
 	viewport.Name = "Previa"
 	viewport.Size = tamanho
 	viewport.Position = posicao
-	viewport.BackgroundColor3 = Color3.fromRGB(16, 15, 22)
+	viewport.BackgroundColor3 = Color3.fromRGB(31, 29, 44)
 	viewport.BorderSizePixel = 0
 	viewport.Parent = parent
 	rounded(viewport, 8)
@@ -980,7 +1063,7 @@ local function buildList()
 	end
 	table.clear(entryFrames)
 
-	coinsLabel.Text = "🪙 MOEDAS " .. formatCoins(myCoins())
+	coinsLabel.Text = "MOEDAS " .. formatCoins(myCoins())
 	tabAssassins.BackgroundColor3 = if currentTab == "Assassinos"
 		then Color3.fromRGB(74, 30, 38) else Color3.fromRGB(30, 27, 38)
 	tabSurvivors.BackgroundColor3 = if currentTab == "Sobreviventes"
@@ -1000,12 +1083,16 @@ local function buildList()
 			local frame = Instance.new("Frame")
 			frame.Name = "Item" .. entry.Id
 			frame.Size = UDim2.new(1, -6, 0, 124)
-			frame.BackgroundColor3 = Color3.fromRGB(24, 22, 31)
-			frame.BackgroundTransparency = 0.15
+			-- 1.0.4 (item 19): cartao com fundo um tom
+			-- mais claro que o painel + contorno suave:
+			-- a previa se destaca em vez de afundar.
+			frame.BackgroundColor3 = Color3.fromRGB(36, 33, 48)
+			frame.BackgroundTransparency = 0.05
 			frame.BorderSizePixel = 0
 			frame.LayoutOrder = order
 			frame.Parent = listFrame
 			rounded(frame, 8)
+			stroke(frame, Color3.fromRGB(74, 68, 96), 1)
 
 			local testavel = entry.Pronto
 				and (entry.Tipo == "Monstro"
@@ -1182,6 +1269,8 @@ inventoryLimit.MinSize = Vector2.new(300, 300)
 inventoryLimit.Parent = inventoryPanel
 local inventoryScale = Instance.new("UIScale")
 inventoryScale.Parent = inventoryPanel
+registrarAjuste(inventoryScale, 470, 400)
+ajustarPaineis()
 
 local inventoryTitle = Instance.new("TextLabel")
 inventoryTitle.Size = UDim2.new(1, -50, 0, 34)
@@ -1267,12 +1356,14 @@ local function invAddRow(nome, detalhe, botaoTexto, acao, previewId)
 	local frame = Instance.new("Frame")
 	frame.Name = "ItemInventario"
 	frame.Size = UDim2.new(1, -6, 0, if comPrevia then 82 else 52)
-	frame.BackgroundColor3 = Color3.fromRGB(24, 22, 31)
-	frame.BackgroundTransparency = 0.15
+	-- 1.0.4 (item 19): mesmo destaque dos cartoes da LOJA.
+	frame.BackgroundColor3 = Color3.fromRGB(36, 33, 48)
+	frame.BackgroundTransparency = 0.05
 	frame.BorderSizePixel = 0
 	frame.LayoutOrder = invOrder
 	frame.Parent = inventoryList
 	rounded(frame, 8)
+	stroke(frame, Color3.fromRGB(74, 68, 96), 1)
 
 	local textoX = 10
 	if comPrevia then
@@ -1471,6 +1562,7 @@ end
 inventoryClose.MouseButton1Click:Connect(function()
 	somLocal("Clique")
 	inventoryPanel.Visible = false
+	setFundoHUD(true)
 end)
 inventoryButton.MouseButton1Click:Connect(function()
 	if not inLobby() then return end
@@ -1478,13 +1570,17 @@ inventoryButton.MouseButton1Click:Connect(function()
 	if inventoryPanel.Visible then
 		somLocal("AbrirLoja")
 		classesPanel.Visible = false
+		setFundoHUD(false)
 		buildInventory()
+	else
+		setFundoHUD(true)
 	end
 end)
 
 closeButton.MouseButton1Click:Connect(function()
 	somLocal("Clique")
 	classesPanel.Visible = false
+	setFundoHUD(true)
 end)
 classesButton.MouseButton1Click:Connect(function()
 	if not inLobby() then return end
@@ -1492,7 +1588,10 @@ classesButton.MouseButton1Click:Connect(function()
 	if classesPanel.Visible then
 		somLocal("AbrirLoja")
 		inventoryPanel.Visible = false
+		setFundoHUD(false)
 		buildList()
+	else
+		setFundoHUD(true)
 	end
 end)
 
@@ -1665,10 +1764,36 @@ end)
 local LOGIN_META = 12
 local LOGIN_PARTIDAS_META = 3
 
+-- 1.0.4 (diretriz TELA LIMPA): o painel do evento NAO
+-- fica mais aberto na tela o tempo todo -- virou um
+-- ICONE 🎄 na coluna da esquerda (abaixo do icone da
+-- roleta de premios); clicar abre este painelzinho ao
+-- lado do icone, e o X fecha. O lobby fica livre para
+-- ver o cenario e os personagens.
+local refreshLoginPanel -- definida logo abaixo do painel
+local loginAberto = false
+local loginButton = Instance.new("TextButton")
+loginButton.Name = "BotaoLoginNatal"
+loginButton.Size = UDim2.fromOffset(56, 56)
+loginButton.Position = UDim2.new(0, 12, 0, 132)
+loginButton.BackgroundColor3 = PANEL_COLOR
+loginButton.BackgroundTransparency = 0.08
+loginButton.Text = "🎄"
+loginButton.TextSize = 28
+loginButton.Visible = false
+loginButton.Parent = gui
+rounded(loginButton, 14)
+stroke(loginButton, Color3.fromRGB(46, 110, 60), 1.5)
+loginButton.MouseButton1Click:Connect(function()
+	somLocal("Clique")
+	loginAberto = not loginAberto
+	refreshLoginPanel()
+end)
+
 local loginPanel = Instance.new("Frame")
 loginPanel.Name = "PainelLoginNatal"
 loginPanel.Size = UDim2.new(0, 198, 0, 128)
-loginPanel.Position = UDim2.new(0, 10, 0, 164)
+loginPanel.Position = UDim2.new(0, 76, 0, 132)
 loginPanel.BackgroundColor3 = PANEL_COLOR
 loginPanel.BackgroundTransparency = 0.12
 loginPanel.BorderSizePixel = 0
@@ -1677,8 +1802,26 @@ loginPanel.Parent = gui
 rounded(loginPanel, 8)
 stroke(loginPanel, Color3.fromRGB(46, 110, 60), 2)
 
+local loginClose = Instance.new("TextButton")
+loginClose.Name = "FecharLoginNatal"
+loginClose.Size = UDim2.fromOffset(24, 24)
+loginClose.AnchorPoint = Vector2.new(1, 0)
+loginClose.Position = UDim2.new(1, -4, 0, 4)
+loginClose.BackgroundColor3 = Color3.fromRGB(52, 30, 36)
+loginClose.Text = "✖"
+loginClose.TextColor3 = Color3.fromRGB(240, 200, 200)
+loginClose.Font = Enum.Font.GothamBlack
+loginClose.TextSize = 11
+loginClose.Parent = loginPanel
+rounded(loginClose, 6)
+loginClose.MouseButton1Click:Connect(function()
+	somLocal("Clique")
+	loginAberto = false
+	refreshLoginPanel()
+end)
+
 local loginTitle = Instance.new("TextLabel")
-loginTitle.Size = UDim2.new(1, -14, 0, 22)
+loginTitle.Size = UDim2.new(1, -36, 0, 22)
 loginTitle.Position = UDim2.new(0, 7, 0, 3)
 loginTitle.BackgroundTransparency = 1
 loginTitle.Text = "🎄 LOGIN DE NATAL"
@@ -1749,7 +1892,7 @@ loginPack.TextXAlignment = Enum.TextXAlignment.Left
 loginPack.TextWrapped = true
 loginPack.Parent = loginPanel
 
-local function refreshLoginPanel()
+refreshLoginPanel = function()
 	local dias = player:GetAttribute("LoginEventoDias") or 0
 	local partidas = player:GetAttribute("LoginEventoPartidas") or 0
 	loginDays.Text = "Dias de login: " .. dias .. "/" .. LOGIN_META
@@ -1775,8 +1918,10 @@ local function refreshLoginPanel()
 	else
 		loginPack.Text = "🎒 12 dias + 3 partidas = Mochila Câmera GRÁTIS"
 	end
-	loginPanel.Visible = inLobby()
+	local eventoVisivel = inLobby()
 		and player:GetAttribute("LoginEventoAtivo") == true
+	loginButton.Visible = eventoVisivel
+	loginPanel.Visible = eventoVisivel and loginAberto
 end
 
 player:GetAttributeChangedSignal("LoginEventoDias"):Connect(refreshLoginPanel)
@@ -1787,6 +1932,41 @@ player:GetAttributeChangedSignal("LoginHojeColetado"):Connect(refreshLoginPanel)
 player:GetAttributeChangedSignal("MochilaCameraDesbloqueada"):Connect(refreshLoginPanel)
 
 -- ==========================================
+-- BOTAO AFK (1.0.4, item 18): canto inferior ESQUERDO.
+-- Ligado, o jogador NAO entra na proxima partida (fica
+-- no lobby assistindo); o servidor respeita o atributo
+-- AFK ao montar a lista de participantes. O texto do
+-- botao mostra o estado atual.
+-- ==========================================
+local afkButton = Instance.new("TextButton")
+afkButton.Name = "BotaoAFK"
+afkButton.AnchorPoint = Vector2.new(0, 1)
+afkButton.Position = UDim2.new(0, 12, 1, -16)
+afkButton.Size = UDim2.fromOffset(132, 40)
+afkButton.BackgroundColor3 = Color3.fromRGB(24, 20, 34)
+afkButton.BackgroundTransparency = 0.08
+afkButton.Text = "AFK: DESLIGADO"
+afkButton.TextColor3 = BONE
+afkButton.Font = Enum.Font.GothamBlack
+afkButton.TextSize = 12
+afkButton.Visible = false
+afkButton.Parent = gui
+rounded(afkButton, 10)
+stroke(afkButton, Color3.fromRGB(120, 116, 140), 1.5)
+local function refreshAfkButton()
+	local ligado = player:GetAttribute("AFK") == true
+	afkButton.Text = if ligado then "AFK: LIGADO 💤" else "AFK: DESLIGADO"
+	afkButton.BackgroundColor3 = if ligado
+		then Color3.fromRGB(90, 70, 30) else Color3.fromRGB(24, 20, 34)
+end
+afkButton.MouseButton1Click:Connect(function()
+	somLocal("Clique")
+	powerEvent:FireServer("AlternarAFK")
+end)
+player:GetAttributeChangedSignal("AFK"):Connect(refreshAfkButton)
+refreshAfkButton()
+
+-- ==========================================
 -- MOSTRAR/ESCONDER OS BOTOES DO LOBBY
 -- ==========================================
 local function refreshLobbyButtons()
@@ -1795,14 +1975,17 @@ local function refreshLobbyButtons()
 	watchButton.Visible = lobby and not spectating and not testando
 	classesButton.Visible = lobby and not testando
 	inventoryButton.Visible = lobby and not testando
+	afkButton.Visible = lobby and not testando
 	exitTestButton.Visible = testando
 	if testando then
 		classesPanel.Visible = false
 		inventoryPanel.Visible = false
+		setFundoHUD(true)
 	end
 	if not lobby then
 		classesPanel.Visible = false
 		inventoryPanel.Visible = false
+		setFundoHUD(true)
 		if spectating then stopSpectating() end
 		if mirrorOn then stopMirror() end
 	end

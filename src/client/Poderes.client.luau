@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - PODERES (cliente)
--- VERSAO 1.0.3
+-- VERSAO 1.0.4
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Direcao de arte: TERROR de verdade, interface limpa e
@@ -635,6 +635,19 @@ refreshButtons()
 -- ==========================================
 local cameraChoice = "TERCEIRA" -- "TERCEIRA" ou "PRIMEIRA"
 
+-- 1.0.4 (item 8): CAMERA EM 1a PESSOA ENTRANDO NOS
+-- OBJETOS (no teste real, encostar no boneco de neve
+-- cobria a tela com uma bola escura gigante). Verifi-
+-- cado no codigo inteiro (grep por CameraOffset): NADA
+-- nosso mexe em CameraOffset nem empurra a camera --
+-- quem decide e o Roblox: em LockFirstPerson a camera
+-- fica NA cabeca e qualquer objeto encostando nela
+-- aparece gigante, e a transparencia do PROPRIO
+-- personagem (comportamento padrao) nao cobre objetos
+-- do cenario. LIMITE DO MOTOR, registrado: a mitigacao
+-- e a que ja existe -- 3a pessoa e o padrao e a troca
+-- para 1a e escolha do jogador, a qualquer momento,
+-- pelo botao CAMERA/tecla C.
 local function refreshCameraMode()
 	if player:GetAttribute("Assistindo") == true then
 		-- ASSISTIR tem prioridade temporaria (ver acima).
@@ -1264,9 +1277,35 @@ glitchFrame.BackgroundTransparency = 0.07
 glitchFrame.BorderSizePixel = 0
 glitchFrame.Parent = glitchGui
 
+-- 1.0.4 (item 7b): nos prints do teste real, as barras
+-- coloridas do erro falso voavam pela TELA INTEIRA e
+-- pareciam detritos de UI quebrada. Agora tudo do erro
+-- (titulo, linhas, barras e a chuva Matrix) vive num
+-- PAINEL interno centralizado (86% x 66%) com
+-- ClipsDescendants: o "erro" e o painel; fora dele, a
+-- tela so escurece de leve. As posicoes em escala das
+-- barras/digitos passam a ser relativas ao painel.
+local glitchPanel = Instance.new("Frame")
+glitchPanel.Name = "PainelErro"
+glitchPanel.AnchorPoint = Vector2.new(0.5, 0.5)
+glitchPanel.Position = UDim2.fromScale(0.5, 0.5)
+glitchPanel.Size = UDim2.fromScale(0.86, 0.66)
+glitchPanel.BackgroundColor3 = Color3.fromRGB(10, 16, 48)
+glitchPanel.BackgroundTransparency = 0.04
+glitchPanel.BorderSizePixel = 0
+glitchPanel.ClipsDescendants = true
+glitchPanel.Parent = glitchFrame
+local glitchPanelCorner = Instance.new("UICorner")
+glitchPanelCorner.CornerRadius = UDim.new(0, 12)
+glitchPanelCorner.Parent = glitchPanel
+local glitchPanelStroke = Instance.new("UIStroke")
+glitchPanelStroke.Color = Color3.fromRGB(90, 170, 255)
+glitchPanelStroke.Thickness = 2
+glitchPanelStroke.Parent = glitchPanel
+
 local glitchTitle = Instance.new("TextLabel")
 glitchTitle.Size = UDim2.new(1, 0, 0, 70)
-glitchTitle.Position = UDim2.fromScale(0, 0.26)
+glitchTitle.Position = UDim2.fromScale(0, 0.1)
 glitchTitle.BackgroundTransparency = 1
 glitchTitle.Text = "⚠ ERRO DO SISTEMA"
 glitchTitle.TextColor3 = Color3.fromRGB(255, 92, 92)
@@ -1274,7 +1313,7 @@ glitchTitle.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
 glitchTitle.TextStrokeTransparency = 0.3
 glitchTitle.Font = Enum.Font.GothamBlack
 glitchTitle.TextSize = 36
-glitchTitle.Parent = glitchFrame
+glitchTitle.Parent = glitchPanel
 
 local glitchLines = {
 	"PegaPegaExtremo parou de responder...",
@@ -1284,7 +1323,7 @@ local glitchLines = {
 for i, text in ipairs(glitchLines) do
 	local line = Instance.new("TextLabel")
 	line.Size = UDim2.new(1, 0, 0, 26)
-	line.Position = UDim2.fromScale(0, 0.26 + 0.09 + (i - 1) * 0.055)
+	line.Position = UDim2.fromScale(0, 0.3 + (i - 1) * 0.12)
 	line.BackgroundTransparency = 1
 	line.Text = text
 	line.TextColor3 = if i == 3
@@ -1292,7 +1331,7 @@ for i, text in ipairs(glitchLines) do
 		else Color3.fromRGB(226, 232, 244)
 	line.Font = Enum.Font.Code
 	line.TextSize = 17
-	line.Parent = glitchFrame
+	line.Parent = glitchPanel
 end
 
 local GLITCH_BAR_CORES = {
@@ -1306,7 +1345,7 @@ for i = 1, 10 do
 	bar.Name = "BarraGlitch"
 	bar.BackgroundColor3 = GLITCH_BAR_CORES[(i - 1) % #GLITCH_BAR_CORES + 1]
 	bar.BorderSizePixel = 0
-	bar.Parent = glitchFrame
+	bar.Parent = glitchPanel
 	table.insert(glitchBars, bar)
 end
 
@@ -1330,7 +1369,7 @@ for _ = 1, 14 do
 	label.Text = "0\n1\n7\n3"
 	label.Size = UDim2.new(0, 16, 0, 76)
 	label.Position = UDim2.new(math.random(), 0, math.random(), 0)
-	label.Parent = glitchFrame
+	label.Parent = glitchPanel
 	table.insert(matrixLabels, {
 		Label = label,
 		Velocidade = math.random(25, 60) / 100, -- fracao da tela por segundo
@@ -1439,7 +1478,11 @@ powerEvent.OnClientEvent:Connect(function(action, duration, extra)
 	if action == "GlitchTela" then
 		-- 1.0: uma VITIMA do glitch: a tela de erro falsa
 		-- toma a visao dela pela duracao que o servidor
-		-- mandou.
+		-- mandou. 1.0.4 (item 13b): guarda extra no
+		-- cliente -- se quem recebeu e o MONSTRO (o
+		-- hacker), ignora: a tela de erro NUNCA aparece
+		-- para ele, nem por engano do servidor.
+		if effectiveRole() == "MONSTRO" then return end
 		mostrarGlitch(duration)
 		return
 	end

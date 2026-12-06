@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - ROLETA DE PREMIOS (cliente)
--- VERSAO 1.0.3
+-- VERSAO 1.0.4
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- A ROLETA DE PREMIOS do LOBBY (nao confundir com a
@@ -22,6 +22,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
 
 local player = Players.LocalPlayer
 local prizeEvent = ReplicatedStorage:WaitForChild("RoletaPremiosEvento")
@@ -42,22 +43,32 @@ end
 
 -- ==========================================
 -- BOTAO NO LOBBY (esquerda da tela) + selo de espera.
+-- 1.0.4 (PRIMEIRO TESTE REAL no celular): o botao ficava
+-- no MEIO da esquerda (0.5 da altura), que em celular
+-- deitado cai EXATAMENTE em cima do painel de MISSOES:
+-- os textos dos dois se atropelavam em todas as telas.
+-- Agora a esquerda e UMA COLUNA so (ver Missoes.client):
+-- MISSOES em y=50, este botao em y=162 e o LOGIN DE
+-- NATAL em y=220. O botao ficou COMPACTO (uma linha) e
+-- o selo de espera ("GIRO GRATIS PRONTO!" ou a contagem)
+-- virou uma linhazinha DENTRO do proprio botao: um
+-- elemento so, impossivel de sobrepor qualquer coisa.
 -- ==========================================
 local openButton = Instance.new("TextButton")
 openButton.Name = "BotaoRoletaPremios"
-openButton.Size = UDim2.fromOffset(178, 56)
-openButton.Position = UDim2.new(0, 16, 0.5, -110)
+openButton.Size = UDim2.fromOffset(56, 56)
+openButton.Position = UDim2.new(0, 12, 0, 52)
 openButton.BackgroundColor3 = Color3.fromRGB(24, 20, 34)
 openButton.BackgroundTransparency = 0.08
-openButton.Text = "🎡 ROLETA\nDE PRÊMIOS"
+openButton.Text = "🎡"
 openButton.TextColor3 = GOLD
 openButton.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
 openButton.TextStrokeTransparency = 0.35
 openButton.Font = Enum.Font.GothamBlack
-openButton.TextSize = 15
+openButton.TextSize = 30
 openButton.Parent = gui
 local openCorner = Instance.new("UICorner")
-openCorner.CornerRadius = UDim.new(0, 10)
+openCorner.CornerRadius = UDim.new(0, 14)
 openCorner.Parent = openButton
 local openStroke = Instance.new("UIStroke")
 openStroke.Color = GOLD
@@ -66,15 +77,16 @@ openStroke.Parent = openButton
 
 local waitLabel = Instance.new("TextLabel")
 waitLabel.Name = "EsperaRoleta"
-waitLabel.Size = UDim2.fromOffset(178, 22)
-waitLabel.Position = UDim2.new(0, 16, 0.5, -48)
+waitLabel.Size = UDim2.new(0, 170, 0, 14)
+waitLabel.Position = UDim2.new(0, 12, 0, 110)
 waitLabel.BackgroundTransparency = 1
 waitLabel.Text = ""
 waitLabel.TextColor3 = Color3.fromRGB(200, 205, 220)
 waitLabel.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
 waitLabel.TextStrokeTransparency = 0.4
 waitLabel.Font = Enum.Font.GothamBold
-waitLabel.TextSize = 13
+waitLabel.TextSize = 10
+waitLabel.TextXAlignment = Enum.TextXAlignment.Left
 waitLabel.Parent = gui
 
 local function segundosRestantes()
@@ -109,6 +121,49 @@ local panelStroke = Instance.new("UIStroke")
 panelStroke.Color = GOLD
 panelStroke.Thickness = 2
 panelStroke.Parent = panel
+
+-- 1.0.4: o painel mede 440x540, maior que a tela de um
+-- celular deitado (~360px de altura logica): no teste
+-- real ele nascia CORTADO em cima e embaixo. Um UIScale
+-- encolhe o painel INTEIRO (roda, textos e botoes
+-- juntos, sem mexer no layout interno) ate caber na
+-- tela com folga de 16px, e acompanha a tela se ela
+-- mudar (rotacao, outro aparelho).
+local panelScale = Instance.new("UIScale")
+panelScale.Parent = panel
+local function ajustarPainel()
+	local camera = Workspace.CurrentCamera
+	if not camera then return end
+	local vp = camera.ViewportSize
+	panelScale.Scale = math.min(1,
+		(vp.X - 16) / 440, (vp.Y - 16) / 540)
+end
+local function ligarAjustePainel()
+	local camera = Workspace.CurrentCamera
+	if not camera then return end
+	ajustarPainel()
+	camera:GetPropertyChangedSignal("ViewportSize")
+		:Connect(ajustarPainel)
+end
+Workspace:GetPropertyChangedSignal("CurrentCamera")
+	:Connect(ligarAjustePainel)
+ligarAjustePainel()
+
+-- 1.0.4: com o painel da roleta ABERTO, a HUD de fundo
+-- (missoes e a pilula de status) some, para nenhum
+-- painel ficar desenhado por cima do outro; ao fechar,
+-- tudo volta. Nil-safe: se a outra HUD ainda nao
+-- existe, simplesmente nao ha o que esconder.
+local function setFundoHUD(visivel)
+	local playerGui = player:FindFirstChild("PlayerGui")
+	if not playerGui then return end
+	for _, nome in ipairs({ "MissoesHUD", "PegaPegaHUD" }) do
+		local outro = playerGui:FindFirstChild(nome)
+		if outro and outro:IsA("ScreenGui") then
+			outro.Enabled = visivel
+		end
+	end
+end
 
 local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -70, 0, 36)
@@ -268,11 +323,38 @@ spinCorner.CornerRadius = UDim.new(0, 10)
 spinCorner.Parent = spinButton
 
 -- ==========================================
--- MONTAGEM DA RODA (mesma tecnica da roleta do
--- assassino: placa ancorada no centro, girando em
--- grupo com AnchorPoint 0.5/0.5 -- a licao da 0.9.6).
+-- MONTAGEM DA RODA
+-- 1.0.4 (PRIMEIRO TESTE REAL no celular): a roda antiga
+-- dividia o disco em fatias IGUAIS (360/quantidade) e
+-- desenhava UMA placa grossa por premio. No print do
+-- teste as placas nasceram amontoadas num canto do
+-- disco, com os textos tortos, uns de cabeca para baixo
+-- (pareciam espelhados) e 2/3 do disco vazio marrom.
+-- A roda nova e um LEQUE DE VERDADE:
+-- * Cada premio ocupa um arco PROPORCIONAL a chance
+--   dele (peso/total x 360 graus): 30% = 108 graus,
+--   1% = 3,6 graus, e assim por diante.
+-- * O arco e desenhado com SUB-LAMINAS finas (no maximo
+--   15 graus cada), ancoradas no centro do disco e
+--   giradas ate a posicao delas: juntas, elas preenchem
+--   o disco inteiro, sem buraco e sem amontoar.
+-- * O texto de cada premio e um rotulo SOLTO no grupo
+--   (nao e filho da lamina), sentado a 63% do raio na
+--   direcao do centro do arco, girado RADIALMENTE --
+--   e, nos arcos do lado esquerdo (centro entre 90 e
+--   270 graus), ele ganha +180 graus para NUNCA ficar
+--   de cabeca para baixo. Rotacao nao espelha letra;
+--   o que parecia espelho era texto virado ao contrario.
+-- * Arco menor que 12 graus nao ganha rotulo (nao cabe
+--   letra legivel numa fatia de 3,6 graus): o premio
+--   continua escrito na linha de CHANCES embaixo da
+--   roda, com a porcentagem dele.
+-- O centro angular de cada segmento fica guardado em
+-- segmentosCentros: e ele que a animacao do giro usa
+-- para parar EXATAMENTE no premio sorteado.
 -- ==========================================
 local segmentosAtuais = nil
+local segmentosCentros = {}
 local girando = false
 
 local function montarRoda(segmentos)
@@ -280,48 +362,81 @@ local function montarRoda(segmentos)
 	for _, child in ipairs(spinGroup:GetChildren()) do
 		child:Destroy()
 	end
-	local count = #segmentos
-	local segmentAngle = 360 / count
-	local plateHeight = math.clamp(segmentAngle / 360 * 1.35, 0.16, 0.30)
+	table.clear(segmentosCentros)
+	local totalPeso = 0
+	for _, seg in ipairs(segmentos) do
+		totalPeso += math.max(0, seg.Peso or 0)
+	end
+	if totalPeso <= 0 then totalPeso = 100 end
+	local angulo = 0 -- graus, horario a partir das 3h (a convencao do giro)
 	for i, seg in ipairs(segmentos) do
-		local plate = Instance.new("Frame")
-		plate.Name = "Segmento" .. i
-		plate.AnchorPoint = Vector2.new(0, 0.5)
-		plate.Position = UDim2.fromScale(0.5, 0.5)
-		plate.Size = UDim2.fromScale(0.47, plateHeight)
-		plate.Rotation = (i - 1) * segmentAngle
-		plate.BackgroundColor3 = seg.Cor or Color3.fromRGB(80, 80, 100)
-		plate.BorderSizePixel = 0
-		plate.ZIndex = 12
-		plate.Parent = spinGroup
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0.35, 0)
-		corner.Parent = plate
-		local stroke = Instance.new("UIStroke")
-		stroke.Color = BONE
-		stroke.Transparency = 0.35
-		stroke.Thickness = 1.5
-		stroke.Parent = plate
-		local label = Instance.new("TextLabel")
-		label.AnchorPoint = Vector2.new(0, 0.5)
-		label.Position = UDim2.fromScale(0.18, 0.5)
-		label.Size = UDim2.fromScale(0.8, 0.9)
-		label.BackgroundTransparency = 1
-		label.Text = seg.Nome or ""
-		label.TextColor3 = if seg.Nome == "HACKER X1"
-			then HACKER_GREEN else BONE
-		label.TextStrokeColor3 = Color3.fromRGB(10, 8, 12)
-		label.TextStrokeTransparency = 0.35
-		label.Font = Enum.Font.GothamBlack
-		label.TextScaled = true
-		label.TextTruncate = Enum.TextTruncate.AtEnd
-		label.TextXAlignment = Enum.TextXAlignment.Left
-		label.ZIndex = 13
-		label.Parent = plate
-		local size = Instance.new("UITextSizeConstraint")
-		size.MinTextSize = 9
-		size.MaxTextSize = 14
-		size.Parent = label
+		local varredura = (math.max(0, seg.Peso or 0) / totalPeso) * 360
+		local centro = angulo + varredura / 2
+		segmentosCentros[i] = centro
+		local cor = seg.Cor or Color3.fromRGB(80, 80, 100)
+		-- As sub-laminas do arco: finas, do centro ate
+		-- perto da borda, lado a lado sem folga.
+		local subs = math.max(1, math.ceil(varredura / 15))
+		local subVarredura = varredura / subs
+		local espessura = 2 * 0.46
+			* math.sin(math.rad(subVarredura / 2)) * 1.04
+		for s = 1, subs do
+			local plate = Instance.new("Frame")
+			plate.Name = "Segmento" .. i .. "_" .. s
+			plate.AnchorPoint = Vector2.new(0, 0.5)
+			plate.Position = UDim2.fromScale(0.5, 0.5)
+			plate.Size = UDim2.fromScale(0.46, espessura)
+			plate.Rotation = angulo + (s - 0.5) * subVarredura
+			plate.BackgroundColor3 = cor
+			plate.BorderSizePixel = 0
+			plate.ZIndex = 12
+			plate.Parent = spinGroup
+			local corner = Instance.new("UICorner")
+			corner.CornerRadius = UDim.new(0.25, 0)
+			corner.Parent = plate
+			local stroke = Instance.new("UIStroke")
+			stroke.Color = BONE
+			stroke.Transparency = 0.35
+			stroke.Thickness = 1.5
+			stroke.Parent = plate
+		end
+		-- O rotulo radial do premio (so se o arco cabe
+		-- uma letra legivel; ver a nota da secao).
+		if varredura >= 12 then
+			local rad = math.rad(centro)
+			local label = Instance.new("TextLabel")
+			label.Name = "Rotulo" .. i
+			label.AnchorPoint = Vector2.new(0.5, 0.5)
+			label.Position = UDim2.fromScale(
+				0.5 + 0.315 * math.cos(rad),
+				0.5 + 0.315 * math.sin(rad))
+			label.Size = UDim2.fromOffset(110, 38)
+			local rotuloRot = centro % 360
+			if rotuloRot > 90 and rotuloRot < 270 then
+				rotuloRot += 180 -- nunca de cabeca para baixo
+			end
+			label.Rotation = rotuloRot
+			label.BackgroundTransparency = 1
+			-- Item 9: premio E a porcentagem dele,
+			-- escritos juntos no segmento da roda.
+			label.Text = string.format("%s\n%d%%",
+				seg.Nome or "", math.floor(seg.Peso or 0))
+			label.TextColor3 = if seg.Nome == "HACKER X1"
+				then HACKER_GREEN else BONE
+			label.TextStrokeColor3 = Color3.fromRGB(10, 8, 12)
+			label.TextStrokeTransparency = 0.35
+			label.Font = Enum.Font.GothamBlack
+			label.TextScaled = true
+			label.TextTruncate = Enum.TextTruncate.AtEnd
+			label.TextXAlignment = Enum.TextXAlignment.Center
+			label.ZIndex = 13
+			label.Parent = spinGroup
+			local size = Instance.new("UITextSizeConstraint")
+			size.MinTextSize = 9
+			size.MaxTextSize = 13
+			size.Parent = label
+		end
+		angulo += varredura
 	end
 	-- As chances, escritas na tela (peso = % direto).
 	local partes = { "CHANCES:" }
@@ -354,8 +469,9 @@ local function atualizarVisibilidade()
 		and player:GetAttribute("EmTeste") ~= true
 	openButton.Visible = noLobby
 	waitLabel.Visible = noLobby
-	if not noLobby then
+	if not noLobby and panel.Visible then
 		panel.Visible = false
+		setFundoHUD(true)
 	end
 end
 player:GetAttributeChangedSignal("EmPartida"):Connect(atualizarVisibilidade)
@@ -375,12 +491,14 @@ end)
 openButton.MouseButton1Click:Connect(function()
 	somLocal("AbrirLoja")
 	panel.Visible = true
+	setFundoHUD(false)
 	resultLabel.Text = ""
 	prizeEvent:FireServer("Dados")
 end)
 closeButton.MouseButton1Click:Connect(function()
 	somLocal("Clique")
 	panel.Visible = false
+	setFundoHUD(true)
 end)
 spinButton.MouseButton1Click:Connect(function()
 	if girando or segundosRestantes() > 0 then return end
@@ -402,15 +520,16 @@ prizeEvent.OnClientEvent:Connect(function(comando, segmentos, extra1, extra2)
 			1, #(segmentosAtuais or {}))
 		local resultado = extra2
 		panel.Visible = true
+		setFundoHUD(false)
 		girando = true
 		atualizarBotaoGirar()
 		somLocal("RoletaGirando")
-		-- A mesma matematica da roleta do assassino: o
-		-- centro do segmento vencedor para no topo (270).
-		local count = #segmentosAtuais
-		local segmentAngle = 360 / count
-		local winnerCenter = (winnerIndex - 1) * segmentAngle
-			+ segmentAngle / 2
+		-- O centro do segmento vencedor para no topo
+		-- (270). 1.0.4: os segmentos NAO sao mais iguais,
+		-- entao o centro vem da tabela que a montarRoda
+		-- guardou (angulo proporcional a chance), nao de
+		-- 360/quantidade.
+		local winnerCenter = segmentosCentros[winnerIndex] or 0
 		local finalRotation = 360 * 5 + ((270 - winnerCenter) % 360)
 		spinGroup.Rotation = 0
 		local tween = TweenService:Create(spinGroup,
