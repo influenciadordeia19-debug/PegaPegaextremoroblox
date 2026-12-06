@@ -1,7 +1,7 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO
 -- EXTREMO GAME BR SP
--- VERSAO 0.9.3
+-- VERSAO 0.9.4
 -- ServerScriptService
 -- ==========================================
 -- O que mudou na 0.3:
@@ -223,6 +223,24 @@
 --   (-58,-100) e o armario de (24,-100) foi para
 --   (56,-100), para nada ficar embaixo do deck.
 --   Desenho completo no PROJETO.md, secao 0.9.3.
+-- O que mudou na 0.9.4 (feedback do teste do filho):
+-- * TERCEIRA PESSOA EM TUDO: a trava de PRIMEIRA PESSOA
+--   da partida (LockFirstPerson + zoom travado em 0,5,
+--   que a 0.9 colocou) foi DESFEITA no cliente de
+--   Poderes. Junior testou e achou a primeira pessoa
+--   ruim de jogar. Agora lobby E partida usam a camera
+--   padrao do Roblox (Classic, zoom liberado). ESPELHO
+--   e ASSISTIR continuam com camera propria e devolvem
+--   a terceira pessoa normal ao desligar; a vinheta de
+--   tensao continua valendo igual.
+-- * O MONSTRO NASCE NO TERRACO: o ponto de nascimento
+--   dele agora e o MEIO do deck do Terraco da Vila
+--   (MONSTER_SPAWN), em cima de um CIRCULO VULCANICO de
+--   invocacao: chao escuro de pedra vulcanica rente ao
+--   piso, anel de pedras e lava vermelha neon contida.
+--   Tudo decorativo, sem colisao, sem atrapalhar andar.
+--   Os inocentes continuam nascendo nos spawns normais
+--   no chao, longe do terraco. Detalhes no PROJETO.md.
 
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
@@ -1142,6 +1160,81 @@ buildStairs(30) -- escada leste
 bulb(Vector3.new(-40, DECK_TOP + 2.9, -100), BULB_COLORS[2], true)
 bulb(Vector3.new(40, DECK_TOP + 2.9, -100), BULB_COLORS[1], true)
 bulb(Vector3.new(0, DECK_TOP + 2.9, DECK_FRONT_Z), BULB_COLORS[3], true)
+
+-- ==========================================
+-- NASCIMENTO DO MONSTRO NO TERRACO (0.9.4): o monstro
+-- nasce no MEIO do deck, em cima de um CIRCULO
+-- VULCANICO de invocacao: um disco de pedra vulcanica
+-- escura RENTE ao piso do deck, com rachaduras de lava
+-- vermelha neon (contida, sem exagero) e um anel de
+-- pedrinhas escuras com brilho vermelho em volta.
+-- Clima de ritual/summon para a revelacao da roleta.
+-- TUDO decorativo: sem colisao e sem toque, para nao
+-- atrapalhar o monstro andando ao sair do circulo.
+-- MONSTER_SPAWN e o ponto que o teleporte inicial da
+-- rodada usa para o monstro (ver o comeco da rodada).
+-- Os inocentes NAO usam este ponto: eles continuam nos
+-- spawns normais no chao (arenaPositions), longe daqui.
+-- ==========================================
+local MONSTER_SPAWN = Vector3.new(0, DECK_TOP + 4, -82)
+
+-- Disco vulcanico achatado sobre o piso do deck.
+local volcanoDisc = part("CirculoVulcanico", Vector3.new(0.4, 15, 15),
+	Vector3.new(0, DECK_TOP + 0.2, -82),
+	Color3.fromRGB(26, 20, 24), Enum.Material.Basalt,
+	Enum.PartType.Cylinder)
+volcanoDisc.CFrame = CFrame.new(0, DECK_TOP + 0.2, -82)
+	* CFrame.Angles(0, 0, math.rad(90))
+volcanoDisc.CanCollide = false
+volcanoDisc.CanTouch = false
+-- Um brilho vermelho contido no centro do circulo.
+local volcanoLight = Instance.new("PointLight")
+volcanoLight.Color = Color3.fromRGB(255, 84, 48)
+volcanoLight.Brightness = 1.1
+volcanoLight.Range = 17
+volcanoLight.Parent = volcanoDisc
+
+-- Rachaduras de lava: tirinhas finas de neon vermelho/
+-- laranja saindo do centro para as bordas do disco.
+for i, crack in ipairs({
+	{ 4.6, 0.8, 20 }, { 5.4, 0.7, 95 }, { 4.2, 0.9, 160 },
+	{ 5.8, 0.7, 225 }, { 4.8, 0.8, 290 }, { 5.2, 0.7, 335 },
+}) do
+	local length, width, angle = crack[1], crack[2], math.rad(crack[3])
+	local offset = (length / 2) + 0.7
+	local cx = math.cos(angle) * offset
+	local cz = -82 + math.sin(angle) * offset
+	local lava = part("LavaCirculo", Vector3.new(length, 0.14, width),
+		Vector3.new(cx, DECK_TOP + 0.32, cz),
+		if i % 2 == 0 then Color3.fromRGB(255, 96, 44)
+		else Color3.fromRGB(224, 52, 34),
+		Enum.Material.Neon)
+	lava.CFrame = CFrame.new(cx, DECK_TOP + 0.32, cz)
+		* CFrame.Angles(0, -angle, 0)
+	lava.CanCollide = false
+	lava.CanTouch = false
+end
+
+-- Anel de pedras vulcanicas em volta do disco, com uma
+-- luzinha vermelha falhando entre algumas delas.
+for i = 1, 10 do
+	local angle = math.rad((i - 1) * 36 + 12)
+	local rx = math.cos(angle) * 8.6
+	local rz = -82 + math.sin(angle) * 8.6
+	local rockH = 0.8 + (i % 3) * 0.25
+	local rock = part("PedraVulcanica", Vector3.new(1.5, rockH, 1.3),
+		Vector3.new(rx, DECK_TOP + rockH / 2 - 0.1, rz),
+		Color3.fromRGB(34, 28, 32), Enum.Material.Basalt)
+	rock.CFrame = CFrame.new(rx, DECK_TOP + rockH / 2 - 0.1, rz)
+		* CFrame.Angles(0, angle, math.rad((i % 2 == 0) and 8 or -8))
+	rock.CanCollide = false
+	rock.CanTouch = false
+	if i % 3 == 1 then
+		bulb(Vector3.new(math.cos(angle) * 7.6, DECK_TOP + 0.55,
+			-82 + math.sin(angle) * 7.6),
+			Color3.fromRGB(255, 70, 40), true)
+	end
+end
 
 -- Pinheiros sombrios nos cantos e arvores secas com enfeites.
 for _, pos in ipairs({ {-88,-88}, {-88,88}, {88,-88}, {88,88} }) do
@@ -5493,7 +5586,17 @@ while true do
 			tacklingUntil[player] = nil
 			tackleGraceUntil[player] = nil
 
-			teleport(player, arenaPositions[((i - 1) % #arenaPositions) + 1])
+			-- Nascimento (0.9.4): o MONSTRO nasce no
+			-- MEIO DO TERRACO, em cima do circulo
+			-- vulcanico (MONSTER_SPAWN). Os inocentes
+			-- continuam nos spawns normais no chao,
+			-- longe do terraco.
+			if player == monster then
+				teleport(player, MONSTER_SPAWN)
+			else
+				teleport(player,
+					arenaPositions[((i - 1) % #arenaPositions) + 1])
+			end
 			applyHealth(player)
 			applySpeed(player)
 		end

@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - PODERES (cliente)
--- VERSAO 0.9.3
+-- VERSAO 0.9.4
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Direcao de arte: TERROR de verdade, interface limpa e
@@ -30,13 +30,13 @@
 -- jogador ve o destaque.
 --
 -- Novidades da 0.9 neste arquivo (Junior e o filho):
--- * CAMERA EM PRIMEIRA PESSOA durante a partida, para o
---   terror ficar mais realista: quem esta jogando (monstro
---   ou inocente) fica travado em primeira pessoa. No LOBBY
---   a camera fica LIVRE (terceira pessoa), porque la o
---   jogador mexe nos paineis, ve a propria skin e assiste
---   aos outros. O botao ESPELHO (visao traseira) e o modo
---   ASSISTIR continuam funcionando do mesmo jeito.
+-- * CAMERA: na 0.9 ela era travada em PRIMEIRA PESSOA na
+--   partida. Na 0.9.4, depois do teste, Junior decidiu
+--   voltar para a TERCEIRA PESSOA EM TUDO (lobby e
+--   partida): a primeira pessoa ficou ruim de jogar.
+--   Detalhes na secao da camera, mais abaixo neste arquivo.
+--   O botao ESPELHO (visao traseira) e o modo ASSISTIR
+--   continuam funcionando do mesmo jeito.
 -- * TENSAO POR PROXIMIDADE: quando o assassino chega
 --   perto, o inocente sente o coracao acelerar: som de
 --   tensao/coracao (se tiver audio configurado, ver a
@@ -484,38 +484,27 @@ player:GetAttributeChangedSignal("SkinVitima"):Connect(refreshButtons)
 refreshButtons()
 
 -- ==========================================
--- CAMERA EM PRIMEIRA PESSOA NA PARTIDA (0.9)
--- Escolha documentada no PROJETO.md: primeira pessoa
--- OBRIGATORIA para quem esta jogando a partida (monstro
--- e inocentes), porque deixa o terror mais realista.
--- No LOBBY a camera fica LIVRE (terceira pessoa): la o
--- jogador precisa ver o proprio personagem (skin,
--- mochila), mexer no LOJA e usar o modo
--- ASSISTIR, que tem camera de espectador propria.
--- Em primeira pessoa o Roblox ja esconde o corpo do
--- proprio jogador (cabeca, skin e mochila nao tampam a
--- tela), entao nada atrapalha a visao. O botao ESPELHO
--- (visao traseira das mochilas) continua funcionando:
--- ele usa camera Scriptable por cima e, ao desligar,
--- volta para a primeira pessoa sozinho.
+-- CAMERA EM TERCEIRA PESSOA EM TUDO (0.9.4)
+-- Decisao de Junior depois do teste: a PRIMEIRA PESSOA
+-- da 0.9 (LockFirstPerson na partida, zoom travado em
+-- 0,5) ficou RUIM de jogar, entao foi DESFEITA. Agora
+-- vale o comportamento PADRAO do Roblox em todo lugar
+-- (lobby E partida): CameraMode Classic e zoom liberado
+-- nos limites normais (minimo e maximo padrao do Roblox,
+-- 0,5 e 400), sem trava nenhuma. Esta funcao existe so
+-- para GARANTIR esse estado: se alguma versao antiga
+-- deixou a camera travada, ela destrava na hora.
+-- O botao ESPELHO (visao traseira das mochilas) e o
+-- modo ASSISTIR usam camera propria (Scriptable/Custom)
+-- e, ao desligar, devolvem a camera para o Humanoid --
+-- ou seja, voltam sozinhos para esta terceira pessoa
+-- normal. A TENSAO por proximidade (vinheta) continua
+-- valendo igual em terceira pessoa.
 -- ==========================================
-local originalZoomMin = player.CameraMinZoomDistance
-local originalZoomMax = player.CameraMaxZoomDistance
-
 local function refreshCameraMode()
-	local inMatch = player:GetAttribute("EmPartida") == true
-		and player:GetAttribute("Estado") ~= "ELIMINADO"
-		and (myRole() == "MONSTRO" or myRole() == "FUGITIVO")
-	if inMatch then
-		player.CameraMode = Enum.CameraMode.LockFirstPerson
-		player.CameraMinZoomDistance = 0.5
-		player.CameraMaxZoomDistance = 0.5
-	else
-		-- Lobby, eliminado ou assistindo: camera livre.
-		player.CameraMode = Enum.CameraMode.Classic
-		player.CameraMinZoomDistance = originalZoomMin
-		player.CameraMaxZoomDistance = originalZoomMax
-	end
+	player.CameraMode = Enum.CameraMode.Classic
+	player.CameraMinZoomDistance = 0.5
+	player.CameraMaxZoomDistance = 400
 end
 
 player:GetAttributeChangedSignal("EmPartida"):Connect(refreshCameraMode)

@@ -316,3 +316,20 @@ Tudo novo é **apoiado no chão** e foi posicionado com folga dos spawns (~8 stu
 - O corrimão das escadas é uma barra inclinada calculada pelo ângulo da escada (sobe 9 em 18 de fundo, ~26,6°); se no Studio ela parecer deslocada, é ajuste fino de posição/ângulo, sem impacto na jogabilidade.
 - Quem está no terraço continua alcançável pelo poder de visão do assassino e pelos especiais normalmente; o terraço não tem regra própria, é só terreno elevado.
 - Sintaxe conferida com `luau-compile --only-parse` em todos os arquivos .luau.
+
+## Versão 0.9.4 construída localmente em 05/12/2026 (terceira pessoa + monstro nasce no terraço, feedback do teste do filho)
+
+Dois ajustes de teste, sem mexer em nenhuma outra mecânica da 0.9.3:
+
+### Terceira pessoa em tudo (a primeira pessoa foi desfeita)
+- **Decisão de Junior após o teste:** a câmera em **primeira pessoa na partida ficou ruim de jogar**. A trava colocada na 0.9 (`LockFirstPerson` + zoom travado em 0,5 no cliente `Poderes.client.luau`, função `refreshCameraMode`) foi **removida**.
+- Agora **lobby e partida** usam o comportamento **padrão do Roblox**: `CameraMode = Classic`, zoom liberado nos limites normais (mínimo 0,5, máximo 400), sem trava em nenhum momento. A `refreshCameraMode` ficou só como garantia: ela reaplica esse estado padrão ao entrar/sair da partida, ao trocar de papel/estado e ao renascer, para nenhum resíduo de versão antiga deixar a câmera presa.
+- **O que continua funcionando igual:** o botão **ESPELHO** (visão traseira das mochilas) e o modo **Assistir** usam câmera própria (`Scriptable`/`Custom` com assunto no Humanoid de quem está sendo visto) e, ao desligar, **devolvem a câmera normal de terceira pessoa** — esse retorno já era o comportamento deles e não precisou mudar. A **vinheta de tensão por proximidade** continua valendo em terceira pessoa, sem alteração (ela nunca dependeu da câmera).
+- A seção "Primeira pessoa + tensão por proximidade (ainda na 0.9)" deste documento fica como **registro histórico** da 0.9; a parte da câmera **não vale mais** a partir da 0.9.4. Vale a tensão (som contido + vinheta), que continua.
+
+### O monstro nasce no meio do terraço, num círculo vulcânico
+- O ponto de nascimento do monstro mudou: ele **não usa mais os spawns do chão**. No teleporte inicial da rodada, o monstro vai para a constante **`MONSTER_SPAWN = (0, DECK_TOP + 4, -82)`** — o **meio do deck do Terraço da Vila** (o deck vai de x -40 a 40 e z -100 a -64, piso a 9 studs; o centro é (0, -82)). Os **inocentes continuam nascendo nos spawns normais no chão** (`arenaPositions`), todos longe do terraço.
+- **Decoração do ponto (círculo de invocação):** um **disco de pedra vulcânica escura** (Basalt, 15 de diâmetro) **rente ao piso do deck**, com **rachaduras de lava** (tirinhas finas de Neon vermelho/laranja saindo do centro), um **anel de 10 pedras vulcânicas** em volta com **luzinhas vermelhas falhando** entre algumas delas e **uma PointLight vermelha contida** (alcance 17) no centro. Clima de ritual/summon para combinar com a revelação da roleta.
+- **Sem atrapalhar o jogo:** disco, lava, pedras e luzinhas têm **colisão e toque desligados** (o disco é rente ao piso) — o monstro nasce no meio do círculo e sai andando normalmente, inclusive descendo pelas escadas. O gerador 3 continua no terraço em (20, 9, -82), fora do círculo.
+- **Roleta/revelação sem mudança:** os participantes nascem, ficam **congelados** durante a roleta (o monstro congelado em cima do círculo, no terraço) e são liberados juntos quando a contagem começa, como já era.
+- Sintaxe conferida com `luau-compile --only-parse` em todos os arquivos .luau. Não executado no Studio nesta etapa; conferir no teste: câmera livre em terceira pessoa no lobby e na partida (inclusive depois de usar ESPELHO e Assistir), monstro nascendo no centro do terraço sobre o círculo, e a descida dele pelas escadas sem travar.
