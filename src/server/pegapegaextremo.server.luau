@@ -1,7 +1,7 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO
 -- EXTREMO GAME BR SP
--- VERSAO 1.0.7
+-- VERSAO 1.0.8
 -- ServerScriptService
 -- ==========================================
 -- O que mudou na 0.3:
@@ -344,6 +344,29 @@
 --   frente do armario e pode correr -- derrubar
 --   continua sendo so com o ATACAR, sem captura
 --   automatica na abertura. Detalhes no PROJETO.md.
+-- O que mudou na 1.0.8 (teste real da familia em 2
+-- celulares + pedidos do Theo):
+-- * ARVORE DE NATAL DO LOBBY NO CENTRO da praca
+--   (300, 6) e decoracao pesada so nela
+--   (decorateLobbyTree: espiral de luzinhas, bolas
+--   piscando, anel no chao e estrela maior com luz).
+-- * LOBBY SEM CASAS (reversao do Theo): as casinhas
+--   da vila do lobby sairam TODAS; as 4 LOJINHAS
+--   ficam como estavam e ganharam um NPC ATENDENTE
+--   ("CLT") atras do balcao, balancando de leve.
+-- * PAISAGISMO: os pinheiros do sul estavam dentro
+--   da parede das lojinhas MONSTROS/MIRROR e sairam;
+--   as bengalas dos cantos sairam de dentro das
+--   copas dos pinheiros do norte.
+-- * NEVE do lobby DENSA, igual a da arena.
+-- * MUSICA ligada: MusicaLobby e MusicaPartida com
+--   IDs da biblioteca APM do Roblox (tabela em
+--   Shared > Sons; volumes no Sons.client: lobby
+--   0.8, partida 0.5).
+-- * TIMER (auditoria): o status do loop agora fica
+--   no atributo StatusAtual e quem entra recebe ele
+--   direto em ~2s (setupPlayer), sem esperar o
+--   proximo broadcast. Detalhes no PROJETO.md.
 
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
@@ -2007,86 +2030,26 @@ for _, wall in ipairs({
 	-- CanCollide continua TRUE de proposito: e a parede.
 end
 
--- Casinhas escuras da vila atras da cerca (so silhueta e janela).
-local function villageHouse(x, z, yaw)
-	local base = part("CasaVila", Vector3.new(24, 15, 20), Vector3.new(x, 7.5, z),
-		Color3.fromRGB(38, 36, 50), Enum.Material.WoodPlanks)
-	base.CFrame = CFrame.new(x, 7.5, z) * CFrame.Angles(0, math.rad(yaw), 0)
-	local roof = Instance.new("WedgePart")
-	roof.Name = "TelhadoCasa"
-	roof.Size = Vector3.new(20, 9, 27)
-	roof.Anchored = true
-	roof.Color = Color3.fromRGB(30, 28, 42)
-	roof.Material = Enum.Material.Slate
-	roof.TopSurface = Enum.SurfaceType.Smooth
-	roof.BottomSurface = Enum.SurfaceType.Smooth
-	roof.CFrame = CFrame.new(x, 19.5, z)
-		* CFrame.Angles(0, math.rad(yaw + 90), 0)
-	roof.Parent = map
-	for i, offset in ipairs({ -6, 6 }) do
-		local window = part("JanelaCasa", Vector3.new(3.4, 4.4, 0.4),
-			Vector3.new(x, 8, z), Color3.fromRGB(255, 196, 110), Enum.Material.Neon)
-		window.CFrame = CFrame.new(x, 8, z)
-			* CFrame.Angles(0, math.rad(yaw), 0)
-			* CFrame.new(offset, 0, -10.2)
-		window.CanCollide = false
-		-- 1.0: moldura em cruz da janela.
-		for _, cross in ipairs({
-			{ Vector3.new(0.35, 4.4, 0.2), -10.45 },
-			{ Vector3.new(3.4, 0.35, 0.2), -10.45 },
-		}) do
-			local bar = part("MolduraJanelaCasa", cross[1],
-				Vector3.new(x, 8, z), Color3.fromRGB(24, 22, 30),
-				Enum.Material.Wood)
-			bar.CFrame = CFrame.new(x, 8, z)
-				* CFrame.Angles(0, math.rad(yaw), 0)
-				* CFrame.new(offset, 0, cross[2])
-			bar.CanCollide = false
-		end
-		if i == 2 then
-			table.insert(flickerLights,
-				{ Part = window, Color = Color3.fromRGB(255, 196, 110) })
-		end
-	end
-	-- 1.0: porta com macaneta + degrau de pedra + chamine
-	-- com neve (a casa da vila nao tinha nenhum dos tres).
-	local doorCf = CFrame.new(x, 0, z)
-		* CFrame.Angles(0, math.rad(yaw), 0)
-	local door = part("PortaCasa", Vector3.new(4.6, 8, 0.5),
-		Vector3.new(x, 4, z), Color3.fromRGB(52, 38, 26),
-		Enum.Material.WoodPlanks)
-	door.CFrame = doorCf * CFrame.new(0, 4, -10.3)
-	door.CanCollide = false
-	local knob = part("MacanetaCasa", Vector3.new(0.5, 0.5, 0.5),
-		Vector3.new(x, 4, z), Color3.fromRGB(196, 158, 74),
-		Enum.Material.Metal, Enum.PartType.Ball)
-	knob.CFrame = doorCf * CFrame.new(1.6, 4, -10.65)
-	knob.CanCollide = false
-	local step = part("DegrauCasa", Vector3.new(6.4, 0.8, 2.6),
-		Vector3.new(x, 0.4, z), Color3.fromRGB(70, 72, 84),
-		Enum.Material.Slate)
-	step.CFrame = doorCf * CFrame.new(0, 0.4, -11.8)
-	local chimney = part("ChamineCasa", Vector3.new(3, 6.5, 3),
-		Vector3.new(x, 24, z), Color3.fromRGB(74, 56, 56),
-		Enum.Material.Brick)
-	chimney.CFrame = doorCf * CFrame.new(6, 24, 3)
-	local chimneyCap = part("NeveChamine", Vector3.new(3.7, 0.7, 3.7),
-		Vector3.new(x, 27.5, z), SNOW, Enum.Material.Snow)
-	chimneyCap.CFrame = doorCf * CFrame.new(6, 27.5, 3)
-	chimneyCap.CanCollide = false
-end
+-- 1.0.8 (item 2 NOVO, REVERSAO do Theo): as casinhas
+-- da vila do lobby SAIRAM TODAS -- as de fora do mapa
+-- (atras da cerca) e qualquer uma de dentro. O Theo
+-- preferiu a praca limpa so com as LOJINHAS (que ja
+-- tinham letreiro e balcao) e pediu gente trabalhando
+-- nelas: os NPCs atendentes estao na funcao booth.
+-- As casas da ARENA nao mudaram: la elas fazem parte
+-- do gameplay (esconderijo e rotas).
 
-villageHouse(258, -88, 0)
-villageHouse(342, -88, 0)
-villageHouse(212, -30, 90)
-villageHouse(388, -30, -90)
-villageHouse(212, 42, 90)
-villageHouse(388, 42, -90)
-
--- ARVORE DE NATAL GIGANTE TORTA, no fundo da praca.
+-- ARVORE DE NATAL GIGANTE TORTA.
 -- Cada camada desvia um pouco para o lado: arvore cansada,
 -- ameacadora, com luzes falhando e estrela torta no topo.
-local treeX, treeZ = 300, -38
+-- 1.0.8 (item 1, pedido do Theo): a arvore SAIU do fundo
+-- da praca e foi para o CENTRO dela (300, 6) -- bem no
+-- meio do cruzamento dos caminhos, sobre a praca de
+-- pedra, de frente para quem nasce no spawn (300, 22).
+-- E ganhou a decoracao extra da decorateLobbyTree
+-- (logo abaixo): o Theo quer "a arvore mais bonita do
+-- Roblox".
+local treeX, treeZ = 300, 6
 -- 1.0 (QUALIDADE GRAFICA): a arvore gigante tambem era
 -- feita de BOLAS empilhadas. Agora: tronco mais grosso
 -- com RAIZES saindo da base + 5 CAMADAS DE GALHOS em
@@ -2103,12 +2066,102 @@ local treeX, treeZ = 300, -38
 -- e uma COPIA desta, feita pela mesma funcao.
 buildGiantTree(treeX, treeZ, false)
 
+-- ==========================================
+-- DECORACAO EXTRA DA ARVORE DO LOBBY (1.0.8, item 1)
+-- So o LOBBY recebe esta funcao (a da arena continua
+-- a arvore padrao da buildGiantTree, sem custo extra):
+-- * GUIRLANDA em espiral subindo pela copa (3 voltas),
+--   seguindo a inclinacao torta das camadas;
+-- * BOLAS grandes em espiral defasada, metade piscando;
+-- * ANEL de luzinhas no chao em volta do tronco;
+-- * ESTRELA MAIOR no topo: duas placas Neon giradas a
+--   45 graus uma da outra (silhueta de estrela de 8
+--   pontas) por cima da estrela original, piscando pelo
+--   loop das luzinhas + UMA PointLight nova.
+-- Pisca-pisca de verdade: as pecas entram na lista
+-- flickerLights, a mesma do PiscaPisca das luzinhas --
+-- o loop que ja existe acende/apaga elas sem parar.
+-- Performance: ~80 pecas Neon a mais, SEM colisao, e
+-- uma unica luz real nova (a da estrela maior).
+-- ==========================================
+local function decorateLobbyTree(cx, cz)
+	-- Guirlanda em espiral (luzinhas comuns da vila).
+	for i = 0, 35 do
+		local t = i / 35
+		local y = 13 + t * 30
+		local leanX = math.clamp((y - 12) / 30, 0, 1) * 6.4
+		local radius = 16.2 - t * 11.4
+		local ang = t * math.pi * 2 * 3 + 0.6
+		bulb(Vector3.new(cx + leanX + math.cos(ang) * radius, y,
+			cz + math.sin(ang) * radius),
+			BULB_COLORS[(i % #BULB_COLORS) + 1], i % 3 == 0)
+	end
+	-- Bolas grandes em espiral, defasadas da guirlanda.
+	for i = 0, 27 do
+		local t = i / 27
+		local y = 12 + t * 30
+		local leanX = math.clamp((y - 12) / 30, 0, 1) * 6.4
+		local radius = 17 - t * 11.6
+		local ang = t * math.pi * 2 * 2.5 + 2.4
+		local cor = BULB_COLORS[(i % #BULB_COLORS) + 1]
+		local ball = part("BolaArvore", Vector3.new(1.25, 1.25, 1.25),
+			Vector3.new(cx + leanX + math.cos(ang) * radius, y,
+				cz + math.sin(ang) * radius),
+			cor, Enum.Material.Neon, Enum.PartType.Ball)
+		ball.CanCollide = false
+		ball.CanTouch = false
+		if i % 2 == 0 then
+			table.insert(flickerLights, { Part = ball, Color = cor })
+		end
+	end
+	-- Anel de luzinhas no chao, em volta do tronco.
+	for i = 0, 13 do
+		local ang = (i / 14) * math.pi * 2
+		bulb(Vector3.new(cx + math.cos(ang) * 11, 0.7,
+			cz + math.sin(ang) * 11),
+			BULB_COLORS[(i % #BULB_COLORS) + 1], i % 3 == 0)
+	end
+	-- Estrela maior: duas placas giradas (24 e 69 graus)
+	-- no mesmo centro da estrela original (que fica por
+	-- baixo, como camada do brilho).
+	local starCenter = Vector3.new(cx + 7.4, 50.6, cz)
+	local starA = part("EstrelaMaiorArvore",
+		Vector3.new(7.2, 7.2, 0.9), starCenter,
+		Color3.fromRGB(255, 214, 120), Enum.Material.Neon)
+	starA.CFrame = CFrame.new(starCenter)
+		* CFrame.Angles(0, 0, math.rad(24))
+	starA.CanCollide = false
+	starA.CanTouch = false
+	local starB = part("EstrelaMaiorArvore",
+		Vector3.new(7.2, 7.2, 0.9), starCenter,
+		Color3.fromRGB(255, 196, 90), Enum.Material.Neon)
+	starB.CFrame = CFrame.new(starCenter)
+		* CFrame.Angles(0, 0, math.rad(69))
+	starB.CanCollide = false
+	starB.CanTouch = false
+	table.insert(flickerLights, { Part = starA,
+		Color = Color3.fromRGB(255, 214, 120) })
+	table.insert(flickerLights, { Part = starB,
+		Color = Color3.fromRGB(255, 196, 90) })
+	local starLight = Instance.new("PointLight")
+	starLight.Color = Color3.fromRGB(255, 190, 130)
+	starLight.Brightness = 1.6
+	starLight.Range = 55
+	starLight.Parent = starA
+end
+decorateLobbyTree(treeX, treeZ)
+
 -- Presentes estranhos em volta da arvore.
-giftBox(284, -24, 6, Color3.fromRGB(88, 44, 52), 12)
-giftBox(317, -22, 5, Color3.fromRGB(34, 62, 52), -16)
-giftBox(292, -18, 4, Color3.fromRGB(52, 44, 84), 26)
-giftBox(310, -52, 5.5, Color3.fromRGB(96, 58, 34), 8)
-giftBox(282, -50, 4.5, Color3.fromRGB(40, 70, 78), -22)
+-- 1.0.8: reposicionados junto com a arvore (agora no
+-- CENTRO da praca) e com 3 presentes novos na base.
+giftBox(284, 20, 6, Color3.fromRGB(88, 44, 52), 12)
+giftBox(317, 22, 5, Color3.fromRGB(34, 62, 52), -16)
+giftBox(292, 26, 4, Color3.fromRGB(52, 44, 84), 26)
+giftBox(310, -8, 5.5, Color3.fromRGB(96, 58, 34), 8)
+giftBox(282, -6, 4.5, Color3.fromRGB(40, 70, 78), -22)
+giftBox(288, -14, 4, Color3.fromRGB(120, 44, 60), -8)
+giftBox(314, 14, 3.6, Color3.fromRGB(44, 84, 110), 18)
+giftBox(296, 30, 3.2, Color3.fromRGB(140, 108, 40), 40)
 
 -- Treno quebrado a leste da praca: patins, ripas tortas e saco.
 local sledX, sledZ = 338, 34
@@ -2186,10 +2239,17 @@ for _, side in ipairs({ -1, 1 }) do
 end
 
 -- Pinheiros e arvores secas espalhados pela praca.
+-- 1.0.8 (item 7, paisagismo do Theo: "arvore plantada
+-- dentro de casa no canto"): os dois pinheiros do SUL
+-- (246, 58) e (356, 58) estavam PLANTADOS DENTRO da
+-- parede lateral das lojinhas MONSTROS e MIRROR
+-- BACKPACK (a parede lateral fica em z = 57..59 e os
+-- troncos estavam em z = 58, no meio dela). SAIRAM:
+-- os cantos do sul ficam limpos, so com o portao, as
+-- placas e as bengalas. Os pinheiros do norte e as
+-- arvores secas nao encostam em nada e ficam.
 pineTree(248, -56, 0.95, true)
 pineTree(354, -56, 0.95, true)
-pineTree(246, 58, 0.8, false)
-pineTree(356, 58, 0.8, false)
 deadTree(276, -60)
 deadTree(328, -60)
 
@@ -2208,6 +2268,10 @@ lampPost(300, 52, true)
 -- Barraca/area sinalizada: parede de madeira, telhadinho com
 -- neve, balcao, letreiro grande e guirlanda. A placa aponta
 -- para o centro da praca (yaw diz para onde ela olha).
+-- 1.0.8: boothNPCs guarda as pecas dos NPCs atendentes
+-- (um por lojinha, montados dentro da booth) para o loop
+-- de balanco que vem depois das 4 chamadas.
+local boothNPCs = {}
 local function booth(x, z, yaw, title, subtitle, accent)
 	local cf = CFrame.new(x, 0, z) * CFrame.Angles(0, math.rad(yaw), 0)
 	local function localPart(name, size, offset, color, material)
@@ -2255,6 +2319,77 @@ local function booth(x, z, yaw, title, subtitle, accent)
 	local lightFrom = (cf * CFrame.new(-15, 17.2, -8.6)).Position
 	local lightTo = (cf * CFrame.new(15, 17.2, -8.6)).Position
 	stringLights(lightFrom, lightTo, 13, 1.5)
+
+	-- ==========================================
+	-- NPC ATENDENTE da lojinha (1.0.8, item 2 NOVO --
+	-- pedido do Theo: "uns CLTs" trabalhando). Um
+	-- funcionario de pecas (mesmo estilo dos bonecos
+	-- de treino) ATRAS do balcao (balcao em z local
+	-- -5,5; ele fica em -2,2, de frente para a praca),
+	-- com camisa na cor da loja, bone e a plaquinha
+	-- ATENDENTE sobre a cabeca. So decoracao: nenhuma
+	-- peca colide nem toca, ninguem conversa com ele
+	-- e ele nao vende nada -- quem vende e o painel
+	-- da LOJA, como sempre. O balanco de leve dele
+	-- roda no loop unico depois das 4 lojinhas (a
+	-- lista boothNPCs guarda as pecas e a CFrame base
+	-- de cada um).
+	-- ==========================================
+	local shirt = if title == "LOJA"
+			then Color3.fromRGB(216, 144, 60)
+		elseif title == "MISSOES"
+			then Color3.fromRGB(96, 186, 120)
+		elseif title == "MONSTROS"
+			then Color3.fromRGB(176, 116, 224)
+		else Color3.fromRGB(110, 190, 230)
+	local npcParts = {}
+	local function npcPart(name, size, offset, color, material)
+		local p = localPart(name, size, offset, color, material)
+		p.CanCollide = false
+		p.CanTouch = false
+		npcParts[#npcParts + 1] = { Part = p, Base = p.CFrame }
+		return p
+	end
+	local pants = Color3.fromRGB(40, 40, 52)
+	local skinTone = Color3.fromRGB(240, 205, 160)
+	for _, side in ipairs({ -1, 1 }) do
+		npcPart("NPCPerna", Vector3.new(0.58, 2, 0.58),
+			Vector3.new(side * 0.32, 1, -2.2), pants,
+			Enum.Material.SmoothPlastic)
+		npcPart("NPCBraco", Vector3.new(0.55, 2, 0.55),
+			Vector3.new(side * 1.3, 3, -2.2), shirt,
+			Enum.Material.SmoothPlastic)
+	end
+	npcPart("NPCTorso", Vector3.new(2, 2, 1),
+		Vector3.new(0, 3, -2.2), shirt, Enum.Material.SmoothPlastic)
+	local npcHead = npcPart("NPCCabeca", Vector3.new(1.3, 1.3, 1.3),
+		Vector3.new(0, 4.65, -2.2), skinTone,
+		Enum.Material.SmoothPlastic)
+	npcPart("NPCRosto", Vector3.new(0.95, 0.6, 0.1),
+		Vector3.new(0, 4.6, -2.92), Color3.fromRGB(40, 36, 40),
+		Enum.Material.SmoothPlastic)
+	npcPart("NPCBoneAba", Vector3.new(1.8, 0.28, 1.8),
+		Vector3.new(0, 5.42, -2.2), shirt, Enum.Material.SmoothPlastic)
+	npcPart("NPCBoneTopo", Vector3.new(1.2, 0.5, 1.2),
+		Vector3.new(0, 5.75, -2.2), shirt, Enum.Material.SmoothPlastic)
+	-- Plaquinha da funcao sobre a cabeca (o mesmo
+	-- BillboardGui dos bonecos de treino).
+	local npcGui = Instance.new("BillboardGui")
+	npcGui.Name = "NomeNPC"
+	npcGui.Size = UDim2.new(0, 150, 0, 40)
+	npcGui.StudsOffset = Vector3.new(0, 2.6, 0)
+	npcGui.AlwaysOnTop = true
+	npcGui.Parent = npcHead
+	local npcLabel = Instance.new("TextLabel")
+	npcLabel.Size = UDim2.fromScale(1, 1)
+	npcLabel.BackgroundTransparency = 1
+	npcLabel.Text = "ATENDENTE"
+	npcLabel.TextColor3 = Color3.fromRGB(255, 226, 150)
+	npcLabel.TextStrokeTransparency = 0.35
+	npcLabel.Font = Enum.Font.GothamBlack
+	npcLabel.TextScaled = true
+	npcLabel.Parent = npcGui
+	boothNPCs[#boothNPCs + 1] = { Parts = npcParts, Phase = (x + z) % 6 }
 	return cf
 end
 
@@ -2263,6 +2398,27 @@ booth(248, -16, -90, "LOJA", "SKINS E ITENS", Color3.fromRGB(52, 34, 26))
 booth(352, -16, 90, "MISSOES", "GANHE MOEDAS", Color3.fromRGB(26, 44, 34))
 booth(248, 44, -90, "MONSTROS", "ESCOLHA NO LOBBY", Color3.fromRGB(44, 28, 48))
 booth(352, 44, 90, "MIRROR BACKPACK", "ITEM LENDARIO", Color3.fromRGB(24, 44, 52))
+
+-- Balanco de leve dos NPCs atendentes (1.0.8): um loop
+-- so para os 4, subindo/descendo cada pecinha ~0,07
+-- stud em onda senoidal, cada lojinha numa fase. As
+-- pecas sao ancoradas e sem colisao: e so o "respirar"
+-- de quem esta trabalhando atras do balcao.
+task.spawn(function()
+	while true do
+		task.wait(0.12)
+		local t = os.clock()
+		for _, npc in ipairs(boothNPCs) do
+			local off = math.sin(t * 2.2 + npc.Phase) * 0.07
+			for _, rec in ipairs(npc.Parts) do
+				if rec.Part.Parent then
+					rec.Part.CFrame = rec.Base
+						* CFrame.new(0, off, 0)
+				end
+			end
+		end
+	end
+end)
 
 -- Vitrines simples nas barracas: presentes na loja, espelho
 -- brilhante na Mirror Backpack (so visual, sem compra ainda).
@@ -2349,19 +2505,29 @@ task.spawn(function()
 	end
 end)
 
-snowfall(Vector3.new(300, 55, 0), 135)
+-- 1.0.8 (item 3): a neve do LOBBY agora e DENSA, igual
+-- a da arena (Rate 170, floco 0.9) -- no teste real a
+-- familia NAO viu neve caindo no lobby no celular,
+-- porque a chamada daqui usava a taxa fraca (95).
+snowfall(Vector3.new(300, 55, 0), 135, true)
 
 -- Doces decorativos do LOBBY (0.9.1): bengalas gigantes
 -- nos quatro cantos da praca, medias flanqueando a
 -- arvore gigante e as barracas.
 -- Fora dos caminhos em cruz (x=300 e z=6), do spawn
 -- (300, 22) e da frente das barracas. Tudo sem colisao.
-candyCane(240, -58, 13, 35)
-candyCane(360, -58, 13, -35)
-candyCane(240, 58, 13, 145)
-candyCane(360, 58, 13, -145)
-candyCane(282, -46, 8, 15)
-candyCane(318, -46, 8, -15)
+-- 1.0.8 (item 7, paisagismo): as bengalas dos cantos
+-- estavam PLANTADAS DENTRO dos pinheiros dos cantos
+-- (as copas alcancam ~9 studs e as bengalas ficavam a
+-- 4-8 studs do tronco). Desceram para o meio das
+-- laterais norte/sul, longe das copas e das lojinhas.
+candyCane(244, -44, 13, 35)
+candyCane(356, -44, 13, -35)
+candyCane(236, 40, 13, 145)
+candyCane(364, 40, 13, -145)
+-- 1.0.8: o par medio agora flanqueia a ARVORE CENTRAL.
+candyCane(276, -10, 8, 15)
+candyCane(324, -10, 8, -15)
 candyCane(264, -32, 8, 70)
 candyCane(336, -32, 8, -70)
 candyCane(270, 56, 8, 160)
@@ -5726,6 +5892,27 @@ local function setupPlayer(player)
 		end
 	end)
 
+	-- 1.0.8 (item 5, auditoria do timer): o desenho da
+	-- pilula e o broadcast a cada 1-2s estavam CERTOS --
+	-- mas quem entrava no meio de uma fase sem broadcast
+	-- (roleta girando, abertura, resultado) ficava sem
+	-- tempo nenhum na tela ate a fase virar, e quem esta
+	-- na AREA DE TESTE nao recebe broadcast por desenho
+	-- (era a provavel combinacao do teste real: um no
+	-- teste = sem contagem para ele e sem elegibilidade
+	-- para a rodada comecar). Garantia nova: 2s depois
+	-- de entrar, o jogador recebe DIRETO o status atual
+	-- do loop (o atributo StatusAtual), sem depender do
+	-- proximo broadcast.
+	task.delay(2, function()
+		if player.Parent ~= Players then return end
+		if player:GetAttribute("EmTeste") == true then return end
+		local atual = game:GetAttribute("StatusAtual")
+		if type(atual) == "string" and atual ~= "" then
+			showStatus(player, atual)
+		end
+	end)
+
 	player.CharacterAdded:Connect(function(character)
 		local root = character:WaitForChild("HumanoidRootPart", 10)
 		if not root then return end
@@ -8932,7 +9119,14 @@ while true do
 		-- status e a pilula pequena no topo (ver a nota
 		-- na secao da HUD). Titulo grande so volta na
 		-- revelacao/roleta/resultado.
-		broadcast("AGUARDANDO " .. MIN_PLAYERS .. " JOGADORES...")
+		-- 1.0.8 (item 5): o texto tambem fica gravado no
+		-- atributo StatusAtual do jogo -- quem ENTRA no
+		-- meio recebe ele direto no setupPlayer, sem
+		-- esperar o proximo broadcast do loop.
+		local textoEspera = "AGUARDANDO " .. MIN_PLAYERS
+			.. " JOGADORES..."
+		game:SetAttribute("StatusAtual", textoEspera)
+		broadcast(textoEspera)
 		task.wait(2)
 	end
 
@@ -8940,7 +9134,10 @@ while true do
 		-- 1.0.4: contagem regressiva tambem na pilula
 		-- pequena: ela acontece no lobby, com o pessoal
 		-- andando e abrindo loja/inventario.
-		broadcast("PROXIMA RODADA EM " .. seconds .. " SEGUNDOS!")
+		local textoContagem = "PROXIMA RODADA EM " .. seconds
+			.. " SEGUNDOS!"
+		game:SetAttribute("StatusAtual", textoContagem)
+		broadcast(textoContagem)
 		task.wait(1)
 	end
 
@@ -9168,8 +9365,13 @@ while true do
 				break
 			end
 
-			broadcast("TEMPO: " .. seconds .. "s | VIVOS: " .. alive
-				.. " | CAIDOS: " .. down)
+			-- 1.0.8 (item 5): idem, o tempo da partida
+			-- tambem fica no StatusAtual para quem entra
+			-- no meio da rodada ja ver o relogio.
+			local textoTempo = "TEMPO: " .. seconds .. "s | VIVOS: "
+				.. alive .. " | CAIDOS: " .. down
+			game:SetAttribute("StatusAtual", textoTempo)
+			broadcast(textoTempo)
 			-- Cada segundo vivo conta para a missao de sobreviver.
 			for player in pairs(participants) do
 				if roles[player] == "FUGITIVO"

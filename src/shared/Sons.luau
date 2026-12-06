@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - CONFIGURACAO DE SONS
--- VERSAO 1.0.5
+-- VERSAO 1.0.8
 -- ReplicatedStorage > Shared (src/shared/Sons.luau)
 -- ==========================================
 -- ESTA E A TABELA UNICA DE SONS DO JOGO (CONFIG_SONS).
@@ -20,11 +20,13 @@
 --   e um som 3D no personagem do assassino (legado da
 --   0.9.1) e continua independente.
 --
--- COMO ESTA AGORA (1.0): TODOS os IDs estao VAZIOS.
--- O sistema inteiro esta ligado e testavel, mas o jogo
--- roda SILENCIOSO e sem nenhum erro: ID vazio = o som
--- simplesmente nao e criado. NAO inventamos nenhum ID:
--- ID errado pode nao tocar nada ou tocar outra coisa.
+-- COMO ESTA AGORA (1.0.8): as duas MUSICAS ganharam ID
+-- (biblioteca APM publica do Roblox, uso liberado em
+-- experiencias): MusicaLobby e MusicaPartida. Todos os
+-- EFEITOS continuam VAZIOS de proposito: ID vazio = o
+-- som simplesmente nao e criado e o jogo roda sem
+-- erro. NAO inventamos nenhum ID de efeito: ID errado
+-- pode nao tocar nada ou tocar outra coisa.
 --
 -- PARA LIGAR OS SONS NA PUBLICACAO (Junior):
 -- 1. Abra create.roblox.com > Marketplace de Criadores
@@ -43,8 +45,12 @@
 local CONFIG_SONS = {
 	-- MUSICAS (em loop; o Sons.client troca sozinho
 	-- conforme o jogador esta no lobby ou na partida)
-	MusicaLobby = "", -- busca: "christmas horror ambient loop" (sinos + vento, clima Natal de terror)
-	MusicaPartida = "", -- busca: "horror chase tension loop" (suspense continuo, sem susto alto)
+	-- 1.0.8 (item 4, pedido do Junior: musica PRESENTE
+	-- no lobby, clima de terror): IDs da biblioteca APM
+	-- do Roblox. Volumes: lobby 0.8 e partida 0.5, na
+	-- tabela VOLUMES do Sons.client.
+	MusicaLobby = "1836009626", -- "Halloween Horrors Waltz" (APM): valsa sombria de terror, 1:54, em loop
+	MusicaPartida = "1835337231", -- "Fear Enhancer" (APM): tensao crescente para a partida, em loop
 
 	-- TENSAO POR PROXIMIDADE (loops controlados pelo
 	-- Poderes.client: aceleram/sobem com o assassino perto)

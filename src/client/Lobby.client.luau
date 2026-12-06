@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - LOBBY (cliente)
--- VERSAO 1.0.5
+-- VERSAO 1.0.8
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Este arquivo cuida destas coisas do lobby/partida:
@@ -937,8 +937,13 @@ local function montarBoneco(viewport, id, deCostas)
 	-- de teste nos prints -- luz FRACA e ambiente escuro
 	-- apagavam as cores das pecas. Ambiente bem mais
 	-- claro e luz quente vindo de frente/cima.
-	viewport.Ambient = Color3.fromRGB(208, 208, 224)
-	viewport.LightColor = Color3.fromRGB(255, 244, 224)
+	-- 1.0.8 (item 8): luz um tico mais clara ainda e as
+	-- pecinhas ganharam MATERIAL (vidro no espelho,
+	-- neon nas telinhas/luzes, metal nas pecas duras):
+	-- era tudo plastico fosco, por isso a familia achou
+	-- "tudo quadradao, sem imagem de nada".
+	viewport.Ambient = Color3.fromRGB(230, 230, 240)
+	viewport.LightColor = Color3.fromRGB(255, 248, 235)
 	viewport.LightDirection = Vector3.new(-0.5, -0.9, -0.85)
 	local world = Instance.new("WorldModel")
 	world.Parent = viewport
@@ -947,12 +952,13 @@ local function montarBoneco(viewport, id, deCostas)
 			Color3.fromRGB(240, 205, 160) }
 	local camisa, calca, pele = cores[1], cores[2], cores[3]
 	local escala = if id == "OgroSombrio" then 1.22 else 1
-	local function pecinha(nome, size, pos, cor, forma, rotacao)
+	local function pecinha(nome, size, pos, cor, forma, rotacao, material)
 		local part = Instance.new("Part")
 		part.Name = nome
 		part.Size = size * escala
 		part.Color = cor
 		part.Anchored = true
+		if material then part.Material = material end
 		if forma then part.Shape = forma end
 		-- Cilindros nascem com o comprimento no eixo X:
 		-- quem precisa de disco deitado ou olhando para
@@ -1018,9 +1024,14 @@ local function montarBoneco(viewport, id, deCostas)
 				Vector3.new(x, 2.8, 0), Color3.fromRGB(216, 172, 60))
 		end
 		pecinha("EspadaE", Vector3.new(0.1, 1.9, 0.3),
-			Vector3.new(-1.62, -0.4, 0), Color3.fromRGB(64, 255, 130))
+			Vector3.new(-1.62, -0.4, 0), Color3.fromRGB(64, 255, 130),
+			nil, nil, Enum.Material.Neon)
 		pecinha("EspadaD", Vector3.new(0.1, 1.9, 0.3),
-			Vector3.new(1.62, -0.4, 0), Color3.fromRGB(64, 255, 130))
+			Vector3.new(1.62, -0.4, 0), Color3.fromRGB(64, 255, 130),
+			nil, nil, Enum.Material.Neon)
+		pecinha("CoroaMat", Vector3.new(1.44, 0.1, 1.44),
+			Vector3.new(0, 2.28, 0), Color3.fromRGB(216, 172, 60),
+			nil, nil, Enum.Material.Metal)
 	elseif id == "InclusaoTEA" then
 		pecinha("FoneE", Vector3.new(0.3, 0.9, 0.9),
 			Vector3.new(-0.78, 1.65, 0), Color3.fromRGB(30, 140, 150))
@@ -1069,7 +1080,7 @@ local function montarBoneco(viewport, id, deCostas)
 			Vector3.new(1.05, 0.35, -0.6), Color3.fromRGB(245, 245, 248))
 		pecinha("Aureola", Vector3.new(0.1, 1.0, 1.0),
 			Vector3.new(0, 2.75, 0), Color3.fromRGB(255, 205, 80),
-			Enum.PartType.Cylinder, GIRO_DEITADO)
+			Enum.PartType.Cylinder, GIRO_DEITADO, Enum.Material.Neon)
 	elseif id == "Pirata" then
 		pecinha("ChapeuAba", Vector3.new(0.14, 1.9, 1.9),
 			Vector3.new(0, 2.34, 0), Color3.fromRGB(30, 26, 30),
@@ -1085,9 +1096,11 @@ local function montarBoneco(viewport, id, deCostas)
 			Vector3.new(0, 0.1, -0.8), Color3.fromRGB(238, 240, 244))
 	elseif id == "NinjaNeon" then
 		pecinha("FaixaBracoE", Vector3.new(0.7, 0.3, 0.7),
-			Vector3.new(-1.3, 0.3, 0), Color3.fromRGB(80, 255, 140))
+			Vector3.new(-1.3, 0.3, 0), Color3.fromRGB(80, 255, 140),
+			nil, nil, Enum.Material.Neon)
 		pecinha("FaixaBracoD", Vector3.new(0.7, 0.3, 0.7),
-			Vector3.new(1.3, 0.3, 0), Color3.fromRGB(80, 255, 140))
+			Vector3.new(1.3, 0.3, 0), Color3.fromRGB(80, 255, 140),
+			nil, nil, Enum.Material.Neon)
 		pecinha("MascaraNinja", Vector3.new(1.3, 0.6, 0.14),
 			Vector3.new(0, 1.35, 0.66), Color3.fromRGB(16, 16, 22))
 	elseif id == "GuardiaoBranco" then
@@ -1096,26 +1109,72 @@ local function montarBoneco(viewport, id, deCostas)
 		pecinha("CruzEscudo", Vector3.new(0.1, 1.1, 0.28),
 			Vector3.new(-1.86, -0.1, 0), Color3.fromRGB(255, 196, 64))
 	elseif id == "MochilaCamera" then
+		-- 1.0.8 (item 8): a CAMERA precisa se ler como
+		-- camera: corpo preto, LENTE redonda de vidro com
+		-- anel neon azul e o pontinho vermelho de
+		-- "gravando" -- igual a referencia do CATALOGO.
 		pecinha("Mochila", Vector3.new(1.5, 1.7, 0.5),
-			Vector3.new(0, 0.15, -0.78), Color3.fromRGB(38, 40, 48))
-		pecinha("CameraLente", Vector3.new(0.2, 0.55, 0.55),
-			Vector3.new(0, 0.45, -1.1), Color3.fromRGB(90, 160, 220),
-			Enum.PartType.Cylinder, GIRO_FRENTE)
+			Vector3.new(0, 0.15, -0.78), Color3.fromRGB(30, 30, 38))
+		pecinha("CameraAnel", Vector3.new(0.22, 0.78, 0.78),
+			Vector3.new(0, 0.42, -1.08), Color3.fromRGB(70, 170, 255),
+			Enum.PartType.Cylinder, GIRO_FRENTE, Enum.Material.Neon)
+		pecinha("CameraLente", Vector3.new(0.26, 0.55, 0.55),
+			Vector3.new(0, 0.42, -1.12), Color3.fromRGB(28, 44, 66),
+			Enum.PartType.Cylinder, GIRO_FRENTE, Enum.Material.Glass)
+		pecinha("CameraGravando", Vector3.new(0.16, 0.16, 0.16),
+			Vector3.new(0.48, 0.82, -1.06), Color3.fromRGB(255, 60, 60),
+			Enum.PartType.Ball, nil, Enum.Material.Neon)
+		pecinha("CameraBolso", Vector3.new(1.1, 0.5, 0.1),
+			Vector3.new(0, -0.45, -1.05), Color3.fromRGB(52, 54, 66))
 	elseif id == "MochilaRetrovisor" then
+		-- 1.0.8 (item 8): a TELINHA agora esta ACESA
+		-- (Neon azul-claro) dentro de uma moldura escura
+		-- de metal -- de longe ja se ve que e uma tela.
 		pecinha("Mochila", Vector3.new(1.5, 1.7, 0.5),
-			Vector3.new(0, 0.15, -0.78), Color3.fromRGB(44, 46, 54))
-		pecinha("Telinha", Vector3.new(1.15, 0.95, 0.14),
-			Vector3.new(0, 0.35, -1.08), Color3.fromRGB(120, 200, 240))
+			Vector3.new(0, 0.15, -0.78), Color3.fromRGB(36, 38, 46))
+		pecinha("TelinhaMoldura", Vector3.new(1.3, 1.1, 0.1),
+			Vector3.new(0, 0.35, -1.06), Color3.fromRGB(16, 16, 22),
+			nil, nil, Enum.Material.Metal)
+		pecinha("Telinha", Vector3.new(1.12, 0.92, 0.12),
+			Vector3.new(0, 0.35, -1.1), Color3.fromRGB(130, 215, 255),
+			nil, nil, Enum.Material.Neon)
+		pecinha("TelinhaBrilho", Vector3.new(0.5, 0.16, 0.13),
+			Vector3.new(-0.22, 0.58, -1.1), Color3.fromRGB(225, 248, 255),
+			nil, nil, Enum.Material.Neon)
 	elseif id == "MirrorBranca" then
+		-- 1.0.8 (item 8): a MIRROR BRANCA e a principal
+		-- (foto de referencia: futurista branca, espelho
+		-- GRANDE e neon azul). Espelho de VIDRO de
+		-- verdade, com moldura NEON azul brilhando atras
+		-- dele e alca superior.
 		pecinha("Mochila", Vector3.new(1.7, 2.1, 0.55),
 			Vector3.new(0, 0.15, -0.82), Color3.fromRGB(240, 242, 246))
-		pecinha("Espelho", Vector3.new(1.35, 1.6, 0.12),
-			Vector3.new(0, 0.3, -1.14), Color3.fromRGB(170, 220, 245))
+		pecinha("EspelhoMolduraNeon", Vector3.new(1.56, 1.82, 0.08),
+			Vector3.new(0, 0.3, -1.12), Color3.fromRGB(80, 200, 255),
+			nil, nil, Enum.Material.Neon)
+		local espelhoB = pecinha("Espelho", Vector3.new(1.35, 1.6, 0.1),
+			Vector3.new(0, 0.3, -1.18), Color3.fromRGB(190, 228, 250),
+			nil, nil, Enum.Material.Glass)
+		espelhoB.Transparency = 0.12
+		pecinha("MirrorAlca", Vector3.new(0.9, 0.18, 0.3),
+			Vector3.new(0, 1.32, -0.82), Color3.fromRGB(210, 214, 222),
+			nil, nil, Enum.Material.Metal)
 	elseif id == "MirrorPreta" then
+		-- 1.0.8 (item 8): a variante PRETA ganha o mesmo
+		-- espelho de vidro, com moldura neon ROXA para
+		-- diferenciar da branca na prateleira.
 		pecinha("Mochila", Vector3.new(1.7, 2.1, 0.55),
 			Vector3.new(0, 0.15, -0.82), Color3.fromRGB(22, 22, 28))
-		pecinha("Espelho", Vector3.new(1.35, 1.6, 0.12),
-			Vector3.new(0, 0.3, -1.14), Color3.fromRGB(120, 160, 190))
+		pecinha("EspelhoMolduraNeon", Vector3.new(1.56, 1.82, 0.08),
+			Vector3.new(0, 0.3, -1.12), Color3.fromRGB(160, 110, 255),
+			nil, nil, Enum.Material.Neon)
+		local espelhoP = pecinha("Espelho", Vector3.new(1.35, 1.6, 0.1),
+			Vector3.new(0, 0.3, -1.18), Color3.fromRGB(120, 160, 195),
+			nil, nil, Enum.Material.Glass)
+		espelhoP.Transparency = 0.12
+		pecinha("MirrorAlca", Vector3.new(0.9, 0.18, 0.3),
+			Vector3.new(0, 1.32, -0.82), Color3.fromRGB(40, 40, 50),
+			nil, nil, Enum.Material.Metal)
 	end
 	local camera = Instance.new("Camera")
 	-- 1.0.4 (item 19): camera MAIS PERTO e ANGULADA
@@ -1123,12 +1182,20 @@ local function montarBoneco(viewport, id, deCostas)
 	-- vez dos ~70 padrao): o personagem enche o cartao
 	-- e as pecas/roupas aparecem de verdade, em vez do
 	-- bonequinho longe e achatado dos prints.
-	camera.FieldOfView = 40
+	-- 1.0.8 (item 8): a 1.0.4 enquadrava APERTADO
+	-- demais -- o boneco inteiro mede ~6,3 studs de
+	-- altura (chapeu/coroa a calcanhar) e a conta da
+	-- 1.0.4 mostrava ~6,6: coroa, chapeu do Espantalho
+	-- e pe ficavam raspando/cortando nas bordas do
+	-- cartao. Camera um passo atras (9,8) e FOV 42:
+	-- mostra ~8,1 studs de altura -- o item INTEIRO,
+	-- com folga, e continua enchendo o cartao.
+	camera.FieldOfView = 42
 	camera.CFrame = if deCostas
-		then CFrame.new(Vector3.new(-3.4 * escala, 1.6, -8.4 * escala),
-			Vector3.new(0, 0.1, 0))
-		else CFrame.new(Vector3.new(3.4 * escala, 1.6, 8.4 * escala),
-			Vector3.new(0, 0.1, 0))
+		then CFrame.new(Vector3.new(-3.9 * escala, 1.9, -9.8 * escala),
+			Vector3.new(0, 0, 0))
+		else CFrame.new(Vector3.new(3.9 * escala, 1.9, 9.8 * escala),
+			Vector3.new(0, 0, 0))
 	viewport.CurrentCamera = camera
 	return torso
 end
@@ -1139,7 +1206,10 @@ local function criarPrevia(parent, id, deCostas, tamanho, posicao)
 	viewport.Name = "Previa"
 	viewport.Size = tamanho
 	viewport.Position = posicao
-	viewport.BackgroundColor3 = Color3.fromRGB(31, 29, 44)
+	-- 1.0.8 (item 8): fundo um tom mais claro que o
+	-- cartao, para o boneco DESCOLAR do fundo em vez de
+	-- afundar nele.
+	viewport.BackgroundColor3 = Color3.fromRGB(46, 43, 66)
 	viewport.BorderSizePixel = 0
 	viewport.Parent = parent
 	rounded(viewport, 8)
@@ -2068,17 +2138,37 @@ player:GetAttributeChangedSignal("LoginHojeColetado"):Connect(refreshLoginPanel)
 player:GetAttributeChangedSignal("MochilaCameraDesbloqueada"):Connect(refreshLoginPanel)
 
 -- ==========================================
--- BOTAO AFK (1.0.4, item 18): canto inferior ESQUERDO.
--- Ligado, o jogador NAO entra na proxima partida (fica
--- no lobby assistindo); o servidor respeita o atributo
--- AFK ao montar a lista de participantes. O texto do
--- botao mostra o estado atual.
+-- BOTAO AFK (1.0.4, item 18): Ligado, o jogador NAO
+-- entra na proxima partida (fica no lobby assistindo);
+-- o servidor respeita o atributo AFK ao montar a
+-- lista de participantes. O texto do botao mostra o
+-- estado atual.
+-- 1.0.8 (item 6C, relato do Junior): no CELULAR o
+-- botao "so mostrava DESLIGADO" e nao alternava ao
+-- tocar. O caminho logico estava integro (clique ->
+-- AlternarAFK -> atributo -> texto); o problema era a
+-- ZONA DO TOQUE: ele morava no canto inferior
+-- esquerdo, exatamente onde o celular poe o JOYSTICK
+-- virtual -- o toque caia no joystick e nunca chegava
+-- no botao. Correcoes:
+-- (a) o botao SUBIU para a coluna da esquerda, em
+--     (0, 12, 0, 204): abaixo do botao da roleta
+--     (y 52..108) e do icone do login de Natal
+--     (y 132..188), fora da zona do joystick e longe
+--     dos botoes de baixo (ASSISTIR/LOJA/INVENTARIO);
+-- (b) alem do MouseButton1Click, o clique agora
+--     tambem escuta o evento Activated, que e o sinal
+--     de toque/clique unificado do Roblox (o
+--     MouseButton1Click sozinho e falho em telas de
+--     toque);
+-- (c) ZIndex 10, acima dos vizinhos da coluna.
 -- ==========================================
 local afkButton = Instance.new("TextButton")
 afkButton.Name = "BotaoAFK"
-afkButton.AnchorPoint = Vector2.new(0, 1)
-afkButton.Position = UDim2.new(0, 12, 1, -16)
+afkButton.AnchorPoint = Vector2.new(0, 0)
+afkButton.Position = UDim2.new(0, 12, 0, 204)
 afkButton.Size = UDim2.fromOffset(132, 40)
+afkButton.ZIndex = 10
 afkButton.BackgroundColor3 = Color3.fromRGB(24, 20, 34)
 afkButton.BackgroundTransparency = 0.08
 afkButton.Text = "AFK: DESLIGADO"
@@ -2095,10 +2185,15 @@ local function refreshAfkButton()
 	afkButton.BackgroundColor3 = if ligado
 		then Color3.fromRGB(90, 70, 30) else Color3.fromRGB(24, 20, 34)
 end
-afkButton.MouseButton1Click:Connect(function()
+local function alternarAfk()
 	somLocal("Clique")
 	powerEvent:FireServer("AlternarAFK")
-end)
+end
+afkButton.MouseButton1Click:Connect(alternarAfk)
+-- 1.0.8 (item 6C): Activated = toque no celular E
+-- clique no PC; e o caminho que faltava para o botao
+-- responder no aparelho.
+afkButton.Activated:Connect(alternarAfk)
 player:GetAttributeChangedSignal("AFK"):Connect(refreshAfkButton)
 refreshAfkButton()
 

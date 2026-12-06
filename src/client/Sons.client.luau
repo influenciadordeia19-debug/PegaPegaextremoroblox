@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - SONS E MUSICA (cliente)
--- VERSAO 1.0.5
+-- VERSAO 1.0.8
 -- StarterPlayerScripts (src/client/Sons.client.luau)
 -- ==========================================
 -- Este arquivo e o SISTEMA DE AUDIO do jogo inteiro:
@@ -32,11 +32,11 @@
 --   A tabela de IDs e a MESMA (Shared > Sons).
 --
 -- IDS: ficam na tabela CONFIG_SONS em
--- ReplicatedStorage > Shared > Sons. Na 1.0 TODOS
--- estao VAZIOS de proposito (ver o comentario la):
--- sem ID, nenhum som e criado e o jogo roda
--- silencioso e sem erros. Para ligar, basta colar os
--- IDs na tabela e sincronizar: nenhum codigo muda.
+-- ReplicatedStorage > Shared > Sons. Na 1.0.8 as duas
+-- MUSICAS foram ligadas (APM do Roblox); os EFEITOS
+-- continuam vazios de proposito (ver o comentario
+-- la): sem ID, nenhum som daquele efeito e criado e
+-- o jogo roda sem erros.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -58,12 +58,15 @@ do
 	end
 end
 
--- Volume de cada som (0 a 1). Contido de proposito:
--- publico infantil, nada de susto alto nem som
--- estridente. Musica fica de fundo; efeito e curto.
+-- Volume de cada som (0 a 1). Efeitos contidos de
+-- proposito: publico infantil, nada de susto alto nem
+-- som estridente. MUSICA e a excecao da 1.0.8 (item
+-- 4): o Junior pediu a do lobby PRESENTE e alta
+-- ("barulhenta, terror") -- 0.8 no lobby e 0.5 na
+-- partida (tensao nao precisa gritar o tempo todo).
 local VOLUMES = {
-	MusicaLobby = 0.32,
-	MusicaPartida = 0.3,
+	MusicaLobby = 0.8,
+	MusicaPartida = 0.5,
 	Clique = 0.35,
 	AbrirLoja = 0.4,
 	CompraOk = 0.5,

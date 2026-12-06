@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - PODERES (cliente)
--- VERSAO 1.0.5
+-- VERSAO 1.0.8
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Direcao de arte: TERROR de verdade, interface limpa e
@@ -715,7 +715,14 @@ local function refreshCameraButton()
 		else "📷 CÂMERA: 3ª"
 end
 
+local ultimoToqueCamera = 0
 local function toggleCameraChoice()
+	-- 1.0.8 (item 6B): trava de 0,3s -- com o Activated
+	-- ligado junto, o mesmo toque poderia alternar a
+	-- camera DUAS vezes (ligou e desligou no mesmo
+	-- aperto). A trava ignora o segundo sinal.
+	if os.clock() - ultimoToqueCamera < 0.3 then return end
+	ultimoToqueCamera = os.clock()
 	cameraChoice = if cameraChoice == "PRIMEIRA"
 		then "TERCEIRA"
 		else "PRIMEIRA"
@@ -724,6 +731,7 @@ local function toggleCameraChoice()
 end
 
 cameraButton.MouseButton1Click:Connect(toggleCameraChoice)
+cameraButton.Activated:Connect(toggleCameraChoice)
 refreshCameraButton()
 
 -- ==========================================
@@ -883,6 +891,29 @@ end)
 tackleButton.Button.MouseButton1Click:Connect(function()
 	if effectiveRole() == "FUGITIVO" then usePower(tackleButton, "Rasteira") end
 end)
+-- 1.0.8 (item 6B): os MESMOS comandos tambem pelo
+-- evento Activated (o sinal unificado de toque/clique
+-- do Roblox). No teste ao vivo em 2 celulares a
+-- familia relatou "os poderes nao funcionam"; o
+-- MouseButton1Click sozinho e o caminho mais fraco em
+-- tela de toque. Disparo em dobro NAO acontece: o
+-- usePower tem a trava local de 0,75s e o servidor tem
+-- as recargas de cada poder.
+visionButton.Button.Activated:Connect(function()
+	if effectiveRole() == "MONSTRO" then usePower(visionButton, "Visao") end
+end)
+runButton.Button.Activated:Connect(function()
+	if effectiveRole() == "MONSTRO" then usePower(runButton, "Correr") end
+end)
+glitchButton.Button.Activated:Connect(function()
+	if effectiveRole() == "MONSTRO" then usePower(glitchButton, "Glitch") end
+end)
+specialButton.Button.Activated:Connect(function()
+	if effectiveRole() == "FUGITIVO" then usePower(specialButton, "Especial") end
+end)
+tackleButton.Button.Activated:Connect(function()
+	if effectiveRole() == "FUGITIVO" then usePower(tackleButton, "Rasteira") end
+end)
 
 -- ATACAR (0.9.1): golpe do assassino. Diferente dos
 -- poderes, NAO espera confirmacao para travar: a trava
@@ -901,6 +932,10 @@ local function tryAttack()
 end
 
 attackButton.Button.MouseButton1Click:Connect(tryAttack)
+-- 1.0.8 (item 6B): toque pelo Activated tambem (a
+-- trava local de 1,2s do tryAttack absorve o eventual
+-- disparo duplo do mesmo toque).
+attackButton.Button.Activated:Connect(tryAttack)
 
 -- Teclas: assassino Q = visao, E = correr. Inocente
 -- Q = rasteira, E = especial da skin. Shift segurado =
