@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - PODERES (cliente)
--- VERSAO 0.9.1
+-- VERSAO 0.9.2
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Direcao de arte: TERROR de verdade, interface limpa e
@@ -14,8 +14,14 @@
 -- * Inocente:
 --   - RASTEIRA [Q]: desliza e, se acertar, o assassino
 --     toma dano e fica tonto por 2,5 segundos
---   - PULO ALTO [E]: pula bem mais alto
--- * Recarga de 15 segundos em todos os poderes.
+--   - ESPECIAL [E] (0.9.2): o poder da skin equipada
+--     (Foco Calmo, Disparada, Escudo Tatico, Dash de
+--     Skate, Bencao, Mapa do Tesouro, Pulo Lunar do
+--     Astronauta, Fumaca, Investida do Escudo). O Pulo
+--     Alto generico ACABOU: so o Astronauta pula alto.
+--     Sobrevivente normal nao tem especial.
+-- * Recarga de 15 segundos nos poderes comuns; o
+--   especial tem a recarga da skin (20s, Pirata 30s).
 -- * Barras embaixo: VIDA (assassino 900, inocente 100) e
 --   ESTAMINA logo abaixo. Segurar Shift (ou o botao CORRER)
 --   corre gastando estamina; o servidor decide tudo.
@@ -228,7 +234,7 @@ local function makePowerButton(name, rightOffset, accent, iconText, labelText)
 	label.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
 	label.TextStrokeTransparency = 0.35
 	label.Font = Enum.Font.GothamBlack
-	label.TextSize = 11
+	label.TextSize = 12
 	label.LineHeight = 1
 	label.Parent = button
 
@@ -273,8 +279,23 @@ local visionButton = makePowerButton("BotaoVisao", 104,
 	Color3.fromRGB(178, 62, 72), "◉", "VISAO\n[Q]")
 local runButton = makePowerButton("BotaoCorrer", 18,
 	Color3.fromRGB(74, 164, 232), "»»", "CORRER\n[E]")
-local jumpButton = makePowerButton("BotaoPuloAlto", 18,
-	Color3.fromRGB(96, 176, 112), "^^", "PULO ALTO\n[E]")
+-- BOTAO DO ESPECIAL (0.9.2): ocupa o lugar do antigo
+-- Pulo Alto. O rotulo muda conforme a skin equipada e
+-- ele SO aparece para quem tem especial (Sobrevivente
+-- normal fica so com a rasteira).
+local specialButton = makePowerButton("BotaoEspecial", 18,
+	Color3.fromRGB(255, 205, 64), "★", "ESPECIAL\n[E]")
+local SPECIAL_LABELS = {
+	InclusaoTEA = "FOCO\n[E]",
+	Atleta = "DISPARADA\n[E]",
+	Militar = "ESCUDO\n[E]",
+	SkatistaNeon = "DASH\n[E]",
+	Anjo = "BENCAO\n[E]",
+	Pirata = "MAPA\n[E]",
+	Astronauta = "PULO LUNAR\n[E]",
+	NinjaNeon = "FUMACA\n[E]",
+	GuardiaoBranco = "INVESTIDA\n[E]",
+}
 local tackleButton = makePowerButton("BotaoRasteira", 104,
 	Color3.fromRGB(232, 164, 74), ">>", "RASTEIRA\n[Q]")
 -- Botao ATACAR do assassino (0.9.1): fica no meio, entre
@@ -382,7 +403,13 @@ sprintButton.MouseLeave:Connect(function() setSprintHeld(false) end)
 local function refreshBars(delta)
 	local role = player:GetAttribute("Papel")
 	local state = player:GetAttribute("Estado")
-	local inMatch = (role == "MONSTRO" or role == "FUGITIVO")
+	-- Barras SO na partida (0.9.2, pedido do filho): a
+	-- condicao agora exige EmPartida de verdade. No
+	-- LOBBY nao aparece barra de vida nem de estamina:
+	-- quem fica em destaque la e o contador de MOEDAS
+	-- no topo (script do Lobby).
+	local inMatch = player:GetAttribute("EmPartida") == true
+		and (role == "MONSTRO" or role == "FUGITIVO")
 		and state ~= "ELIMINADO"
 	healthBar.Background.Visible = inMatch
 	staminaBar.Background.Visible = inMatch
@@ -430,15 +457,22 @@ local function canUsePower()
 	return state == "NORMAL" or state == "FERIDO"
 end
 
--- Assassino ve Visao + Correr; inocente ve Rasteira + Pulo
--- Alto. No lobby, caido, eliminado ou tonto, nenhum aparece.
+-- Assassino ve Visao + Correr + Atacar; inocente ve
+-- Rasteira + Especial (so com skin que tenha poder).
+-- No lobby, caido, eliminado ou tonto, nenhum aparece.
 local function refreshButtons()
 	local role = myRole()
 	local usable = canUsePower() and player:GetAttribute("Tonto") ~= true
 	visionButton.Button.Visible = usable and role == "MONSTRO"
 	runButton.Button.Visible = usable and role == "MONSTRO"
 	attackButton.Button.Visible = usable and role == "MONSTRO"
-	jumpButton.Button.Visible = usable and role == "FUGITIVO"
+	local specialLabel = SPECIAL_LABELS[player:GetAttribute("SkinVitima")
+		or "NENHUMA"]
+	if specialLabel then
+		specialButton.Label.Text = specialLabel
+	end
+	specialButton.Button.Visible = usable and role == "FUGITIVO"
+		and specialLabel ~= nil
 	tackleButton.Button.Visible = usable and role == "FUGITIVO"
 	if not usable then setSprintHeld(false) end
 end
@@ -446,6 +480,7 @@ end
 player:GetAttributeChangedSignal("Papel"):Connect(refreshButtons)
 player:GetAttributeChangedSignal("Estado"):Connect(refreshButtons)
 player:GetAttributeChangedSignal("Tonto"):Connect(refreshButtons)
+player:GetAttributeChangedSignal("SkinVitima"):Connect(refreshButtons)
 refreshButtons()
 
 -- ==========================================
@@ -455,7 +490,7 @@ refreshButtons()
 -- e inocentes), porque deixa o terror mais realista.
 -- No LOBBY a camera fica LIVRE (terceira pessoa): la o
 -- jogador precisa ver o proprio personagem (skin,
--- mochila), mexer no painel de Classes e usar o modo
+-- mochila), mexer no LOJA e usar o modo
 -- ASSISTIR, que tem camera de espectador propria.
 -- Em primeira pessoa o Roblox ja esconde o corpo do
 -- proprio jogador (cabeca, skin e mochila nao tampam a
@@ -505,6 +540,9 @@ local tensionIntensity = 0 -- 0 a 1, suavizado (nao pula de uma vez)
 
 local function tensionTarget()
 	if myRole() ~= "FUGITIVO" then return 0 end
+	-- FOCO CALMO (especial do TEA, 0.9.2): enquanto dura,
+	-- a tensao do proprio jogador zera por completo.
+	if player:GetAttribute("FocoCalmo") == true then return 0 end
 	if player:GetAttribute("EmPartida") ~= true then return 0 end
 	local state = player:GetAttribute("Estado")
 	if state ~= "NORMAL" and state ~= "FERIDO" and state ~= "CAIDO" then
@@ -624,8 +662,8 @@ end)
 runButton.Button.MouseButton1Click:Connect(function()
 	if myRole() == "MONSTRO" then usePower(runButton, "Correr") end
 end)
-jumpButton.Button.MouseButton1Click:Connect(function()
-	if myRole() == "FUGITIVO" then usePower(jumpButton, "PuloAlto") end
+specialButton.Button.MouseButton1Click:Connect(function()
+	if myRole() == "FUGITIVO" then usePower(specialButton, "Especial") end
 end)
 tackleButton.Button.MouseButton1Click:Connect(function()
 	if myRole() == "FUGITIVO" then usePower(tackleButton, "Rasteira") end
@@ -650,8 +688,8 @@ end
 attackButton.Button.MouseButton1Click:Connect(tryAttack)
 
 -- Teclas: assassino Q = visao, E = correr. Inocente
--- Q = rasteira, E = pulo alto. Shift segurado = correr
--- gastando estamina (vale para os dois).
+-- Q = rasteira, E = especial da skin. Shift segurado =
+-- correr gastando estamina (vale para os dois).
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if gameProcessed then return end
 	if input.KeyCode == Enum.KeyCode.LeftShift
@@ -678,7 +716,7 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 		if input.KeyCode == Enum.KeyCode.Q then
 			usePower(tackleButton, "Rasteira")
 		elseif input.KeyCode == Enum.KeyCode.E then
-			usePower(jumpButton, "PuloAlto")
+			usePower(specialButton, "Especial")
 		end
 	end
 end)
@@ -729,11 +767,15 @@ powerEvent.OnClientEvent:Connect(function(action, duration)
 	if action == "PoderAceito" then
 		if duration == "Correr" then
 			showCooldown(runButton)
-		elseif duration == "PuloAlto" then
-			showCooldown(jumpButton)
 		elseif duration == "Rasteira" then
 			showCooldown(tackleButton)
 		end
+		return
+	end
+	if action == "EspecialAceito" then
+		-- O servidor aceitou o especial e mandou a recarga
+		-- da skin (20s ou 30s): pinta no botao ESPECIAL.
+		showCooldown(specialButton, duration)
 		return
 	end
 	if type(duration) ~= "number" then return end
@@ -741,12 +783,15 @@ powerEvent.OnClientEvent:Connect(function(action, duration)
 	if action == "VisaoInocentes" then
 		showCooldown(visionButton)
 		-- Poder do assassino: todos os inocentes vivos aparecem
-		-- atraves das paredes, so na tela dele.
+		-- atraves das paredes, so na tela dele. Quem esta com
+		-- FOCO CALMO (TEA) ou FUMACA (Ninja) NAO aparece.
 		for _, other in ipairs(Players:GetPlayers()) do
 			local state = other:GetAttribute("Estado")
 			if other ~= player
 				and other:GetAttribute("Papel") == "FUGITIVO"
 				and other:GetAttribute("Escondido") ~= true
+				and other:GetAttribute("FocoCalmo") ~= true
+				and other:GetAttribute("FumacaAtiva") ~= true
 				and state ~= "ELIMINADO" then
 				showThroughWalls(other, duration,
 					Color3.fromRGB(214, 92, 96), "VisaoLocalInocente")
@@ -759,6 +804,63 @@ powerEvent.OnClientEvent:Connect(function(action, duration)
 			if other:GetAttribute("Papel") == "MONSTRO" then
 				showThroughWalls(other, duration,
 					Color3.fromRGB(168, 92, 214), "VisaoLocalAssassino")
+			end
+		end
+	elseif action == "RevelarGeradores" then
+		-- MAPA DO TESOURO (especial do Pirata, 0.9.2): os
+		-- geradores brilham em dourado, so na tela dele.
+		for _, object in ipairs(Workspace:GetDescendants()) do
+			if object:IsA("Model") and object.Name:sub(1, 7) == "Gerador" then
+				local old = object:FindFirstChild("VisaoLocalGerador")
+				if old then old:Destroy() end
+				local highlight = Instance.new("Highlight")
+				highlight.Name = "VisaoLocalGerador"
+				highlight.FillColor = Color3.fromRGB(255, 205, 64)
+				highlight.FillTransparency = 0.5
+				highlight.OutlineColor = Color3.fromRGB(255, 205, 64)
+				highlight.OutlineTransparency = 0.1
+				highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+				highlight.Parent = object
+				task.delay(duration, function()
+					if highlight.Parent then highlight:Destroy() end
+				end)
+			end
+		end
+	end
+end)
+
+-- ==========================================
+-- FUMACA DO NINJA (0.9.2): so o cliente do ASSASSINO
+-- esconde quem esta com a fumaca ativa (corpo, nome e
+-- barra somem da tela dele por 3s). LocalTransparency
+-- e so local: para todo o resto, o ninja aparece normal.
+-- ==========================================
+local fumacaApplied = {}
+task.spawn(function()
+	while true do
+		task.wait(0.25)
+		local iAmMonster = myRole() == "MONSTRO"
+		for _, other in ipairs(Players:GetPlayers()) do
+			if other ~= player and other.Character then
+				local hide = iAmMonster
+					and other:GetAttribute("FumacaAtiva") == true
+				if fumacaApplied[other] ~= hide then
+					fumacaApplied[other] = hide
+					for _, part in ipairs(other.Character:GetDescendants()) do
+						if part:IsA("BasePart") then
+							part.LocalTransparencyModifier = if hide then 1 else 0
+						elseif part:IsA("BillboardGui") then
+							part.Enabled = not hide
+						end
+					end
+					local humanoid = other.Character
+						:FindFirstChildOfClass("Humanoid")
+					if humanoid then
+						humanoid.DisplayDistanceType = if hide
+							then Enum.HumanoidDisplayDistanceType.None
+							else Enum.HumanoidDisplayDistanceType.Viewer
+					end
+				end
 			end
 		end
 	end

@@ -24,18 +24,21 @@ Total enxuto para lançar sem travar a produção: **21 itens de catálogo**
 | Premium | Ogro Sombrio | Robux (preço a definir) |
 | Premium raro | Hacker X1 | **499 Robux** (visual pronto na 0.9.1: corpo preto, tronco verde neon com glitch em pixels, núcleo vermelho no peito, olhos vermelhos e cubinhos de glitch; criação ORIGINAL inspirada no arquétipo hacker, sem nome nem visual de personagem existente; NÃO vende por moedinhas — cadeado premium no painel Classes até a loja Robux abrir) |
 
-### Skins de vítima (9)
-| Categoria | Skin | Como desbloqueia |
-|---|---|---|
-| Grátis | Sobrevivente | Já vem liberada |
-| Grátis | Atleta XR7 (jogador de futebol, camisa vermelha nº 7) | Jogar 3 rodadas |
-| Grátis | Militar Extremo (fuzil nas costas) | Salvar 1 companheiro |
-| Moedinhas | Skatista Neon | 1.200 moedas |
-| Moedinhas | Anjo Guerreiro Medieval (armadura, asas e espada) | 2.000 moedas |
-| Moedinhas | Pirata | 3.000 moedas |
-| Premium | Astronauta | Robux |
-| Premium | Ninja Neon | Robux |
-| Premium | Guardião Branco | Robux |
+### Skins de vítima (10, com a Inclusão TEA)
+**Poder especial por personagem (0.9.2):** cada skin equipada dá UM poder especial próprio, com recarga própria (botão ESPECIAL na partida, tecla E). O poder vem JUNTO com o personagem — grátis = poder grátis, moedinhas = poder vem ao comprar, premium = poder vem com o premium. **Nada de vender poder separado.** O Pulo Alto genérico acabou: só o Astronauta pula alto. Todas as skins equipam de verdade desde a 0.9.2 (visual simples de cores + peças de assinatura; modelagem detalhada é etapa futura).
+
+| Categoria | Skin | Como desbloqueia | Poder especial (recarga) |
+|---|---|---|---|
+| Grátis | Sobrevivente | Já vem liberada | — nenhum (só a rasteira) |
+| Grátis | **Inclusão TEA** | Já vem liberada para todos | **Foco Calmo** (20s): 5s fora da visão do assassino e sem tensão |
+| Grátis | Atleta XR7 (camisa vermelha nº 7) | Jogar 3 rodadas (total salvo) | **Disparada** (20s): velocidade forte por 2s |
+| Grátis | Militar Extremo (fuzil nas costas, só visual) | Salvar 1 companheiro (total salvo) | **Escudo Tático** (20s): bloqueia o próximo golpe do assassino (1 bloqueio, bolha visual) |
+| Moedinhas | Skatista Neon | 1.200 moedas | **Dash de Skate** (20s): deslize rápido e longo, sem dano |
+| Moedinhas | Anjo Guerreiro Medieval (asas) | 2.000 moedas | **Bênção** (20s): cura 30 de vida de si e aliados num raio de 12; caído no raio ganha +3s na contagem (não levanta) |
+| Moedinhas | Pirata | 3.000 moedas | **Mapa do Tesouro** (30s): revela os geradores por 6s só para ele e paga +10 moedas ao usar |
+| Premium | Astronauta | Robux | **Pulo Lunar** (20s): o super pulo |
+| Premium | Ninja Neon | Robux | **Fumaça** (20s): invisível para o assassino por 3s (sem corpo, nome nem destaque; continua podendo ser acertado) |
+| Premium | Guardião Branco | Robux | **Investida do Escudo** (20s): avança e, se encostar no assassino, empurra e deixa tonto por 1,5s (sem dano) |
 
 ### Itens e mochilas (6)
 | Categoria | Item | Efeito |
@@ -47,20 +50,20 @@ Total enxuto para lançar sem travar a produção: **21 itens de catálogo**
 | Premium | Fumaça Colorida Premium | Efeito especial ao usar poder |
 | Premium lendário | Mirror Backpack | Espelho/retrovisor nas costas para ver quem vem atrás; preço alto cogitado por Junior: cerca de 3.000 Robux. Na 0.7: modelada no jogo na versão BRANCA (principal, espelho grande + neon azul) e variante PRETA; função de visão traseira pelo botão ESPELHO; lendária/bloqueada, liberada para testadores da lista `TESTER_USER_IDS` |
 
-### As 3 mochilas classificadas (0.8, painel Classes → aba ITENS)
+### As 3 mochilas classificadas (0.8, LOJA → aba ITENS; o painel se chamava "Classes" até a 0.9.1)
 Uma equipada por vez; **todas** têm a visão traseira (botão ESPELHO vira a câmera para trás na partida).
 
 | Categoria | Mochila | Como desbloqueia |
 |---|---|---|
-| Grátis (evento) | Mochila Câmera (preta, lente azul nas costas) | **12 dias de login** no evento de Natal (ver abaixo) |
-| Moedinhas | Mochila Retrovisor (preta, telinha nas costas) | **5.000 moedas** — compra funcionando no painel Classes |
-| Exclusiva Robux (lendária) | Mirror Backpack de espelho **BRANCA** (principal) + variante **PRETA** | Pacote premium (cerca de 3.000 Robux cogitados); por enquanto só testadores |
+| Grátis (evento) | Mochila Câmera (preta, lente azul nas costas) | **Temporada 1 (Natal):** **12 dias de login E 3 partidas** no evento (ver abaixo) |
+| Moedinhas | Mochila Retrovisor (preta, telinha nas costas) | **TEMPORADA QUE VEM:** na Temporada 1 aparece com cadeado, sem compra e sem equipar para jogador comum (preço de referência 5.000 moedas quando abrir; testadores usam normal) |
+| Exclusiva Robux (lendária) | Mirror Backpack de espelho **BRANCA** (principal) + variante **PRETA** | **TEMPORADA FUTURA (lendária):** reservada; pacote premium (cerca de 3.000 Robux cogitados); por enquanto só testadores |
 
 ### Evento de Natal: login diário (0.8)
 - Período: **08/12/2026 (lançamento) até 25/12/2026 (Natal)** — datas editáveis no topo do script do servidor (`EVENTO_INICIO`/`EVENTO_FIM`).
 - Entrar no jogo em um novo dia (fuso de Brasília) conta **1 dia de login** e paga moedas do dia: **50 no dia 1, +10 por dia, teto de 150**.
-- Com **12 dias de login** (não precisa ser seguidos) ganha a **Mochila Câmera grátis**, automática e uma vez só.
-- Painel do evento no lobby mostra dias, recompensa de hoje e progresso. No Studio o evento conta sempre, para testar fora da data.
+- Com **12 dias de login** (não precisa ser seguidos) **E 3 partidas jogadas durante o evento** (0.9.2: requisito duplo, os dois contadores salvos na DataStore) ganha a **Mochila Câmera grátis**, automática e uma vez só.
+- Painel do evento no lobby mostra os DOIS progressos (login X/12 e partidas X/3), a recompensa de hoje e a barrinha (média dos dois progressos). No Studio o evento conta sempre, para testar fora da data.
 
 ## Economia das moedinhas
 - Jogador ativo ganha aproximadamente 300 a 600 moedas por dia com missões e rodadas.
@@ -70,6 +73,14 @@ Uma equipada por vez; **todas** têm a visão traseira (botão ESPELHO vira a c�
 
 ## Temporadas
 Renovar a cada 45 a 60 dias, sem apagar o que o jogador já comprou:
+
+### Roteiro das mochilas por temporada (decisão de Junior, 0.9.2)
+As mochilas NÃO lançam todas de uma vez — uma por temporada, para sempre ter novidade:
+- **Temporada 1 — Natal (lançamento):** só a **Mochila Câmera**, grátis no evento (12 dias de login + 3 partidas). Retrovisor e Mirror aparecem na loja com cadeado "TEMPORADA QUE VEM", sem compra e sem equipar para jogador comum (testadores da lista `TESTER_USER_IDS` usam normal).
+- **Temporada 2 — Carnaval/Praia Brasil:** a **próxima mochila** entra (a Mochila Retrovisor é a candidata natural: telinha nas costas, tema verão/praia a definir no visual da temporada).
+- **Temporada futura:** a **Mirror Backpack lendária** (branca principal + preta variante) fica reservada para uma temporada especial, como o item mais desejado do jogo.
+
+### O que cada temporada traz
 - +2 monstros novos (1 de moedinhas, 1 premium)
 - +3 skins de vítima (1 grátis de evento/missões, 1 de moedinhas, 1 premium)
 - +1 item novo

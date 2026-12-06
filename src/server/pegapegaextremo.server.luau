@@ -1,7 +1,7 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO
 -- EXTREMO GAME BR SP
--- VERSAO 0.9.1
+-- VERSAO 0.9.2
 -- ServerScriptService
 -- ==========================================
 -- O que mudou na 0.3:
@@ -64,7 +64,7 @@
 -- * Botao ASSISTIR no lobby: quem chegou depois assiste a
 --   partida em andamento, trocando a camera entre os
 --   jogadores vivos da arena (camera e so do cliente).
--- * Botao CLASSES no lobby: painel com abas ASSASSINOS e
+-- * Botao LOJA no lobby: painel com abas ASSASSINOS e
 --   SOBREVIVENTES, categorias GRATIS / MOEDINHAS / ROBUX.
 --   Comprar com moedas funciona para quem ja tem visual
 --   pronto (Vampira da Lua); o resto fica "em breve" ou
@@ -94,7 +94,7 @@
 --   ganha a MOCHILA CAMERA de graca. Tudo salvo na
 --   DataStore; painel/calendario simples no lobby mostra
 --   dias, recompensa de hoje e progresso da mochila.
--- * AS 3 MOCHILAS classificadas (painel Classes, aba ITENS):
+-- * AS 3 MOCHILAS classificadas (LOJA, aba ITENS):
 --   - GRATIS (evento de login): Mochila Camera (preta com
 --     camera/lente azul nas costas).
 --   - MOEDINHAS (5.000): Mochila Retrovisor com telinha
@@ -160,6 +160,49 @@
 --   gengibre), 6 ARMARIOS para o inocente se esconder e o
 --   assassino novo Hacker X1 (premium raro, 499 Robux).
 --   Detalhes no PROJETO.md, secao 0.9.1.
+-- O que mudou na 0.9.2 (Junior):
+-- * ROLETA DO ASSASSINO: quando o lobby acaba, antes da
+--   perseguicao comecar, todos os participantes veem uma
+--   ROLETA animada com os nomes nos segmentos. Ela gira
+--   desacelerando e, no fim, uma FACA crava no nome
+--   sorteado e a tela anuncia "O ASSASSINO E: <nome>".
+--   Quem sorteia e o SERVIDOR (math.random, como sempre);
+--   a roleta e so a apresentacao: o servidor manda a lista
+--   de nomes e o INDICE do sorteado, e cada cliente anima
+--   a roda ate parar exatamente nele. Durante a roleta
+--   todo mundo fica CONGELADO na arena (raiz ancorada e
+--   poderes ignorados) e a contagem de 180s so comeca
+--   DEPOIS da revelacao. Detalhes no PROJETO.md.
+-- * TEMPORADAS DAS MOCHILAS (decisao de Junior): as
+--   mochilas NAO lancam todas de uma vez. TEMPORADA 1
+--   (Natal): so a Mochila Camera esta ativa, como
+--   promocao gratuita do evento. Mochila Retrovisor e
+--   Mirror Backpack ficam no painel como "TEMPORADA
+--   QUE VEM", com cadeado, sem compra e sem equipar
+--   para jogadores comuns (testadores da lista
+--   TESTER_USER_IDS continuam usando como ja estava).
+-- * MOCHILA CAMERA com requisito DUPLO: alem dos 12 dias
+--   de login, precisa jogar 3 PARTIDAS durante o evento
+--   (contador salvo na DataStore). O painel do evento
+--   mostra os dois progressos e a mochila so libera com
+--   os dois completos.
+-- * PODER ESPECIAL POR PERSONAGEM (Junior e o filho):
+--   o Pulo Alto SAIU do inocente generico: agora so o
+--   ASTRONAUTA pula alto ("Pulo Lunar"). Cada skin de
+--   sobrevivente EQUIPADA da UM poder especial proprio
+--   (botao ESPECIAL, tecla E), com recarga propria
+--   (padrao 20s; Pirata 30s), validado no servidor:
+--   TEA = Foco Calmo, XR7 = Disparada, Militar = Escudo
+--   Tatico, Skatista = Dash de Skate, Anjo = Bencao,
+--   Pirata = Mapa do Tesouro, Astronauta = Pulo Lunar,
+--   Ninja = Fumaca, Guardiao = Investida do Escudo.
+--   Sobrevivente normal NAO tem especial (so a rasteira).
+--   O poder vem JUNTO com o personagem (gratis, moedas
+--   ou premium): nada de vender poder separado. Para
+--   isso, TODAS as skins de sobrevivente agora equipam
+--   de verdade (desbloqueio validado e salvo), com
+--   visual simples de cores + pecas de assinatura.
+--   Tabela completa no PROJETO.md e no CATALOGO.md.
 
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
@@ -171,8 +214,14 @@ local DataStoreService = game:GetService("DataStoreService")
 -- ==========================================
 -- CONFIGURACOES DO JOGO (mexa aqui para equilibrar)
 -- ==========================================
-local INTERMISSION = 30 -- segundos de espera no lobby (0.9.1: era 15; 30 da tempo de equipar skins/mochilas e mexer nas Classes)
+local INTERMISSION = 30 -- segundos de espera no lobby (0.9.1: era 15; 30 da tempo de equipar skins/mochilas e mexer na LOJA)
 local ROUND_TIME = 180 -- segundos de partida
+
+-- ROLETA DO ASSASSINO (0.9.2): tempo da roda girando e
+-- tempo do anuncio com a faca cravada. A contagem da
+-- partida (ROUND_TIME) so comeca depois dos dois.
+local ROULETTE_SPIN_TIME = 5 -- segundos girando e desacelerando
+local ROULETTE_REVEAL_TIME = 2.6 -- segundos da faca + anuncio do nome
 local MIN_PLAYERS = 2 -- minimo para comecar (a partida ideal e com 8)
 
 local DOWN_TIME = 15 -- segundos que a vitima caida aguenta esperando resgate (0.9: era 10)
@@ -257,7 +306,7 @@ local COINS_RESCUE = 25 -- bonus para quem resgata um companheiro
 local TESTER_USER_IDS = {}
 
 -- Catalogo com preco em moedas: SO entra aqui quem ja tem
--- visual pronto no jogo. O resto do painel de Classes e
+-- visual pronto no jogo. O resto do LOJA e
 -- "em breve" ou premium, e o servidor nao cobra nada.
 local COIN_SHOP = {
 	VampiraDaLua = 2500, -- moedas (ver CATALOGO.md)
@@ -265,7 +314,7 @@ local COIN_SHOP = {
 	SkatistaNeon = 1200, -- moedas: sobrevivente (0.9)
 	Anjo = 2000, -- moedas: Anjo Guerreiro Medieval (0.9)
 	Pirata = 3000, -- moedas: sobrevivente (0.9)
-	MochilaRetrovisor = 5000, -- moedas: mochila com telinha (0.8)
+	MochilaRetrovisor = 5000, -- moedas: mochila com telinha (0.8; venda fechada na Temporada 1, so testador)
 }
 
 -- Desbloqueio GRATIS por progresso (0.9), salvo na conta:
@@ -279,7 +328,9 @@ local MILITAR_RESCUES_NEEDED = 1
 -- Entrar no jogo em um NOVO DIA conta 1 dia de login
 -- no evento e paga as moedas daquele dia. Quem juntar
 -- EVENTO_DIAS_META dias de login (nao precisa ser um
--- atras do outro) ganha a MOCHILA CAMERA de graca.
+-- atras do outro) E jogar EVENTO_PARTIDAS_META partidas
+-- durante o evento (0.9.2: requisito duplo, contador
+-- salvo) ganha a MOCHILA CAMERA de graca.
 -- * Datas do evento: edite EVENTO_INICIO/EVENTO_FIM
 --   para testar em outra epoca ou repetir no ano que vem.
 -- * Dia do evento no FUSO DE BRASILIA (UTC-3 fixo):
@@ -291,6 +342,7 @@ local MILITAR_RESCUES_NEEDED = 1
 local EVENTO_INICIO = "2026-12-08" -- primeiro dia do evento (lancamento)
 local EVENTO_FIM = "2026-12-25" -- ultimo dia do evento (Natal)
 local EVENTO_DIAS_META = 12 -- dias de login para ganhar a mochila gratis
+local EVENTO_PARTIDAS_META = 3 -- partidas no evento p/ ganhar a mochila (0.9.2: requisito duplo)
 local EVENTO_MOEDAS_DIA_1 = 50 -- moedas do primeiro dia de login
 local EVENTO_MOEDAS_POR_DIA = 10 -- moedas a mais a cada novo dia
 local EVENTO_MOEDAS_TETO = 150 -- maximo de moedas por dia de login
@@ -346,6 +398,19 @@ if not missionsEvent then
 	missionsEvent = Instance.new("RemoteEvent")
 	missionsEvent.Name = "MissoesEvento"
 	missionsEvent.Parent = ReplicatedStorage
+end
+
+-- Evento da ROLETA DO ASSASSINO (0.9.2): o SERVIDOR manda
+-- para cada participante a lista de nomes (na ordem da
+-- roleta), o INDICE do sorteado e o tempo de giro. O
+-- cliente (Roleta.client.luau) so ANIMA a roda ate parar
+-- no indice recebido: quem decide o assassino e o
+-- servidor, nunca o cliente.
+local rouletteEvent = ReplicatedStorage:FindFirstChild("RoletaEvento")
+if not rouletteEvent then
+	rouletteEvent = Instance.new("RemoteEvent")
+	rouletteEvent.Name = "RoletaEvento"
+	rouletteEvent.Parent = ReplicatedStorage
 end
 
 local MISSION_DEFS = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Missoes"))
@@ -1433,14 +1498,17 @@ end
 -- assim o script do cliente sabe quais botoes mostrar.
 -- ==========================================
 local roundActive = false
+local rouletteActive = false -- true enquanto a roleta gira (0.9.2): ninguem usa poder
 local monster = nil
 local participants = {} -- [player] = true, quem esta na rodada
 local roles = {} -- [player] = "MONSTRO" / "FUGITIVO"
 local states = {} -- [player] = "NORMAL" / "CAIDO" / "FERIDO" / "ELIMINADO"
 local rescuedOnce = {} -- [player] = true se ja foi resgatado nesta rodada
 local downTokens = {} -- numero que muda a cada queda (cancela contagem antiga)
+local downBonus = {} -- [player] = segundos extras na contagem do caido (Bencao do Anjo, 0.9.2)
+local tacticalShield = {} -- [player] = true: Escudo Tatico do Militar armado (0.9.2)
 local downYaw = {} -- direcao que a vitima olhava ao cair (para levantar certo)
-local powerCooldowns = {} -- [player] = { Visao = tempo, Correr = tempo, PuloAlto = tempo }
+local powerCooldowns = {} -- [player] = { Visao, Correr, Rasteira, EspecialUso/EspecialDuracao }
 local speedBoosts = {} -- [player] = { Ate = tempo, Velocidade = numero }
 local healthPoints = {} -- [player] = vida atual guardada pelo servidor
 local healthMax = {} -- [player] = vida maxima (900 assassino, 100 inocente)
@@ -1615,7 +1683,7 @@ local function addMissionProgress(player, eventName, amount)
 						and player:GetAttribute("SkinEspantalhoDesbloqueada") ~= true then
 						player:SetAttribute("SkinEspantalhoDesbloqueada", true)
 						showStatus(player,
-							"Espantalho da Colheita DESBLOQUEADO! Escolhe ele no painel Classes!")
+							"Espantalho da Colheita DESBLOQUEADO! Escolhe ele na LOJA!")
 					end
 					missionsEvent:FireClient(player, "Completou", {
 						Titulo = def.Titulo,
@@ -1648,6 +1716,21 @@ local function teleport(player, position)
 		character:PivotTo(CFrame.new(position))
 		root.AssemblyLinearVelocity = Vector3.zero
 		root.AssemblyAngularVelocity = Vector3.zero
+	end
+end
+
+-- Congela/descongela o jogador ancorando a raiz do
+-- personagem (0.9.2): usado durante a ROLETA DO
+-- ASSASSINO, para ninguem sair do lugar nem quebrar o
+-- comeco da rodada enquanto a roda gira.
+local function setFrozen(player, frozen)
+	local _, root = getHumanoid(player)
+	if root then
+		root.Anchored = frozen
+		if frozen then
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.AssemblyAngularVelocity = Vector3.zero
+		end
 	end
 end
 
@@ -2289,11 +2372,236 @@ local function attachInclusionSkin(player)
 		* CFrame.Angles(0, 0, math.rad(-6)))
 end
 
+-- ==========================================
+-- SKINS DE SOBREVIVENTE + PODER ESPECIAL (0.9.2)
+-- Cada skin de sobrevivente equipada da UM poder
+-- especial proprio (ver SURVIVOR_SKINS). O poder vem
+-- JUNTO com o personagem: gratis = poder gratis,
+-- moedinhas = poder vem ao comprar, premium = poder
+-- vem com o premium. NADA de vender poder separado.
+-- Desbloqueios:
+-- * InclusaoTEA: gratis para todos.
+-- * Atleta: jogar ATLETA_ROUNDS_NEEDED rodadas (total
+--   salvo em RodadasJogadasTotal).
+-- * Militar: salvar MILITAR_RESCUES_NEEDED companheiro
+--   (total salvo em ResgatesTotal).
+-- * SkatistaNeon/Anjo/Pirata: moedinhas (COIN_SHOP).
+-- * Astronauta/NinjaNeon/GuardiaoBranco: premium
+--   (atributo Skin<Id>Desbloqueada, como os monstros).
+-- Visual: paleta de cores (camisa/calca) + pecas de
+-- assinatura simples (fuzil do Militar, asas do Anjo,
+-- capacete do Astronauta), tudo na pasta
+-- SkinVitimaVisual, com a mesma limpeza do TEA.
+-- ==========================================
+local SURVIVOR_SKINS = {
+	InclusaoTEA = { Nome = "Inclusão TEA", Poder = "Foco Calmo", Recarga = 20,
+		Dica = "grátis para todos" },
+	Atleta = { Nome = "Atleta XR7", Poder = "Disparada", Recarga = 20,
+		Dica = "jogue 3 rodadas para desbloquear" },
+	Militar = { Nome = "Militar Extremo", Poder = "Escudo Tático", Recarga = 20,
+		Dica = "salve 1 companheiro para desbloquear" },
+	SkatistaNeon = { Nome = "Skatista Neon", Poder = "Dash de Skate", Recarga = 20,
+		Dica = "compra com moedinhas na LOJA" },
+	Anjo = { Nome = "Anjo Guerreiro Medieval", Poder = "Bênção", Recarga = 20,
+		Dica = "compra com moedinhas na LOJA" },
+	Pirata = { Nome = "Pirata", Poder = "Mapa do Tesouro", Recarga = 30,
+		Dica = "compra com moedinhas na LOJA" },
+	Astronauta = { Nome = "Astronauta", Poder = "Pulo Lunar", Recarga = 20,
+		Dica = "é PREMIUM: desbloqueia na loja (em breve)" },
+	NinjaNeon = { Nome = "Ninja Neon", Poder = "Fumaça", Recarga = 20,
+		Dica = "é PREMIUM: desbloqueia na loja (em breve)" },
+	GuardiaoBranco = { Nome = "Guardião Branco", Poder = "Investida do Escudo", Recarga = 20,
+		Dica = "é PREMIUM: desbloqueia na loja (em breve)" },
+}
+
+local function survivorUnlocked(player, skinId)
+	if skinId == "InclusaoTEA" then return true end
+	if skinId == "Atleta" then
+		return (player:GetAttribute("RodadasJogadasTotal") or 0)
+			>= ATLETA_ROUNDS_NEEDED
+	end
+	if skinId == "Militar" then
+		return (player:GetAttribute("ResgatesTotal") or 0)
+			>= MILITAR_RESCUES_NEEDED
+	end
+	return player:GetAttribute("Skin" .. skinId .. "Desbloqueada") == true
+end
+
+-- Paleta de cores de cada skin (camisa, calca e um
+-- detalhe neon/dourado quando combina com o personagem).
+local SURVIVOR_PALETTES = {
+	Atleta = { Torso = Color3.fromRGB(196, 30, 42),
+		Pernas = Color3.fromRGB(245, 245, 240) },
+	Militar = { Torso = Color3.fromRGB(74, 84, 52),
+		Pernas = Color3.fromRGB(88, 78, 58) },
+	SkatistaNeon = { Torso = Color3.fromRGB(30, 28, 40),
+		Pernas = Color3.fromRGB(96, 52, 140),
+		Faixa = Color3.fromRGB(64, 224, 208) },
+	Anjo = { Torso = Color3.fromRGB(232, 228, 218),
+		Pernas = Color3.fromRGB(210, 205, 195),
+		Faixa = Color3.fromRGB(255, 205, 80) },
+	Pirata = { Torso = Color3.fromRGB(52, 62, 92),
+		Pernas = Color3.fromRGB(96, 70, 46) },
+	Astronauta = { Torso = Color3.fromRGB(238, 240, 244),
+		Pernas = Color3.fromRGB(220, 224, 230) },
+	NinjaNeon = { Torso = Color3.fromRGB(22, 22, 30),
+		Pernas = Color3.fromRGB(18, 18, 24),
+		Faixa = Color3.fromRGB(80, 255, 140) },
+	GuardiaoBranco = { Torso = Color3.fromRGB(240, 240, 238),
+		Pernas = Color3.fromRGB(198, 200, 205),
+		Faixa = Color3.fromRGB(255, 196, 64) },
+}
+
+-- Aplica o visual da skin de sobrevivente equipada
+-- (SkinVitima). TEA usa o visual completo dele; as
+-- outras usam a paleta + pecas de assinatura. Sem
+-- skin (NENHUMA), so limpa a pasta e nao poe nada.
+local function attachSurvivorSkin(player)
+	local skinId = player:GetAttribute("SkinVitima") or "NENHUMA"
+	if skinId == "InclusaoTEA" then
+		attachInclusionSkin(player)
+		return
+	end
+	removeInclusionSkin(player) -- a pasta SkinVitimaVisual e a mesma
+	if skinId == "NENHUMA" then return end
+	local palette = SURVIVOR_PALETTES[skinId]
+	if not palette then return end
+
+	local character = player.Character
+	if not character then return end
+	local torso = character:FindFirstChild("UpperTorso")
+		or character:FindFirstChild("Torso")
+	if not torso then return end
+
+	local folder = Instance.new("Folder")
+	folder.Name = "SkinVitimaVisual"
+	folder.Parent = character
+
+	-- CAMISA: caixinha vestida por cima do tronco.
+	local shirt = skinPart(folder, "CamisaSkin",
+		Vector3.new(torso.Size.X + 0.26, torso.Size.Y + 0.16,
+			torso.Size.Z + 0.26), palette.Torso)
+	shirt.Material = Enum.Material.Fabric
+	weldTo(shirt, torso, CFrame.new(0, 0, 0))
+
+	-- FAIXA de destaque no peito (neon ou dourada).
+	if palette.Faixa then
+		local stripe = skinPart(folder, "FaixaSkin",
+			Vector3.new(torso.Size.X + 0.3, 0.34, 0.1), palette.Faixa)
+		stripe.Material = Enum.Material.Neon
+		weldTo(stripe, torso,
+			CFrame.new(0, 0.22, -(torso.Size.Z / 2 + 0.1)))
+	end
+
+	-- CALCA: caixinha em cada perna (R6 e R15).
+	for _, legName in ipairs({
+		"LeftLeg", "RightLeg",
+		"LeftUpperLeg", "RightUpperLeg",
+	}) do
+		local leg = character:FindFirstChild(legName)
+		if leg then
+			local pants = skinPart(folder, "CalcaSkin",
+				Vector3.new(leg.Size.X + 0.2, leg.Size.Y + 0.08,
+					leg.Size.Z + 0.2), palette.Pernas)
+			pants.Material = Enum.Material.Fabric
+			weldTo(pants, leg, CFrame.new(0, 0, 0))
+		end
+	end
+
+	-- PECAS DE ASSINATURA (simples, nas costas = lado +Z).
+	local backZ = torso.Size.Z / 2
+	if skinId == "Militar" then
+		-- Fuzil atravessado nas costas (so visual).
+		local rifle = skinPart(folder, "FuzilCostas",
+			Vector3.new(0.34, 2.7, 0.34), Color3.fromRGB(28, 28, 32))
+		weldTo(rifle, torso, CFrame.new(0.25, 0, backZ + 0.24)
+			* CFrame.Angles(0, 0, math.rad(24)))
+	elseif skinId == "Anjo" then
+		-- Asas brancas abertas nas costas.
+		for _, side in ipairs({ -1, 1 }) do
+			local wing = skinPart(folder, "AsaAnjo",
+				Vector3.new(0.16, 2.3, 1.15),
+				Color3.fromRGB(245, 245, 248))
+			wing.Material = Enum.Material.SmoothPlastic
+			weldTo(wing, torso, CFrame.new(side * 0.85, 0.3, backZ + 0.18)
+				* CFrame.Angles(0, math.rad(side * -22), math.rad(side * 14)))
+		end
+	elseif skinId == "Astronauta" then
+		-- Capacete: bolha de vidro sobre a cabeca.
+		local head = character:FindFirstChild("Head")
+		if head then
+			local helmet = skinPart(folder, "CapaceteAstronauta",
+				Vector3.new(head.Size.X + 0.55, head.Size.Y + 0.55,
+					head.Size.Z + 0.55),
+				Color3.fromRGB(225, 235, 245), Enum.PartType.Ball)
+			helmet.Transparency = 0.45
+			helmet.Material = Enum.Material.Glass
+			weldTo(helmet, head, CFrame.new(0, 0.08, 0))
+		end
+	end
+end
+
+-- ==========================================
+-- ESCUDO TATICO (especial do Militar): bolha visual
+-- enquanto o bloqueio esta armado. Some quando o
+-- golpe bate nela, no fim da rodada ou no reset.
+-- ==========================================
+local function removeShieldVisual(player)
+	local character = player.Character
+	if not character then return end
+	local old = character:FindFirstChild("EscudoTaticoVisual")
+	if old then old:Destroy() end
+end
+
+local function attachShieldVisual(player)
+	removeShieldVisual(player)
+	local character = player.Character
+	if not character then return end
+	local torso = character:FindFirstChild("UpperTorso")
+		or character:FindFirstChild("Torso")
+	if not torso then return end
+
+	local folder = Instance.new("Folder")
+	folder.Name = "EscudoTaticoVisual"
+	folder.Parent = character
+
+	local bubble = skinPart(folder, "BolhaEscudo",
+		Vector3.new(torso.Size.X + 1.7, torso.Size.Y + 1.7,
+			torso.Size.Z + 1.7),
+		Color3.fromRGB(110, 200, 255), Enum.PartType.Ball)
+	bubble.Transparency = 0.55
+	bubble.Material = Enum.Material.ForceField
+	weldTo(bubble, torso, CFrame.new(0, 0, 0))
+end
+
+-- TEMPORADAS DAS MOCHILAS (0.9.2, decisao de Junior):
+-- as mochilas NAO lancam todas de uma vez.
+-- * TEMPORADA 1 (Natal, a atual): so a Mochila Camera
+--   esta ativa, gratis no evento (login + partidas).
+-- * Mochila Retrovisor e Mirror Backpack aparecem no
+--   painel como "TEMPORADA QUE VEM", com cadeado: jogador
+--   comum NAO compra e NAO equipa nesta temporada.
+-- * TESTADORES (lista TESTER_USER_IDS, no topo) continuam
+--   usando Retrovisor/Mirror como ja estava, para testar.
+-- Quando a Temporada 2 abrir, e so liberar aqui e no
+-- handler de compra: os visuais ja estao prontos.
+local TEMPORADA_ATUAL = 1
+
+-- O jogador esta na lista de testadores do topo do script?
+local function isTester(player)
+	for _, testerId in ipairs(TESTER_USER_IDS) do
+		if player.UserId == testerId then return true end
+	end
+	return false
+end
+
 -- Desbloqueio de CADA modelo de mochila:
 -- * Mirror (branca/preta): pacote lendario premium
 --   (atributo MirrorDesbloqueada; testadores incluidos).
--- * MochilaCamera: evento de login diario de Natal.
+--   TEMPORADA 1: equipar so para testadores (ver acima).
+-- * MochilaCamera: evento de Natal (login + partidas).
 -- * MochilaRetrovisor: compra com moedinhas.
+--   TEMPORADA 1: fechada para jogadores comuns.
 local BACKPACK_NAMES = {
 	MirrorBranca = "Mirror Backpack BRANCA",
 	MirrorPreta = "Mirror Backpack PRETA",
@@ -2303,10 +2611,20 @@ local BACKPACK_NAMES = {
 
 local function backpackVariantUnlocked(player, variant)
 	if variant == "MirrorBranca" or variant == "MirrorPreta" then
+		-- TEMPORADA 1 (0.9.2): Mirror e de temporada futura;
+		-- so testador equipa (o atributo dele ja vem ligado).
+		if TEMPORADA_ATUAL == 1 and not isTester(player) then
+			return false
+		end
 		return player:GetAttribute("MirrorDesbloqueada") == true
 	elseif variant == "MochilaCamera" then
 		return player:GetAttribute("MochilaCameraDesbloqueada") == true
 	elseif variant == "MochilaRetrovisor" then
+		-- TEMPORADA 1 (0.9.2): Retrovisor fechada para
+		-- jogador comum (nem equipa); testador usa normal.
+		if TEMPORADA_ATUAL == 1 and not isTester(player) then
+			return false
+		end
 		return player:GetAttribute("MochilaRetrovisorDesbloqueada") == true
 	end
 	return false
@@ -2737,6 +3055,13 @@ local function resetPlayer(player)
 	restoreBody(player)
 	removeBackpack(player)
 	removeInclusionSkin(player)
+	-- Especiais da rodada anterior nao vazam (0.9.2).
+	tacticalShield[player] = nil
+	downBonus[player] = nil
+	removeShieldVisual(player)
+	player:SetAttribute("EscudoTatico", false)
+	player:SetAttribute("FocoCalmo", false)
+	player:SetAttribute("FumacaAtiva", false)
 	player:SetAttribute("EmPartida", false)
 	setLimp(player, false)
 
@@ -2755,11 +3080,9 @@ local function resetPlayer(player)
 	setState(player, "NORMAL")
 	applySpeed(player)
 
-	-- De volta ao lobby: quem esta com o personagem de
-	-- inclusao equipado ja aparece com ele no lobby.
-	if player:GetAttribute("SkinVitima") == "InclusaoTEA" then
-		attachInclusionSkin(player)
-	end
+	-- De volta ao lobby: quem esta com uma skin de
+	-- sobrevivente equipada ja aparece com ela no lobby.
+	attachSurvivorSkin(player)
 end
 
 -- ==========================================
@@ -2804,10 +3127,20 @@ local function savePlayerData(player)
 		-- Evento de login diario de Natal (0.8).
 		EventoDiasLogin = player:GetAttribute("LoginEventoDias") or 0,
 		EventoUltimoDia = player:GetAttribute("LoginEventoUltimoDia") or "",
+		EventoPartidas = player:GetAttribute("LoginEventoPartidas") or 0,
 		MochilaCameraDesbloqueada = player:GetAttribute("MochilaCameraDesbloqueada") == true,
 		MochilaRetrovisorDesbloqueada = player:GetAttribute("MochilaRetrovisorDesbloqueada") == true,
 		-- Personagem de sobrevivente escolhido (inclusao).
 		SkinVitima = player:GetAttribute("SkinVitima") or "NENHUMA",
+		-- Skins de sobrevivente e totais de progresso (0.9.2).
+		SkinSkatistaNeonDesbloqueada = player:GetAttribute("SkinSkatistaNeonDesbloqueada") == true,
+		SkinAnjoDesbloqueada = player:GetAttribute("SkinAnjoDesbloqueada") == true,
+		SkinPirataDesbloqueada = player:GetAttribute("SkinPirataDesbloqueada") == true,
+		SkinAstronautaDesbloqueada = player:GetAttribute("SkinAstronautaDesbloqueada") == true,
+		SkinNinjaNeonDesbloqueada = player:GetAttribute("SkinNinjaNeonDesbloqueada") == true,
+		SkinGuardiaoBrancoDesbloqueada = player:GetAttribute("SkinGuardiaoBrancoDesbloqueada") == true,
+		RodadasJogadasTotal = player:GetAttribute("RodadasJogadasTotal") or 0,
+		ResgatesTotal = player:GetAttribute("ResgatesTotal") or 0,
 	}
 
 	local ok = pcall(function()
@@ -2836,6 +3169,28 @@ game:BindToClose(function()
 end)
 
 -- ==========================================
+-- MOCHILA CAMERA: confere o requisito DUPLO do evento
+-- (0.9.2): EVENTO_DIAS_META dias de login E
+-- EVENTO_PARTIDAS_META partidas jogadas no evento.
+-- Os dois contadores ficam em atributos e salvos na
+-- DataStore. Libera UMA vez so; devolve true se
+-- liberou agora.
+-- ==========================================
+local function checkCameraUnlock(player)
+	if player:GetAttribute("MochilaCameraDesbloqueada") == true then
+		return false
+	end
+	local dias = player:GetAttribute("LoginEventoDias") or 0
+	local partidas = player:GetAttribute("LoginEventoPartidas") or 0
+	if dias >= EVENTO_DIAS_META and partidas >= EVENTO_PARTIDAS_META then
+		player:SetAttribute("MochilaCameraDesbloqueada", true)
+		dataDirty[player] = true
+		return true
+	end
+	return false
+end
+
+-- ==========================================
 -- LOGIN DIARIO DO EVENTO DE NATAL (0.8)
 -- Chamado quando o jogador entra, DEPOIS de carregar os
 -- dados salvos. Se hoje (Brasilia) ainda nao contou,
@@ -2846,12 +3201,16 @@ end)
 local function processDailyLogin(player, saved)
 	local dias = 0
 	local ultimoDia = ""
+	local partidas = 0
 	if type(saved) == "table" then
 		if type(saved.EventoDiasLogin) == "number" then
 			dias = math.max(0, math.floor(saved.EventoDiasLogin))
 		end
 		if type(saved.EventoUltimoDia) == "string" then
 			ultimoDia = saved.EventoUltimoDia
+		end
+		if type(saved.EventoPartidas) == "number" then
+			partidas = math.max(0, math.floor(saved.EventoPartidas))
 		end
 		if saved.MochilaCameraDesbloqueada == true then
 			player:SetAttribute("MochilaCameraDesbloqueada", true)
@@ -2865,6 +3224,7 @@ local function processDailyLogin(player, saved)
 	local hoje = eventDayKey()
 	player:SetAttribute("LoginEventoDias", dias)
 	player:SetAttribute("LoginEventoUltimoDia", ultimoDia)
+	player:SetAttribute("LoginEventoPartidas", partidas)
 	player:SetAttribute("LoginEventoAtivo", ativo)
 	player:SetAttribute("LoginRecompensaHoje", 0)
 	player:SetAttribute("LoginHojeColetado", ultimoDia == hoje)
@@ -2889,15 +3249,10 @@ local function processDailyLogin(player, saved)
 		contouAgora = true
 	end
 
-	-- Meta batida e a mochila ainda nao liberou? Libera
-	-- agora, UMA vez so (o atributo trava a duplicacao).
-	local desbloqueouAgora = false
-	if dias >= EVENTO_DIAS_META
-		and player:GetAttribute("MochilaCameraDesbloqueada") ~= true then
-		player:SetAttribute("MochilaCameraDesbloqueada", true)
-		dataDirty[player] = true
-		desbloqueouAgora = true
-	end
+	-- Requisito DUPLO batido (login + partidas) e a
+	-- mochila ainda nao liberou? Libera agora, UMA vez
+	-- so (a funcao confere os dois contadores).
+	local desbloqueouAgora = checkCameraUnlock(player)
 
 	-- Avisos na tela com um atrasinho, para o jogador ja
 	-- estar no lobby quando a mensagem aparecer.
@@ -2907,11 +3262,14 @@ local function processDailyLogin(player, saved)
 			if contouAgora then
 				showStatus(player, "🎄 LOGIN DIARIO DE NATAL: dia "
 					.. dias .. "/" .. EVENTO_DIAS_META
-					.. "! +" .. ganhou .. " moedas", true)
+					.. "! +" .. ganhou .. " moedas"
+					.. " | Partidas do evento: "
+					.. (player:GetAttribute("LoginEventoPartidas") or 0)
+					.. "/" .. EVENTO_PARTIDAS_META, true)
 			end
 			if desbloqueouAgora then
 				showStatus(player, "🎒 MOCHILA CAMERA DESBLOQUEADA! "
-					.. "Equipa na aba ITENS do painel Classes!", true)
+					.. "Equipa na aba ITENS da LOJA!", true)
 			end
 		end)
 	end
@@ -2937,6 +3295,18 @@ local function setupPlayer(player)
 	player:SetAttribute("SkinVampiraDesbloqueada", false)
 	player:SetAttribute("SkinEspantalhoDesbloqueada", false)
 	player:SetAttribute("SkinHackerX1Desbloqueada", false)
+	-- Skins de sobrevivente (0.9.2): desbloqueios e totais.
+	player:SetAttribute("SkinSkatistaNeonDesbloqueada", false)
+	player:SetAttribute("SkinAnjoDesbloqueada", false)
+	player:SetAttribute("SkinPirataDesbloqueada", false)
+	player:SetAttribute("SkinAstronautaDesbloqueada", false)
+	player:SetAttribute("SkinNinjaNeonDesbloqueada", false)
+	player:SetAttribute("SkinGuardiaoBrancoDesbloqueada", false)
+	player:SetAttribute("RodadasJogadasTotal", 0)
+	player:SetAttribute("ResgatesTotal", 0)
+	player:SetAttribute("EscudoTatico", false)
+	player:SetAttribute("FocoCalmo", false)
+	player:SetAttribute("FumacaAtiva", false)
 	player:SetAttribute("MissoesConcluidasTotal", 0)
 	player:SetAttribute("MirrorDesbloqueada", false)
 	player:SetAttribute("SkinVitima", "NENHUMA")
@@ -2948,12 +3318,17 @@ local function setupPlayer(player)
 	player:SetAttribute("LoginEventoAtivo", false)
 	player:SetAttribute("LoginRecompensaHoje", 0)
 	player:SetAttribute("LoginHojeColetado", false)
+	player:SetAttribute("LoginEventoPartidas", 0)
 	player:SetAttribute("EmPartida", false)
+	player:SetAttribute("Testador", false)
 	-- Testador da Mirror Backpack: quem esta na lista do topo
 	-- do script ja entra com a mochila lendaria liberada.
+	-- O atributo Testador (0.9.2) e quem libera Retrovisor e
+	-- Mirror na Temporada 1 (o painel do cliente le ele).
 	for _, testerId in ipairs(TESTER_USER_IDS) do
 		if player.UserId == testerId then
 			player:SetAttribute("MirrorDesbloqueada", true)
+			player:SetAttribute("Testador", true)
 		end
 	end
 	healthPoints[player] = HEALTH_VICTIM
@@ -3001,9 +3376,29 @@ local function setupPlayer(player)
 			if type(saved.MochilaEquipada) == "string" then
 				player:SetAttribute("MochilaEquipada", saved.MochilaEquipada)
 			end
-			-- Personagem de sobrevivente salvo (inclusao).
-			if saved.SkinVitima == "InclusaoTEA" then
-				player:SetAttribute("SkinVitima", "InclusaoTEA")
+			-- Skins de sobrevivente salvas (0.9.2):
+			-- desbloqueios de moedinhas/premium e totais
+			-- de progresso (rodadas e resgates).
+			for _, skinId in ipairs({ "SkatistaNeon", "Anjo", "Pirata",
+				"Astronauta", "NinjaNeon", "GuardiaoBranco" }) do
+				if saved["Skin" .. skinId .. "Desbloqueada"] == true then
+					player:SetAttribute("Skin" .. skinId .. "Desbloqueada", true)
+				end
+			end
+			if type(saved.RodadasJogadasTotal) == "number" then
+				player:SetAttribute("RodadasJogadasTotal",
+					math.max(0, math.floor(saved.RodadasJogadasTotal)))
+			end
+			if type(saved.ResgatesTotal) == "number" then
+				player:SetAttribute("ResgatesTotal",
+					math.max(0, math.floor(saved.ResgatesTotal)))
+			end
+			-- Skin de sobrevivente equipada: so volta se
+			-- existir E estiver desbloqueada de verdade.
+			if type(saved.SkinVitima) == "string"
+				and SURVIVOR_SKINS[saved.SkinVitima]
+				and survivorUnlocked(player, saved.SkinVitima) then
+				player:SetAttribute("SkinVitima", saved.SkinVitima)
 			end
 			-- Missoes diarias so valem se forem de hoje.
 			if saved.Dia == todayKey() and type(saved.Diarias) == "table" then
@@ -3040,11 +3435,11 @@ local function setupPlayer(player)
 			attachBackpack(player)
 		end
 
-		-- Personagem de inclusao equipado aparece no lobby
+		-- Skin de sobrevivente equipada aparece no lobby
 		-- e continua como vitima na partida (nunca monstro).
-		if player:GetAttribute("SkinVitima") == "InclusaoTEA"
+		if (player:GetAttribute("SkinVitima") or "NENHUMA") ~= "NENHUMA"
 			and roles[player] ~= "MONSTRO" then
-			attachInclusionSkin(player)
+			attachSurvivorSkin(player)
 		end
 
 		-- Quem nasce fora da rodada (ou ja eliminado) vai para o lobby.
@@ -3217,6 +3612,11 @@ local function tryRescue(rescuer, target)
 	applySpeed(target)
 	reward(rescuer, COINS_RESCUE)
 	addMissionProgress(rescuer, "Resgate", 1)
+	-- Total de resgates salvo: e o desbloqueio do
+	-- Militar Extremo (0.9.2).
+	rescuer:SetAttribute("ResgatesTotal",
+		(rescuer:GetAttribute("ResgatesTotal") or 0) + 1)
+	dataDirty[rescuer] = true
 	broadcast(rescuer.Name .. " resgatou " .. target.Name .. "! (+" .. COINS_RESCUE .. " moedas)")
 end
 
@@ -3317,20 +3717,24 @@ local function knockDown(player)
 
 	-- Contagem regressiva da barra. O token cancela esta contagem
 	-- se a vitima for resgatada/eliminada antes do tempo acabar.
+	-- A BENCAO do Anjo (0.9.2) pode somar segundos nesta
+	-- contagem pelo downBonus: a barra usa o total com bonus.
 	local token = (downTokens[player] or 0) + 1
 	downTokens[player] = token
+	downBonus[player] = 0
 
 	task.spawn(function()
 		local started = os.clock()
 		while roundActive and states[player] == "CAIDO"
 			and downTokens[player] == token do
-			local remaining = DOWN_TIME - (os.clock() - started)
+			local total = DOWN_TIME + (downBonus[player] or 0)
+			local remaining = total - (os.clock() - started)
 			if remaining <= 0 then
 				eliminate(player, player.Name .. " nao foi resgatado e foi eliminado!")
 				break
 			end
 			if fill.Parent then
-				fill.Size = UDim2.fromScale(math.clamp(remaining / DOWN_TIME, 0, 1), 1)
+				fill.Size = UDim2.fromScale(math.clamp(remaining / total, 0, 1), 1)
 			end
 			task.wait(0.1)
 		end
@@ -3473,7 +3877,19 @@ local function monsterAttack(attacker)
 	end
 
 	if bestTarget then
-		capture(bestTarget)
+		if tacticalShield[bestTarget] then
+			-- ESCUDO TATICO (especial do Militar): bloqueia
+			-- UM golpe e acaba. O golpe gasta a recarga do
+			-- assassino do mesmo jeito, mas ninguem cai.
+			tacticalShield[bestTarget] = nil
+			bestTarget:SetAttribute("EscudoTatico", false)
+			removeShieldVisual(bestTarget)
+			showStatus(bestTarget, "Seu ESCUDO TATICO bloqueou o golpe!")
+			showStatus(attacker, "O golpe bateu no ESCUDO TATICO de "
+				.. bestTarget.Name .. "!")
+		else
+			capture(bestTarget)
+		end
 	end
 end
 
@@ -3984,8 +4400,11 @@ buildLocker(24, -100, 180)
 
 -- ==========================================
 -- PODERES (validados no servidor) - revisao do filho
--- Assassino: DOIS poderes (Visao + Correr). Inocente: Pulo
--- Alto + Rasteira defensiva. Recarga de 15s em todos.
+-- Assassino: DOIS poderes (Visao + Correr). Inocente:
+-- Rasteira defensiva para todos + o ESPECIAL da skin
+-- equipada (0.9.2; o Pulo Alto generico virou o Pulo
+-- Lunar do Astronauta). Recarga de 15s nos poderes
+-- comuns; o especial tem a recarga da skin (20s/30s).
 -- O cliente so pede; quem decide se vale e o servidor.
 -- ==========================================
 
@@ -4098,6 +4517,24 @@ local function stunMonster(attacker)
 	damageMonster(TACKLE_DAMAGE, attacker, true)
 	return true
 end
+
+-- Tontura com DURACAO propria e SEM dano (0.9.2): e a
+-- da Investida do Escudo do Guardiao Branco (1,5s).
+-- A rasteira continua usando stunMonster (com dano).
+local function stunMonsterTimed(duration)
+	if not monster or monsterDefeated or isStunned(monster) then
+		return false
+	end
+	stunnedUntil[monster] = os.clock() + duration
+	sprintHeld[monster] = false
+	sprintActive[monster] = false
+	speedBoosts[monster] = nil
+	clearSpeedTrail(monster)
+	showStunEffect(monster, duration)
+	applySpeed(monster)
+	return true
+end
+
 local function cooldownReady(player, powerName)
 	powerCooldowns[player] = powerCooldowns[player] or {}
 	local lastUse = powerCooldowns[player][powerName]
@@ -4135,25 +4572,243 @@ local function monsterRun(player)
 	addBlueTrail(player, MONSTER_BOOST_TIME)
 end
 
--- PULO ALTO: unico poder do inocente. Impulso forte para cima,
--- bem mais alto que o pulo normal. So vale com o pe no chao,
--- para nao virar voo apertando sem parar.
-local function victimHighJump(player)
+-- ==========================================
+-- PODER ESPECIAL POR PERSONAGEM (0.9.2)
+-- O Pulo Alto generico ACABOU: ele virou o "Pulo Lunar",
+-- especial do ASTRONAUTA. Todo inocente mantem a
+-- RASTEIRA; o ESPECIAL depende da skin EQUIPADA:
+-- * Sobrevivente normal: NENHUM especial.
+-- * InclusaoTEA "Foco Calmo" (20s): por 5s nao aparece
+--   no poder de visao do assassino e a tensao dele some
+--   (o cliente do TEA zera a tensao com o atributo
+--   FocoCalmo; o cliente do assassino pula quem esta
+--   com FocoCalmo ao desenhar a visao).
+-- * Atleta XR7 "Disparada" (20s): velocidade 30 por 2s.
+-- * Militar "Escudo Tatico" (20s): arma um bloqueio que
+--   anula o PROXIMO golpe do assassino (um so). Fica
+--   armado ate bater o golpe, acabar a rodada ou resetar.
+-- * Skatista Neon "Dash de Skate" (20s): deslize rapido
+--   e longo (70 por 0,5s), SEM dano e sem tontura.
+-- * Anjo "Bencao" (20s): cura 30 de vida de si e dos
+--   aliados NORMAL/FERIDO num raio de 12; aliado CAIDO
+--   no raio nao levanta: ganha +3s na contagem dele.
+-- * Pirata "Mapa do Tesouro" (30s): revela os 3
+--   geradores por 6s so na tela dele e paga +10 moedas.
+-- * Astronauta "Pulo Lunar" (20s): o antigo Pulo Alto.
+-- * Ninja Neon "Fumaca" (20s): some da vista do
+--   assassino por 3s (o cliente DELE esconde corpo,
+--   nome e barra; a visao dele tambem nao revela).
+--   Continua podendo ser acertado se o assassino
+--   adivinhar a posicao: invisivel nao e invencivel.
+-- * Guardiao Branco "Investida do Escudo" (20s):
+--   avanca rapido; se encostar no assassino, empurra
+--   ele longe e deixa tonto por 1,5s (sem dano).
+-- Equilibrio: UM especial por vez, com recarga propria
+-- guardada no servidor; nao funciona durante a
+-- rasteira nem empilha com ela. O cliente so pede
+-- ("Especial"); quem decide e o servidor, conferindo
+-- papel, estado, skin equipada e desbloqueio.
+-- ==========================================
+local SPECIAL_RADIUS = 12 -- raio da Bencao do Anjo
+local SPECIAL_HEAL = 30 -- vida que a Bencao devolve
+local SPECIAL_DOWN_BONUS = 3 -- segundos extras p/ o caido abencoado
+
+-- Recarga do especial: a duracao depende da skin
+-- (padrao 20s, Pirata 30s), entao guardamos o ultimo
+-- uso E a duracao dele juntos.
+local function specialCooldownReady(player, seconds)
+	powerCooldowns[player] = powerCooldowns[player] or {}
+	local lastUse = powerCooldowns[player].EspecialUso
+	local lastDuration = powerCooldowns[player].EspecialDuracao or 20
+	if lastUse and os.clock() - lastUse < lastDuration then
+		return false
+	end
+	powerCooldowns[player].EspecialUso = os.clock()
+	powerCooldowns[player].EspecialDuracao = seconds
+	return true
+end
+
+-- Deslize para frente (Dash de Skate e Investida).
+-- onMonsterHit, se vier, roda UMA vez se encostar no
+-- assassino durante o deslize (so a Investida usa).
+local function specialDash(player, speed, duration, onMonsterHit)
+	local _, root = getHumanoid(player)
+	if not root then return end
+
+	local look = root.CFrame.LookVector
+	local direction = Vector3.new(look.X, 0, look.Z)
+	if direction.Magnitude < 0.01 then
+		direction = Vector3.new(0, 0, -1)
+	else
+		direction = direction.Unit
+	end
+
+	local attachment = Instance.new("Attachment")
+	attachment.Name = "EspecialPonto"
+	attachment.Parent = root
+	local velocity = Instance.new("LinearVelocity")
+	velocity.Name = "EspecialVelocidade"
+	velocity.Attachment0 = attachment
+	velocity.RelativeTo = Enum.ActuatorRelativeTo.World
+	velocity.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
+	velocity.VectorVelocity = direction * speed
+	velocity.MaxForce = 100000
+	velocity.Parent = root
+
+	local untilTime = os.clock() + duration
+	tacklingUntil[player] = untilTime
+	applySpeed(player)
+
+	task.spawn(function()
+		local hitDone = false
+		while os.clock() < untilTime and roundActive
+			and player.Parent == Players do
+			if onMonsterHit and monster and not hitDone
+				and not isStunned(monster) and not monsterDefeated then
+				local _, monsterRoot = getHumanoid(monster)
+				local _, currentRoot = getHumanoid(player)
+				if monsterRoot and currentRoot then
+					local offset = monsterRoot.Position - currentRoot.Position
+					if offset.Magnitude <= TACKLE_HIT_DISTANCE
+						and math.abs(offset.Y) <= 5 then
+						hitDone = true
+						tackleGraceUntil[player] = os.clock() + 0.8
+						onMonsterHit(direction)
+						break
+					end
+				end
+			end
+			task.wait(0.03)
+		end
+		if velocity.Parent then velocity:Destroy() end
+		if attachment.Parent then attachment:Destroy() end
+		if tacklingUntil[player] == untilTime then
+			tacklingUntil[player] = nil
+		end
+		if player.Parent == Players then
+			applySpeed(player)
+		end
+	end)
+end
+
+local function useSpecial(player)
 	if roles[player] ~= "FUGITIVO" then return end
 	if states[player] ~= "NORMAL" and states[player] ~= "FERIDO" then return end
+	-- Um especial por vez: durante a rasteira/dash, nao.
+	if (tacklingUntil[player] or 0) > os.clock() then return end
+
+	local skinId = player:GetAttribute("SkinVitima") or "NENHUMA"
+	local def = SURVIVOR_SKINS[skinId]
+	if not def then
+		showStatus(player, "Sobrevivente normal nao tem poder especial: "
+			.. "equipe um personagem na LOJA!")
+		return
+	end
+	-- Skin equipada sem desbloqueio nao usa poder (o
+	-- equipar ja confere, mas o servidor confere de novo).
+	if not survivorUnlocked(player, skinId) then return end
 
 	local humanoid, root = getHumanoid(player)
 	if not humanoid or not root then return end
-	-- Pe no chao? (FloorMaterial Air = esta no ar)
-	if humanoid.FloorMaterial == Enum.Material.Air then return end
-	if root.AssemblyLinearVelocity.Y > 8 then return end
 
-	if not cooldownReady(player, "PuloAlto") then return end
+	-- Pulo Lunar no ar nao gasta a recarga a toa.
+	if skinId == "Astronauta" then
+		if humanoid.FloorMaterial == Enum.Material.Air then return end
+		if root.AssemblyLinearVelocity.Y > 8 then return end
+	end
+
+	if not specialCooldownReady(player, def.Recarga) then return end
 	addMissionProgress(player, "UsouPoder", 1)
-	powerEvent:FireClient(player, "PoderAceito", "PuloAlto")
+	powerEvent:FireClient(player, "EspecialAceito", def.Recarga)
 
-	local velocity = root.AssemblyLinearVelocity
-	root.AssemblyLinearVelocity = Vector3.new(velocity.X, HIGH_JUMP_SPEED, velocity.Z)
+	if skinId == "InclusaoTEA" then
+		player:SetAttribute("FocoCalmo", true)
+		task.delay(5, function()
+			if player.Parent == Players then
+				player:SetAttribute("FocoCalmo", false)
+			end
+		end)
+		showStatus(player, "Foco Calmo: o assassino nao te ve por 5s!")
+	elseif skinId == "Atleta" then
+		grantSpeedBoost(player, 2, 30)
+		addBlueTrail(player, 2)
+		showStatus(player, "DISPARADA!")
+	elseif skinId == "Militar" then
+		tacticalShield[player] = true
+		player:SetAttribute("EscudoTatico", true)
+		attachShieldVisual(player)
+		showStatus(player, "Escudo Tatico armado: bloqueia o proximo golpe!")
+	elseif skinId == "SkatistaNeon" then
+		specialDash(player, 70, 0.5, nil)
+		showStatus(player, "Dash de Skate!")
+	elseif skinId == "Anjo" then
+		-- Bencao: cura aliados vivos no raio; caido no
+		-- raio ganha +3s de contagem (nao levanta).
+		local helped = false
+		for other in pairs(participants) do
+			if other ~= player and roles[other] == "FUGITIVO" then
+				local _, otherRoot = getHumanoid(other)
+				if otherRoot
+					and (otherRoot.Position - root.Position).Magnitude
+						<= SPECIAL_RADIUS then
+					if states[other] == "CAIDO" then
+						downBonus[other] = (downBonus[other] or 0)
+							+ SPECIAL_DOWN_BONUS
+						showStatus(other, "A BENCAO do Anjo te deu +"
+							.. SPECIAL_DOWN_BONUS .. "s!")
+						helped = true
+					elseif (states[other] == "NORMAL"
+							or states[other] == "FERIDO")
+						and (healthPoints[other] or 0)
+							< (healthMax[other] or HEALTH_VICTIM) then
+						setHealth(other, (healthPoints[other] or 0)
+							+ SPECIAL_HEAL, healthMax[other])
+						helped = true
+					end
+				end
+			end
+		end
+		if (healthPoints[player] or 0) < (healthMax[player] or HEALTH_VICTIM) then
+			setHealth(player, (healthPoints[player] or 0) + SPECIAL_HEAL,
+				healthMax[player])
+			helped = true
+		end
+		showStatus(player, if helped
+			then "Bencao: vida e tempo para a equipe!"
+			else "Bencao: ninguem precisando de ajuda por perto.")
+	elseif skinId == "Pirata" then
+		reward(player, 10)
+		powerEvent:FireClient(player, "RevelarGeradores", 6)
+		showStatus(player, "Mapa do Tesouro: geradores revelados! +10 moedas")
+	elseif skinId == "Astronauta" then
+		local velocity = root.AssemblyLinearVelocity
+		root.AssemblyLinearVelocity = Vector3.new(velocity.X,
+			HIGH_JUMP_SPEED, velocity.Z)
+		showStatus(player, "Pulo Lunar!")
+	elseif skinId == "NinjaNeon" then
+		player:SetAttribute("FumacaAtiva", true)
+		task.delay(3, function()
+			if player.Parent == Players then
+				player:SetAttribute("FumacaAtiva", false)
+			end
+		end)
+		showStatus(player, "Fumaca: voce sumiu da vista do assassino!")
+	elseif skinId == "GuardiaoBranco" then
+		specialDash(player, 60, 0.45, function(direction)
+			-- Empurrao forte no assassino + tontura curta.
+			local _, monsterRoot = getHumanoid(monster)
+			if monsterRoot then
+				monsterRoot.AssemblyLinearVelocity = direction * 42
+					+ Vector3.new(0, 14, 0)
+			end
+			if stunMonsterTimed(1.5) then
+				broadcast(player.Name
+					.. " investiu no assassino com o escudo! Ele esta TONTO!")
+			end
+			showStatus(player, "Investida do Escudo acertou!")
+		end)
+		showStatus(player, "Investida do Escudo!")
+	end
 end
 
 -- RASTEIRA DEFENSIVA do inocente: desliza rapido para frente.
@@ -4261,7 +4916,7 @@ powerEvent.OnServerEvent:Connect(function(player, powerName, extra)
 			dataDirty[player] = true
 			showStatus(player, "Skin escolhida: Vampira da Lua")
 		else
-			showStatus(player, "Vampira da Lua: compra com moedinhas no painel Classes!")
+			showStatus(player, "Vampira da Lua: compra com moedinhas na LOJA!")
 		end
 		return
 	elseif powerName == "Comprar:VampiraDaLua" then
@@ -4288,6 +4943,14 @@ powerEvent.OnServerEvent:Connect(function(player, powerName, extra)
 		end
 		return
 	elseif powerName == "Comprar:MochilaRetrovisor" then
+		-- TEMPORADA 1 (0.9.2): a Retrovisor NAO esta a venda
+		-- para jogador comum; ela chega na Temporada 2.
+		-- Testador continua comprando como ja estava.
+		if TEMPORADA_ATUAL == 1 and not isTester(player) then
+			showStatus(player, "Mochila Retrovisor chega na TEMPORADA QUE VEM! "
+				.. "Na Temporada 1, a do evento e a Mochila Camera.")
+			return
+		end
 		-- Compra com MOEDINHAS (dinheiro do jogo, nao Robux):
 		-- mesmo esquema da Vampira da Lua. O servidor confere
 		-- preco e saldo; sem moeda suficiente, nao cobra nada.
@@ -4320,11 +4983,20 @@ powerEvent.OnServerEvent:Connect(function(player, powerName, extra)
 		if not backpackVariantUnlocked(player, variant) then
 			if variant == "MochilaCamera" then
 				showStatus(player, "Mochila Camera e do EVENTO DE NATAL: "
-					.. "entra todo dia e junta 12 dias de login!")
+					.. "junta 12 dias de login E joga 3 partidas no evento!")
 			elseif variant == "MochilaRetrovisor" then
-				showStatus(player, "Mochila Retrovisor: compra com moedinhas no painel Classes!")
+				if TEMPORADA_ATUAL == 1 and not isTester(player) then
+					showStatus(player, "Mochila Retrovisor chega na TEMPORADA QUE VEM!")
+				else
+					showStatus(player, "Mochila Retrovisor: compra com moedinhas na LOJA!")
+				end
 			else
-				showStatus(player, "Mirror Backpack e LENDARIA: desbloqueia na loja premium (em breve)!")
+				if TEMPORADA_ATUAL == 1 and not isTester(player) then
+					showStatus(player, "Mirror Backpack e de uma TEMPORADA FUTURA: "
+						.. "por enquanto, so testadores usam!")
+				else
+					showStatus(player, "Mirror Backpack e LENDARIA: desbloqueia na loja premium (em breve)!")
+				end
 			end
 			return
 		end
@@ -4341,21 +5013,76 @@ powerEvent.OnServerEvent:Connect(function(player, powerName, extra)
 		end
 		dataDirty[player] = true
 		return
-	elseif powerName == "Vitima:InclusaoTEA" then
-		-- Personagem de INCLUSAO: GRATIS para todo mundo,
-		-- sem desbloqueio e sem moeda. O servidor so
-		-- alterna equipar/guardar e aplica o visual se o
-		-- jogador nao for o monstro da rodada.
-		if player:GetAttribute("SkinVitima") == "InclusaoTEA" then
+	elseif powerName:sub(1, 8) == "Comprar:"
+		and SURVIVOR_SKINS[powerName:sub(9)]
+		and COIN_SHOP[powerName:sub(9)] then
+		-- Compra de skin de SOBREVIVENTE com moedinhas
+		-- (Skatista Neon, Anjo, Pirata): mesmo esquema da
+		-- Vampira. O poder especial vem JUNTO na compra.
+		local skinId = powerName:sub(9)
+		local def = SURVIVOR_SKINS[skinId]
+		if survivorUnlocked(player, skinId) then
+			player:SetAttribute("SkinVitima", skinId)
+			if roles[player] ~= "MONSTRO" then
+				attachSurvivorSkin(player)
+			end
+			showStatus(player, def.Nome .. " ja e sua: equipada!")
+			dataDirty[player] = true
+			return
+		end
+		local price = COIN_SHOP[skinId]
+		local stats = player:FindFirstChild("leaderstats")
+		local coins = stats and stats:FindFirstChild("Moedas")
+		if coins and coins.Value >= price then
+			coins.Value -= price
+			player:SetAttribute("Skin" .. skinId .. "Desbloqueada", true)
+			player:SetAttribute("SkinVitima", skinId)
+			if roles[player] ~= "MONSTRO" then
+				attachSurvivorSkin(player)
+			end
+			dataDirty[player] = true
+			showStatus(player, def.Nome .. " comprada e equipada! "
+				.. "Poder especial: " .. def.Poder)
+		else
+			showStatus(player, "Moedas insuficientes para " .. def.Nome .. "!")
+		end
+		return
+	elseif powerName:sub(1, 7) == "Vitima:" then
+		-- Equipar/guardar skin de sobrevivente (0.9.2):
+		-- vale para TODAS as skins. O servidor confere o
+		-- desbloqueio de cada uma; clicar na equipada
+		-- guarda (volta ao Sobrevivente normal).
+		local skinId = powerName:sub(8)
+		if skinId == "Sobrevivente" then
 			player:SetAttribute("SkinVitima", "NENHUMA")
 			removeInclusionSkin(player)
-			showStatus(player, "Personagem Inclusao TEA guardado.")
+			showStatus(player, "Sobrevivente normal equipado "
+				.. "(seu avatar, sem poder especial).")
+			dataDirty[player] = true
+			return
+		end
+		local def = SURVIVOR_SKINS[skinId]
+		if not def then return end
+		if player:GetAttribute("SkinVitima") == skinId then
+			player:SetAttribute("SkinVitima", "NENHUMA")
+			removeInclusionSkin(player)
+			showStatus(player, def.Nome .. " guardado.")
 		else
-			player:SetAttribute("SkinVitima", "InclusaoTEA")
-			if roles[player] ~= "MONSTRO" then
-				attachInclusionSkin(player)
+			if not survivorUnlocked(player, skinId) then
+				showStatus(player, def.Nome .. " bloqueado: " .. def.Dica .. "!")
+				return
 			end
-			showStatus(player, "Inclusao TEA equipado! Respeite todos os amiguinhos.")
+			player:SetAttribute("SkinVitima", skinId)
+			if roles[player] ~= "MONSTRO" then
+				attachSurvivorSkin(player)
+			end
+			if skinId == "InclusaoTEA" then
+				showStatus(player, "Inclusao TEA equipado! "
+					.. "Respeite todos os amiguinhos.")
+			else
+				showStatus(player, def.Nome .. " equipado! "
+					.. "Poder especial: " .. def.Poder)
+			end
 		end
 		dataDirty[player] = true
 		return
@@ -4384,6 +5111,11 @@ powerEvent.OnServerEvent:Connect(function(player, powerName, extra)
 
 	if not roundActive or not participants[player] then return end
 
+	-- Durante a ROLETA DO ASSASSINO (0.9.2) ninguem usa
+	-- poder nem ataca: a rodada so comeca de verdade
+	-- depois da revelacao do nome sorteado.
+	if rouletteActive then return end
+
 	-- Escondido no armario nao usa poder nenhum (0.9.1):
 	-- nem correr, nem pulo, nem rasteira. Para jogar,
 	-- primeiro sai pelo prompt do armario.
@@ -4410,8 +5142,11 @@ powerEvent.OnServerEvent:Connect(function(player, powerName, extra)
 		monsterVision(player)
 	elseif powerName == "Correr" then
 		monsterRun(player)
-	elseif powerName == "PuloAlto" then
-		victimHighJump(player)
+	elseif powerName == "Especial" then
+		-- Poder especial da skin equipada (0.9.2). O
+		-- antigo "PuloAlto" generico nao existe mais:
+		-- pulo alto agora e o Pulo Lunar do Astronauta.
+		useSpecial(player)
 	elseif powerName == "Rasteira" then
 		victimTackle(player)
 	elseif powerName == "Atacar" then
@@ -4442,6 +5177,8 @@ while true do
 	table.clear(tacklingUntil)
 	table.clear(tackleGraceUntil)
 	table.clear(attackReadyAt)
+	table.clear(downBonus)
+	table.clear(tacticalShield)
 	table.clear(sprintHeld)
 	table.clear(sprintActive)
 
@@ -4464,7 +5201,12 @@ while true do
 
 	if #playerList >= MIN_PLAYERS then
 		-- Sorteia o monstro. Os outros sao fugitivos.
-		monster = playerList[math.random(1, #playerList)]
+		-- O INDICE sorteado tambem vai para a ROLETA
+		-- (0.9.2): o cliente anima a roda ate parar
+		-- exatamente neste indice. Quem sorteia e o
+		-- servidor; a roleta nunca muda o resultado.
+		local monsterIndex = math.random(1, #playerList)
+		monster = playerList[monsterIndex]
 		monsterDefeated = false
 		roundActive = true
 		resetGenerators()
@@ -4480,6 +5222,28 @@ while true do
 				end
 			end
 			addMissionProgress(player, "JogouRodada", 1)
+			-- Total de rodadas da conta (0.9.2): e o
+			-- desbloqueio do Atleta XR7. Salvo na DataStore.
+			player:SetAttribute("RodadasJogadasTotal",
+				(player:GetAttribute("RodadasJogadasTotal") or 0) + 1)
+			dataDirty[player] = true
+			-- Partida do EVENTO DE NATAL (0.9.2): conta
+			-- para o requisito duplo da Mochila Camera
+			-- (12 dias de login + 3 partidas no evento).
+			-- O contador fica salvo na DataStore.
+			if eventActive() then
+				player:SetAttribute("LoginEventoPartidas",
+					(player:GetAttribute("LoginEventoPartidas") or 0) + 1)
+				dataDirty[player] = true
+				if checkCameraUnlock(player) then
+					task.delay(4, function()
+						if player.Parent == Players then
+							showStatus(player, "🎒 MOCHILA CAMERA DESBLOQUEADA! "
+								.. "Equipa na aba ITENS da LOJA!", true)
+						end
+					end)
+				end
+			end
 			participants[player] = true
 			player:SetAttribute("EmPartida", true)
 			rescuedOnce[player] = false
@@ -4515,12 +5279,13 @@ while true do
 				and (player:GetAttribute("MochilaEquipada") or "NENHUMA") ~= "NENHUMA" then
 				attachBackpack(player)
 			end
-			-- Fugitivo com o personagem de inclusao equipado
-			-- entra na arena com o visual dele (cordao de
-			-- girassol, fone abafador e roupa calma).
+			-- Fugitivo com skin de sobrevivente equipada
+			-- entra na arena com o visual dela (o TEA com
+			-- o visual completo dele; as outras, paleta e
+			-- pecas de assinatura).
 			if roles[player] == "FUGITIVO"
-				and player:GetAttribute("SkinVitima") == "InclusaoTEA" then
-				attachInclusionSkin(player)
+				and (player:GetAttribute("SkinVitima") or "NENHUMA") ~= "NENHUMA" then
+				attachSurvivorSkin(player)
 			end
 		end
 
@@ -4543,11 +5308,45 @@ while true do
 			end
 		end
 
-		task.wait(2)
+		-- ==========================================
+		-- ROLETA DO ASSASSINO (0.9.2)
+		-- Todo mundo ja esta na arena, com papel e visual
+		-- prontos, mas CONGELADO (raiz ancorada) e sem
+		-- poder usar poder (trava rouletteActive). O
+		-- servidor manda nomes + indice sorteado para cada
+		-- participante e espera o giro + a revelacao.
+		-- A contagem de 180s (ROUND_TIME) so comeca depois
+		-- deste bloco. Quem entrou depois do sorteio NAO
+		-- e participante: fica no lobby, nao ve a roleta
+		-- e nao trava a rodada (ve o resultado pelo aviso
+		-- e joga na proxima).
+		-- ==========================================
+		rouletteActive = true
+		for player in pairs(participants) do
+			setFrozen(player, true)
+		end
+		local rouletteNames = {}
+		for i, player in ipairs(playerList) do
+			rouletteNames[i] = player.Name
+		end
+		for _, player in ipairs(playerList) do
+			rouletteEvent:FireClient(player, rouletteNames,
+				monsterIndex, ROULETTE_SPIN_TIME)
+		end
+		broadcast("A ROLETA DO ASSASSINO ESTA GIRANDO...", true)
+		task.wait(ROULETTE_SPIN_TIME + ROULETTE_REVEAL_TIME)
+		for player in pairs(participants) do
+			if player.Parent == Players then
+				setFrozen(player, false)
+			end
+		end
+		rouletteActive = false
+
 		-- (0.9.1) Sem connectMonsterTouch: encostar nao
 		-- captura mais. O monstro derruba so com o golpe
 		-- do botao ATACAR (evento "Atacar" -> monsterAttack).
-		broadcast(monster.Name .. " E O MONSTRO! FUJAM!", true)
+		broadcast(monster.Name .. " E O ASSASSINO! FUJAM!", true)
+		task.wait(1.2) -- tempo de ler o anuncio antes da contagem
 
 		local winner = nil
 		local monsterDown = false

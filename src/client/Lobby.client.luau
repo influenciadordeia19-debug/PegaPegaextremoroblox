@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - LOBBY (cliente)
--- VERSAO 0.8
+-- VERSAO 0.9.2
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Este arquivo cuida destas coisas do lobby/partida:
@@ -8,20 +8,36 @@
 --   em andamento, trocando a camera entre os jogadores
 --   vivos da arena. A camera e so deste cliente: o
 --   espectador nao usa poder nem atrapalha ninguem.
--- * Botao CLASSES: painel com abas ASSASSINOS,
---   SOBREVIVENTES e ITENS, categorias GRATIS /
---   MOEDINHAS / ROBUX. Quem decide compra e desbloqueio
+-- * Botao LOJA (0.9.2, era o "Classes"): painel com
+--   abas ASSASSINOS, SOBREVIVENTES, ITENS e PRODUTOS,
+--   categorias GRATIS / MOEDINHAS / ROBUX, com preco,
+--   cadeado e compra. Quem decide compra e desbloqueio
 --   e o SERVIDOR; aqui a gente so mostra e manda o pedido.
+-- * Botao INVENTARIO (0.9.2): painel SO com o que o
+--   jogador JA TEM (colecao): sobreviventes, assassinos
+--   e mochilas desbloqueados + a trilha de velocidade,
+--   cada um com EQUIPAR quando da. Sem preco, sem
+--   cadeado: e a colecao dele, nao a loja.
 --   Na aba ITENS ficam as MOCHILAS: Camera (gratis, do
---   evento de login), Retrovisor (moedinhas) e a Mirror
+--   evento de Natal), Retrovisor (moedinhas) e a Mirror
 --   Backpack de espelho (lendaria premium, branca/preta).
+--   TEMPORADAS (0.9.2): na Temporada 1 (Natal) so a
+--   Camera esta ativa; Retrovisor e Mirror aparecem
+--   como "TEMPORADA QUE VEM", com cadeado, sem compra
+--   e sem equipar para jogador comum (testador usa
+--   normal; o servidor decide pelo atributo Testador).
 -- * Painel do LOGIN DIARIO DE NATAL: mostra os dias de
---   login do evento, a recompensa de hoje e o progresso
---   para ganhar a Mochila Camera gratis (12 dias).
+--   login do evento, a recompensa de hoje e os DOIS
+--   progressos da Mochila Camera gratis (0.9.2):
+--   12 dias de login E 3 partidas no evento.
 -- * Botao ESPELHO: quem esta com QUALQUER mochila
 --   equipada vira a camera para tras durante a partida
 --   (visao traseira). NAO e reflexo de verdade no
 --   espelho: reflexo em tempo real pesa demais no Roblox.
+-- * CONTADOR DE MOEDAS (0.9.2): pilula dourada SEMPRE
+--   visivel no canto superior direito, no lobby e na
+--   partida, atualizando ao vivo. No lobby ela e o
+--   destaque do topo (la nao tem barra de vida).
 --
 -- Direcao de arte: TERROR de verdade. Interface limpa,
 -- escura, vermelho contido, letra forte e legivel.
@@ -72,14 +88,64 @@ local function myCoins()
 	return coins and coins.Value or 0
 end
 
+-- Formata as moedas no padrao BR: 1250 vira "1.250".
+local function formatCoins(value)
+	local text = tostring(math.max(0, math.floor(value)))
+	local formatted = text:reverse():gsub("(%d%d%d)", "%1."):reverse()
+	if formatted:sub(1, 1) == "." then
+		formatted = formatted:sub(2)
+	end
+	return formatted
+end
+
 -- ==========================================
--- BOTOES DO LOBBY: ASSISTIR e CLASSES
+-- CONTADOR DE MOEDAS (0.9.2, pedido do filho)
+-- Pilula dourada no canto superior direito, SEMPRE
+-- visivel e legivel: no lobby e na partida. Atualiza
+-- ao vivo a cada moeda ganha (missao, gerador, login,
+-- resgate...), porque le o leaderstats direto.
+-- No LOBBY ela e o destaque do topo: la NAO tem barra
+-- de vida (a barra de vida e so da partida, no script
+-- de Poderes). Na partida ela continua pequena e
+-- discreta, sem brigar com a pilula de status do topo.
+-- ==========================================
+local coinPill = Instance.new("Frame")
+coinPill.Name = "ContadorMoedas"
+coinPill.Size = UDim2.new(0, 182, 0, 38)
+coinPill.AnchorPoint = Vector2.new(1, 0)
+coinPill.Position = UDim2.new(1, -10, 0, 10)
+coinPill.BackgroundColor3 = PANEL_COLOR
+coinPill.BackgroundTransparency = 0.08
+coinPill.BorderSizePixel = 0
+coinPill.Parent = gui
+rounded(coinPill, 9)
+stroke(coinPill, GOLD, 2)
+
+local coinText = Instance.new("TextLabel")
+coinText.Name = "TextoMoedas"
+coinText.Size = UDim2.new(1, -12, 1, 0)
+coinText.Position = UDim2.new(0, 6, 0, 0)
+coinText.BackgroundTransparency = 1
+coinText.Text = "🪙 MOEDAS 0"
+coinText.TextColor3 = GOLD
+coinText.Font = Enum.Font.GothamBlack
+coinText.TextSize = 16
+coinText.TextXAlignment = Enum.TextXAlignment.Center
+coinText.Parent = coinPill
+
+local function refreshCoinPill()
+	coinText.Text = "🪙 MOEDAS " .. formatCoins(myCoins())
+end
+refreshCoinPill()
+
+-- ==========================================
+-- BOTOES DO LOBBY: ASSISTIR, LOJA e INVENTARIO
 -- Ficam embaixo, no meio, pequenos e discretos.
 -- ==========================================
 local function lobbyButton(name, text, xOffset, accent)
 	local button = Instance.new("TextButton")
 	button.Name = name
-	button.Size = UDim2.new(0, 128, 0, 42)
+	button.Size = UDim2.new(0, 120, 0, 42)
 	button.AnchorPoint = Vector2.new(0.5, 1)
 	button.Position = UDim2.new(0.5, xOffset, 1, -14)
 	button.BackgroundColor3 = PANEL_COLOR
@@ -97,8 +163,9 @@ local function lobbyButton(name, text, xOffset, accent)
 	return button
 end
 
-local watchButton = lobbyButton("BotaoAssistir", "👁 ASSISTIR", -70, RED)
-local classesButton = lobbyButton("BotaoClasses", "☰ CLASSES", 70, GOLD)
+local watchButton = lobbyButton("BotaoAssistir", "👁 ASSISTIR", -134, RED)
+local classesButton = lobbyButton("BotaoLoja", "🛒 LOJA", 0, GOLD)
+local inventoryButton = lobbyButton("BotaoInventario", "🎒 INVENTÁRIO", 134, BLUE)
 
 -- ==========================================
 -- ASSISTIR (espectador)
@@ -249,7 +316,7 @@ task.spawn(function()
 end)
 
 -- ==========================================
--- PAINEL DE CLASSES
+-- PAINEL DA LOJA (era "Classes" ate a 0.9.1)
 -- Catalogo do lancamento (CATALOGO.md). "Pronto" quer
 -- dizer: o visual ja existe no jogo. O que nao esta
 -- pronto aparece como EM BREVE e nao cobra nada.
@@ -270,41 +337,60 @@ local CATALOG = {
 		Categoria = "ROBUX", Pronto = false, Tipo = "Monstro" },
 	{ Id = "HackerX1", Aba = "Assassinos", Nome = "Hacker X1",
 		Categoria = "ROBUX", Detalhe = "raro - 499 Robux", Pronto = true, Tipo = "Monstro" },
-	-- SOBREVIVENTES (a maioria das skins ainda nao tem
-	-- visual modelado: fica EM BREVE de verdade, sem
-	-- prometer o que nao tem. Excecao: o Inclusao TEA,
-	-- que ja esta pronto e e gratis para todo mundo)
+	-- SOBREVIVENTES (0.9.2): TODAS as skins equipam de
+	-- verdade agora, cada uma com o seu PODER ESPECIAL
+	-- (o "⚡" no detalhe). O visual e simples (cores +
+	-- pecas de assinatura; o TEA tem o visual completo
+	-- dele) e o poder vem JUNTO com o personagem:
+	-- gratis = poder gratis, moedinhas = vem na compra,
+	-- premium = vem com o premium. Nada de vender poder
+	-- separado. Sobrevivente normal nao tem especial.
 	{ Id = "Sobrevivente", Aba = "Sobreviventes", Nome = "Sobrevivente",
-		Categoria = "GRATIS", Detalhe = "seu avatar", Pronto = false, Tipo = "Base" },
+		Categoria = "GRATIS", Detalhe = "seu avatar • sem poder especial",
+		Pronto = true, Tipo = "Sobrevivente" },
 	{ Id = "InclusaoTEA", Aba = "Sobreviventes", Nome = "Inclusão TEA",
-		Categoria = "GRATIS", Detalhe = "inclusão: cordão de girassol + fone abafador",
+		Categoria = "GRATIS", Detalhe = "⚡ Foco Calmo • cordão de girassol + fone abafador",
 		Pronto = true, Tipo = "Vitima" },
 	{ Id = "Atleta", Aba = "Sobreviventes", Nome = "Atleta XR7",
-		Categoria = "GRATIS", Detalhe = "jogar 3 rodadas", Pronto = false, Tipo = "Sobrevivente" },
+		Categoria = "GRATIS", Detalhe = "⚡ Disparada • jogar 3 rodadas", Pronto = true, Tipo = "Sobrevivente" },
 	{ Id = "Militar", Aba = "Sobreviventes", Nome = "Militar Extremo",
-		Categoria = "GRATIS", Detalhe = "salvar 1 companheiro", Pronto = false, Tipo = "Sobrevivente" },
+		Categoria = "GRATIS", Detalhe = "⚡ Escudo Tático • salvar 1 companheiro", Pronto = true, Tipo = "Sobrevivente" },
 	{ Id = "SkatistaNeon", Aba = "Sobreviventes", Nome = "Skatista Neon",
-		Categoria = "MOEDAS", Preco = 1200, Pronto = false, Tipo = "Sobrevivente" },
-	{ Id = "Anjo", Aba = "Sobreviventes", Nome = "Anjo",
-		Categoria = "MOEDAS", Preco = 2000, Pronto = false, Tipo = "Sobrevivente" },
+		Categoria = "MOEDAS", Preco = 1200, Detalhe = "⚡ Dash de Skate", Pronto = true, Tipo = "Sobrevivente" },
+	{ Id = "Anjo", Aba = "Sobreviventes", Nome = "Anjo Guerreiro Medieval",
+		Categoria = "MOEDAS", Preco = 2000, Detalhe = "⚡ Bênção", Pronto = true, Tipo = "Sobrevivente" },
 	{ Id = "Pirata", Aba = "Sobreviventes", Nome = "Pirata",
-		Categoria = "MOEDAS", Preco = 3000, Pronto = false, Tipo = "Sobrevivente" },
+		Categoria = "MOEDAS", Preco = 3000, Detalhe = "⚡ Mapa do Tesouro", Pronto = true, Tipo = "Sobrevivente" },
 	{ Id = "Astronauta", Aba = "Sobreviventes", Nome = "Astronauta",
-		Categoria = "ROBUX", Pronto = false, Tipo = "Sobrevivente" },
+		Categoria = "ROBUX", Detalhe = "⚡ Pulo Lunar", Pronto = true, Tipo = "Sobrevivente" },
 	{ Id = "NinjaNeon", Aba = "Sobreviventes", Nome = "Ninja Neon",
-		Categoria = "ROBUX", Pronto = false, Tipo = "Sobrevivente" },
+		Categoria = "ROBUX", Detalhe = "⚡ Fumaça", Pronto = true, Tipo = "Sobrevivente" },
 	{ Id = "GuardiaoBranco", Aba = "Sobreviventes", Nome = "Guardião Branco",
-		Categoria = "ROBUX", Pronto = false, Tipo = "Sobrevivente" },
+		Categoria = "ROBUX", Detalhe = "⚡ Investida do Escudo", Pronto = true, Tipo = "Sobrevivente" },
 	-- ITENS: as MOCHILAS classificadas (0.8). Uma equipada
 	-- por vez; todas dao a visao traseira (botao ESPELHO).
+	-- TEMPORADA 1 (0.9.2): so a Camera esta ativa;
+	-- Retrovisor e Mirror sao "TEMPORADA QUE VEM".
 	{ Id = "MochilaCamera", Aba = "Itens", Nome = "Mochila Câmera",
-		Categoria = "GRATIS", Detalhe = "evento: 12 dias de login", Pronto = true, Tipo = "Mochila" },
+		Categoria = "GRATIS", Detalhe = "evento: 12 dias de login + 3 partidas", Pronto = true, Tipo = "Mochila" },
 	{ Id = "MochilaRetrovisor", Aba = "Itens", Nome = "Mochila Retrovisor (telinha)",
-		Categoria = "MOEDAS", Preco = 5000, Pronto = true, Tipo = "Mochila" },
+		Categoria = "MOEDAS", Preco = 5000, Detalhe = "temporada que vem", Pronto = true, Tipo = "Mochila" },
 	{ Id = "MirrorBranca", Aba = "Itens", Nome = "Mirror Backpack BRANCA",
-		Categoria = "ROBUX", Detalhe = "lendária - principal", Pronto = true, Tipo = "Mochila" },
+		Categoria = "ROBUX", Detalhe = "temporada futura - lendária", Pronto = true, Tipo = "Mochila" },
 	{ Id = "MirrorPreta", Aba = "Itens", Nome = "Mirror Backpack PRETA",
-		Categoria = "ROBUX", Detalhe = "lendária - variante", Pronto = true, Tipo = "Mochila" },
+		Categoria = "ROBUX", Detalhe = "temporada futura - variante", Pronto = true, Tipo = "Mochila" },
+	-- PRODUTOS (0.9.2): passes e pacotes da loja. Por
+	-- enquanto EM BREVE de verdade: os passes/produtos
+	-- do Roblox ainda nao foram criados por Junior;
+	-- quando forem, os IDs entram aqui e no servidor.
+	{ Id = "DobroMoedas", Aba = "Produtos", Nome = "Dobro de Moedas",
+		Categoria = "ROBUX", Detalhe = "passe: 2x moedas em tudo", Pronto = false, Tipo = "Produto" },
+	{ Id = "ChanceMonstro", Aba = "Produtos", Nome = "Chance Dobrada de Monstro",
+		Categoria = "ROBUX", Detalhe = "passe: peso 2 no sorteio do assassino", Pronto = false, Tipo = "Produto" },
+	{ Id = "PacoteMoedas", Aba = "Produtos", Nome = "Pacote de Moedas",
+		Categoria = "ROBUX", Detalhe = "produto: moedas na hora, toda compra", Pronto = false, Tipo = "Produto" },
+	{ Id = "VIP", Aba = "Produtos", Nome = "VIP",
+		Categoria = "ROBUX", Detalhe = "passe: nome dourado e respeito no lobby", Pronto = false, Tipo = "Produto" },
 }
 
 local classesPanel = Instance.new("Frame")
@@ -331,7 +417,7 @@ local classesTitle = Instance.new("TextLabel")
 classesTitle.Size = UDim2.new(1, -50, 0, 34)
 classesTitle.Position = UDim2.new(0, 12, 0, 4)
 classesTitle.BackgroundTransparency = 1
-classesTitle.Text = "CLASSES"
+classesTitle.Text = "LOJA"
 classesTitle.TextColor3 = BONE
 classesTitle.Font = Enum.Font.Creepster
 classesTitle.TextSize = 24
@@ -354,13 +440,13 @@ rounded(closeButton, 8)
 
 local coinsLabel = Instance.new("TextLabel")
 coinsLabel.Name = "MinhasMoedas"
-coinsLabel.Size = UDim2.new(1, -24, 0, 18)
-coinsLabel.Position = UDim2.new(0, 12, 0, 38)
+coinsLabel.Size = UDim2.new(1, -24, 0, 20)
+coinsLabel.Position = UDim2.new(0, 12, 0, 37)
 coinsLabel.BackgroundTransparency = 1
-coinsLabel.Text = "Moedas: 0"
+coinsLabel.Text = "🪙 MOEDAS 0"
 coinsLabel.TextColor3 = GOLD
-coinsLabel.Font = Enum.Font.GothamBold
-coinsLabel.TextSize = 12
+coinsLabel.Font = Enum.Font.GothamBlack
+coinsLabel.TextSize = 14
 coinsLabel.TextXAlignment = Enum.TextXAlignment.Left
 coinsLabel.Parent = classesPanel
 
@@ -369,13 +455,13 @@ local tabButtons = {}
 local function makeTab(name, text, x)
 	local button = Instance.new("TextButton")
 	button.Name = name
-	button.Size = UDim2.new(0, 142, 0, 30)
+	button.Size = UDim2.new(0, 104, 0, 30)
 	button.Position = UDim2.new(0, x, 0, 60)
 	button.BackgroundColor3 = Color3.fromRGB(30, 27, 38)
 	button.Text = text
 	button.TextColor3 = BONE
 	button.Font = Enum.Font.GothamBlack
-	button.TextSize = 12
+	button.TextSize = 11
 	button.AutoButtonColor = true
 	button.Parent = classesPanel
 	rounded(button, 8)
@@ -384,8 +470,9 @@ local function makeTab(name, text, x)
 	return button
 end
 local tabAssassins = makeTab("AbaAssassinos", "ASSASSINOS", 12)
-local tabSurvivors = makeTab("AbaSobreviventes", "SOBREVIVENTES", 160)
-local tabItems = makeTab("AbaItens", "ITENS", 308)
+local tabSurvivors = makeTab("AbaSobreviventes", "SOBREVIVENTES", 122)
+local tabItems = makeTab("AbaItens", "ITENS", 232)
+local tabProducts = makeTab("AbaProdutos", "PRODUTOS", 342)
 
 local listFrame = Instance.new("ScrollingFrame")
 listFrame.Name = "ListaClasses"
@@ -409,6 +496,11 @@ local function entryState(entry)
 	if entry.Tipo == "Base" then
 		return "SEU AVATAR", false
 	end
+	if entry.Tipo == "Produto" then
+		-- Produtos da loja (passes/pacotes): ainda nao
+		-- vendem; entram quando Junior criar os passes.
+		return "🔒 EM BREVE", false
+	end
 	if entry.Tipo == "Vitima" then
 		-- Personagem de sobrevivente GRATIS (Inclusao TEA):
 		-- equipa para todo mundo; clicar de novo guarda.
@@ -416,6 +508,44 @@ local function entryState(entry)
 			return "✓ EQUIPADO", true
 		end
 		return "EQUIPAR", true
+	end
+	if entry.Tipo == "Sobrevivente" then
+		-- Skins de sobrevivente (0.9.2): cada uma com o
+		-- seu desbloqueio, e o poder especial vem junto.
+		local equipped = player:GetAttribute("SkinVitima") or "NENHUMA"
+		if entry.Id == "Sobrevivente" then
+			-- Voltar ao avatar normal (sem especial).
+			if equipped == "NENHUMA" then return "✓ EQUIPADO", false end
+			return "EQUIPAR", true
+		end
+		if equipped == entry.Id then
+			return "✓ EQUIPADO", true -- clicar de novo guarda
+		end
+		if entry.Id == "Atleta" then
+			local total = player:GetAttribute("RodadasJogadasTotal") or 0
+			if total < 3 then return "🔒 RODADAS " .. total .. "/3", false end
+			return "EQUIPAR", true
+		end
+		if entry.Id == "Militar" then
+			local total = player:GetAttribute("ResgatesTotal") or 0
+			if total < 1 then return "🔒 SALVE 1 AMIGO", false end
+			return "EQUIPAR", true
+		end
+		if entry.Categoria == "MOEDAS" then
+			local unlocked = player:GetAttribute("Skin" .. entry.Id
+				.. "Desbloqueada") == true
+			if unlocked then return "EQUIPAR", true end
+			if myCoins() >= (entry.Preco or 0) then
+				return "COMPRAR " .. entry.Preco, true
+			end
+			return entry.Preco .. " MOEDAS", false
+		end
+		-- ROBUX: premium ainda nao vende neste lancamento;
+		-- quem tiver o desbloqueio (teste) equipa normal.
+		local unlocked = player:GetAttribute("Skin" .. entry.Id
+			.. "Desbloqueada") == true
+		if unlocked then return "EQUIPAR", true end
+		return "🔒 PREMIUM", false
 	end
 	if not entry.Pronto then
 		if entry.Categoria == "ROBUX" then
@@ -458,9 +588,18 @@ local function entryState(entry)
 			return "🔒 PREMIUM", false
 		end
 	elseif entry.Tipo == "Mochila" then
+		-- TEMPORADA 1 (0.9.2): Retrovisor e Mirror sao da
+		-- TEMPORADA QUE VEM: cadeado, sem compra e sem
+		-- equipar para jogador comum. Testador (atributo
+		-- Testador, ligado pelo servidor) usa como ja
+		-- estava. A Camera e a unica ativa nesta temporada.
+		if entry.Id ~= "MochilaCamera"
+			and player:GetAttribute("Testador") ~= true then
+			return "🔒 TEMPORADA QUE VEM", false
+		end
 		-- Cada mochila tem o seu desbloqueio (servidor confere):
-		-- Camera = evento de login; Retrovisor = moedinhas;
-		-- Mirror (branca/preta) = pacote lendario premium.
+		-- Camera = evento (login + partidas); Retrovisor =
+		-- moedinhas; Mirror (branca/preta) = lendaria premium.
 		local unlocked
 		if entry.Id == "MochilaCamera" then
 			unlocked = player:GetAttribute("MochilaCameraDesbloqueada") == true
@@ -477,7 +616,8 @@ local function entryState(entry)
 		end
 		if entry.Id == "MochilaCamera" then
 			local dias = player:GetAttribute("LoginEventoDias") or 0
-			return "🔒 LOGIN " .. dias .. "/12", false
+			local partidas = player:GetAttribute("LoginEventoPartidas") or 0
+			return "🔒 EVENTO " .. dias .. "/12 + " .. partidas .. "/3", false
 		end
 		if entry.Id == "MochilaRetrovisor" then
 			if myCoins() >= (entry.Preco or 0) then
@@ -509,6 +649,14 @@ local function entryAction(entry)
 		end
 	elseif entry.Tipo == "Vitima" then
 		powerEvent:FireServer("Vitima:" .. entry.Id)
+	elseif entry.Tipo == "Sobrevivente" then
+		local unlocked = player:GetAttribute("Skin" .. entry.Id
+			.. "Desbloqueada") == true
+		if entry.Categoria == "MOEDAS" and not unlocked then
+			powerEvent:FireServer("Comprar:" .. entry.Id)
+		else
+			powerEvent:FireServer("Vitima:" .. entry.Id)
+		end
 	end
 end
 
@@ -519,12 +667,14 @@ local function buildList()
 	end
 	table.clear(entryFrames)
 
-	coinsLabel.Text = "Moedas: " .. myCoins()
+	coinsLabel.Text = "🪙 MOEDAS " .. formatCoins(myCoins())
 	tabAssassins.BackgroundColor3 = if currentTab == "Assassinos"
 		then Color3.fromRGB(74, 30, 38) else Color3.fromRGB(30, 27, 38)
 	tabSurvivors.BackgroundColor3 = if currentTab == "Sobreviventes"
 		then Color3.fromRGB(74, 30, 38) else Color3.fromRGB(30, 27, 38)
 	tabItems.BackgroundColor3 = if currentTab == "Itens"
+		then Color3.fromRGB(74, 30, 38) else Color3.fromRGB(30, 27, 38)
+	tabProducts.BackgroundColor3 = if currentTab == "Produtos"
 		then Color3.fromRGB(74, 30, 38) else Color3.fromRGB(30, 27, 38)
 
 	local order = 0
@@ -542,7 +692,7 @@ local function buildList()
 			rounded(frame, 8)
 
 			local nameLabel = Instance.new("TextLabel")
-			nameLabel.Size = UDim2.new(1, -140, 0, 24)
+			nameLabel.Size = UDim2.new(1, -148, 0, 24)
 			nameLabel.Position = UDim2.new(0, 10, 0, 4)
 			nameLabel.BackgroundTransparency = 1
 			nameLabel.Text = entry.Nome
@@ -554,7 +704,7 @@ local function buildList()
 			nameLabel.Parent = frame
 
 			local catLabel = Instance.new("TextLabel")
-			catLabel.Size = UDim2.new(1, -140, 0, 18)
+			catLabel.Size = UDim2.new(1, -148, 0, 18)
 			catLabel.Position = UDim2.new(0, 10, 0, 28)
 			catLabel.BackgroundTransparency = 1
 			local catText = entry.Categoria
@@ -571,19 +721,19 @@ local function buildList()
 				then GOLD elseif entry.Categoria == "ROBUX"
 				then Color3.fromRGB(190, 150, 220) else Color3.fromRGB(150, 220, 160)
 			catLabel.Font = Enum.Font.GothamBold
-			catLabel.TextSize = 11
+			catLabel.TextSize = 12
 			catLabel.TextXAlignment = Enum.TextXAlignment.Left
 			catLabel.TextTruncate = Enum.TextTruncate.AtEnd
 			catLabel.Parent = frame
 
 			local action = Instance.new("TextButton")
 			action.Name = "Acao"
-			action.Size = UDim2.new(0, 118, 0, 36)
+			action.Size = UDim2.new(0, 126, 0, 36)
 			action.AnchorPoint = Vector2.new(1, 0.5)
 			action.Position = UDim2.new(1, -8, 0.5, 0)
 			action.BackgroundColor3 = Color3.fromRGB(46, 42, 56)
 			action.Font = Enum.Font.GothamBlack
-			action.TextSize = 11
+			action.TextSize = 12
 			action.AutoButtonColor = true
 			action.Parent = frame
 			rounded(action, 8)
@@ -617,13 +767,317 @@ tabItems.MouseButton1Click:Connect(function()
 	currentTab = "Itens"
 	buildList()
 end)
+tabProducts.MouseButton1Click:Connect(function()
+	currentTab = "Produtos"
+	buildList()
+end)
+-- ==========================================
+-- INVENTARIO (0.9.2): a COLECAO do jogador
+-- So entra o que ele JA TEM (desbloqueado), lendo os
+-- mesmos atributos que a LOJA e o servidor usam.
+-- Sem preco e sem cadeado: quem nao tem, nem aparece.
+-- Equipar manda o mesmo pedido da loja (o servidor
+-- valida tudo de novo, como sempre).
+-- ==========================================
+local inventoryPanel = Instance.new("Frame")
+inventoryPanel.Name = "PainelInventario"
+inventoryPanel.Size = UDim2.new(0, 470, 0, 400)
+inventoryPanel.AnchorPoint = Vector2.new(0.5, 0.5)
+inventoryPanel.Position = UDim2.new(0.5, 0, 0.5, 0)
+inventoryPanel.BackgroundColor3 = PANEL_COLOR
+inventoryPanel.BackgroundTransparency = 0.06
+inventoryPanel.BorderSizePixel = 0
+inventoryPanel.Visible = false
+inventoryPanel.Parent = gui
+rounded(inventoryPanel, 12)
+stroke(inventoryPanel, BLUE, 2)
+local inventoryLimit = Instance.new("UISizeConstraint")
+inventoryLimit.MaxSize = Vector2.new(470, 400)
+inventoryLimit.MinSize = Vector2.new(300, 300)
+inventoryLimit.Parent = inventoryPanel
+local inventoryScale = Instance.new("UIScale")
+inventoryScale.Parent = inventoryPanel
+
+local inventoryTitle = Instance.new("TextLabel")
+inventoryTitle.Size = UDim2.new(1, -50, 0, 34)
+inventoryTitle.Position = UDim2.new(0, 12, 0, 4)
+inventoryTitle.BackgroundTransparency = 1
+inventoryTitle.Text = "INVENTÁRIO"
+inventoryTitle.TextColor3 = BONE
+inventoryTitle.Font = Enum.Font.Creepster
+inventoryTitle.TextSize = 24
+inventoryTitle.TextXAlignment = Enum.TextXAlignment.Left
+inventoryTitle.Parent = inventoryPanel
+
+local inventoryClose = Instance.new("TextButton")
+inventoryClose.Name = "FecharInventario"
+inventoryClose.Size = UDim2.new(0, 34, 0, 30)
+inventoryClose.AnchorPoint = Vector2.new(1, 0)
+inventoryClose.Position = UDim2.new(1, -8, 0, 6)
+inventoryClose.BackgroundColor3 = Color3.fromRGB(60, 26, 32)
+inventoryClose.Text = "X"
+inventoryClose.TextColor3 = BONE
+inventoryClose.Font = Enum.Font.GothamBlack
+inventoryClose.TextSize = 14
+inventoryClose.AutoButtonColor = true
+inventoryClose.Parent = inventoryPanel
+rounded(inventoryClose, 8)
+
+local inventoryList = Instance.new("ScrollingFrame")
+inventoryList.Name = "ListaInventario"
+inventoryList.Size = UDim2.new(1, -24, 1, -58)
+inventoryList.Position = UDim2.new(0, 12, 0, 46)
+inventoryList.BackgroundTransparency = 1
+inventoryList.BorderSizePixel = 0
+inventoryList.ScrollBarThickness = 5
+inventoryList.CanvasSize = UDim2.new(0, 0, 0, 0)
+inventoryList.Parent = inventoryPanel
+local inventoryLayout = Instance.new("UIListLayout")
+inventoryLayout.Padding = UDim.new(0, 6)
+inventoryLayout.SortOrder = Enum.SortOrder.LayoutOrder
+inventoryLayout.Parent = inventoryList
+
+local invFrames = {}
+local invOrder = 0
+local invHeight = 0
+
+local function invAddSection(text)
+	invOrder += 1
+	invHeight += 32
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.new(1, -6, 0, 26)
+	label.BackgroundTransparency = 1
+	label.Text = text
+	label.TextColor3 = GOLD
+	label.Font = Enum.Font.GothamBlack
+	label.TextSize = 13
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.LayoutOrder = invOrder
+	label.Parent = inventoryList
+	table.insert(invFrames, label)
+end
+
+-- Linha da colecao: nome + detalhe + botao opcional.
+-- Sem acao (acao = nil), o botao vira so um selo
+-- (ex.: a trilha de velocidade, que e automatica).
+local function invAddRow(nome, detalhe, botaoTexto, acao)
+	invOrder += 1
+	invHeight += 58
+	local frame = Instance.new("Frame")
+	frame.Name = "ItemInventario"
+	frame.Size = UDim2.new(1, -6, 0, 52)
+	frame.BackgroundColor3 = Color3.fromRGB(24, 22, 31)
+	frame.BackgroundTransparency = 0.15
+	frame.BorderSizePixel = 0
+	frame.LayoutOrder = invOrder
+	frame.Parent = inventoryList
+	rounded(frame, 8)
+
+	local nameLabel = Instance.new("TextLabel")
+	nameLabel.Size = UDim2.new(1, -148, 0, 24)
+	nameLabel.Position = UDim2.new(0, 10, 0, 4)
+	nameLabel.BackgroundTransparency = 1
+	nameLabel.Text = nome
+	nameLabel.TextColor3 = BONE
+	nameLabel.Font = Enum.Font.GothamBlack
+	nameLabel.TextSize = 13
+	nameLabel.TextXAlignment = Enum.TextXAlignment.Left
+	nameLabel.TextTruncate = Enum.TextTruncate.AtEnd
+	nameLabel.Parent = frame
+
+	local detailLabel = Instance.new("TextLabel")
+	detailLabel.Size = UDim2.new(1, -148, 0, 18)
+	detailLabel.Position = UDim2.new(0, 10, 0, 28)
+	detailLabel.BackgroundTransparency = 1
+	detailLabel.Text = detalhe
+	detailLabel.TextColor3 = Color3.fromRGB(178, 172, 160)
+	detailLabel.Font = Enum.Font.GothamBold
+	detailLabel.TextSize = 12
+	detailLabel.TextXAlignment = Enum.TextXAlignment.Left
+	detailLabel.TextTruncate = Enum.TextTruncate.AtEnd
+	detailLabel.Parent = frame
+
+	if botaoTexto then
+		local action = Instance.new("TextButton")
+		action.Name = "Acao"
+		action.Size = UDim2.new(0, 126, 0, 36)
+		action.AnchorPoint = Vector2.new(1, 0.5)
+		action.Position = UDim2.new(1, -8, 0.5, 0)
+		action.BackgroundColor3 = Color3.fromRGB(46, 42, 56)
+		action.Font = Enum.Font.GothamBlack
+		action.TextSize = 12
+		action.Text = botaoTexto
+		action.AutoButtonColor = acao ~= nil
+		action.TextColor3 = if acao then BONE
+			else Color3.fromRGB(160, 155, 165)
+		action.Parent = frame
+		rounded(action, 8)
+		if acao then
+			action.MouseButton1Click:Connect(function()
+				acao()
+				task.delay(0.3, buildInventory)
+			end)
+		end
+	end
+
+	table.insert(invFrames, frame)
+end
+
+local function buildInventory()
+	for _, frame in ipairs(invFrames) do
+		frame:Destroy()
+	end
+	table.clear(invFrames)
+	invOrder = 0
+	invHeight = 0
+
+	local equippedVictim = player:GetAttribute("SkinVitima") or "NENHUMA"
+	local equippedMonster = player:GetAttribute("SkinMonstro")
+	local equippedPack = player:GetAttribute("MochilaEquipada") or "NENHUMA"
+	local tester = player:GetAttribute("Testador") == true
+	local function unlocked(attribute)
+		return player:GetAttribute(attribute) == true
+	end
+
+	-- SOBREVIVENTES que ele tem (com o poder de cada um).
+	invAddSection("SOBREVIVENTES")
+	local function survivorRow(id, nome, detalhe)
+		local equipped = equippedVictim == id
+			or (id == "Sobrevivente" and equippedVictim == "NENHUMA")
+		invAddRow(nome, detalhe,
+			if equipped then "✓ EQUIPADO" else "EQUIPAR",
+			function() powerEvent:FireServer("Vitima:" .. id) end)
+	end
+	survivorRow("Sobrevivente", "Sobrevivente", "seu avatar • sem poder especial")
+	survivorRow("InclusaoTEA", "Inclusão TEA", "⚡ Foco Calmo")
+	if (player:GetAttribute("RodadasJogadasTotal") or 0) >= 3 then
+		survivorRow("Atleta", "Atleta XR7", "⚡ Disparada")
+	end
+	if (player:GetAttribute("ResgatesTotal") or 0) >= 1 then
+		survivorRow("Militar", "Militar Extremo", "⚡ Escudo Tático")
+	end
+	if unlocked("SkinSkatistaNeonDesbloqueada") then
+		survivorRow("SkatistaNeon", "Skatista Neon", "⚡ Dash de Skate")
+	end
+	if unlocked("SkinAnjoDesbloqueada") then
+		survivorRow("Anjo", "Anjo Guerreiro Medieval", "⚡ Bênção")
+	end
+	if unlocked("SkinPirataDesbloqueada") then
+		survivorRow("Pirata", "Pirata", "⚡ Mapa do Tesouro")
+	end
+	if unlocked("SkinAstronautaDesbloqueada") then
+		survivorRow("Astronauta", "Astronauta", "⚡ Pulo Lunar")
+	end
+	if unlocked("SkinNinjaNeonDesbloqueada") then
+		survivorRow("NinjaNeon", "Ninja Neon", "⚡ Fumaça")
+	end
+	if unlocked("SkinGuardiaoBrancoDesbloqueada") then
+		survivorRow("GuardiaoBranco", "Guardião Branco", "⚡ Investida do Escudo")
+	end
+
+	-- ASSASSINOS que ele tem.
+	invAddSection("ASSASSINOS")
+	local function monsterRow(id, nome, detalhe)
+		invAddRow(nome, detalhe,
+			if equippedMonster == id then "✓ EQUIPADO" else "EQUIPAR",
+			function() powerEvent:FireServer("Skin:" .. id) end)
+	end
+	monsterRow("MascaradoDoLago", "Mascarado do Lago", "o clássico do lago")
+	if unlocked("SkinEspantalhoDesbloqueada") then
+		monsterRow("EspantalhoDaColheita", "Espantalho da Colheita", "a foice da colheita")
+	end
+	if unlocked("SkinVampiraDesbloqueada")
+		or unlocked("SkinVampiraDaLuaDesbloqueada") then
+		monsterRow("VampiraDaLua", "Vampira da Lua", "a dama da noite")
+	end
+	if unlocked("SkinPalhacoDaNeblinaDesbloqueada") then
+		monsterRow("PalhacoDaNeblina", "Palhaço da Neblina", "o riso na névoa")
+	end
+	if unlocked("SkinVerdeDesbloqueada")
+		or unlocked("SkinVerdeNatalinoDesbloqueada") then
+		monsterRow("VerdeNatalino", "Green", "o terror do Natal")
+	end
+	if unlocked("SkinOgroSombrioDesbloqueada") then
+		monsterRow("OgroSombrio", "Ogro Sombrio", "o grandão da floresta")
+	end
+	if unlocked("SkinHackerX1Desbloqueada") then
+		monsterRow("HackerX1", "Hacker X1", "o glitch raro")
+	end
+
+	-- MOCHILAS que ele tem.
+	invAddSection("MOCHILAS")
+	local function packRow(id, nome, detalhe)
+		invAddRow(nome, detalhe,
+			if equippedPack == id then "✓ EQUIPADA" else "EQUIPAR",
+			function() powerEvent:FireServer("EquiparMochila:" .. id) end)
+	end
+	local hasPack = false
+	if unlocked("MochilaCameraDesbloqueada") then
+		packRow("MochilaCamera", "Mochila Câmera", "visão traseira • evento de Natal")
+		hasPack = true
+	end
+	if unlocked("MochilaRetrovisorDesbloqueada") or tester then
+		packRow("MochilaRetrovisor", "Mochila Retrovisor (telinha)", "visão traseira")
+		hasPack = true
+	end
+	if unlocked("MirrorDesbloqueada") or tester then
+		packRow("MirrorBranca", "Mirror Backpack BRANCA", "visão traseira • lendária")
+		packRow("MirrorPreta", "Mirror Backpack PRETA", "visão traseira • lendária")
+		hasPack = true
+	end
+	if not hasPack then
+		invAddRow("Nenhuma mochila ainda",
+			"jogue o evento de Natal e ganhe a Câmera grátis", nil, nil)
+	end
+
+	-- EXTRAS que ele tem.
+	invAddSection("EXTRAS")
+	invAddRow("Trilha de Velocidade",
+		"rastro azul ao correr e na Disparada do Atleta",
+		"JÁ É SUA", nil)
+
+	inventoryList.CanvasSize = UDim2.new(0, 0, 0, invHeight + 6)
+end
+
+-- Inventario aberto acompanha desbloqueios ao vivo.
+for _, attributeName in ipairs({
+	"SkinVitima", "SkinMonstro", "MochilaEquipada", "Testador",
+	"RodadasJogadasTotal", "ResgatesTotal",
+	"SkinEspantalhoDesbloqueada", "SkinVampiraDesbloqueada",
+	"SkinVerdeDesbloqueada", "SkinHackerX1Desbloqueada",
+	"SkinSkatistaNeonDesbloqueada", "SkinAnjoDesbloqueada",
+	"SkinPirataDesbloqueada", "SkinAstronautaDesbloqueada",
+	"SkinNinjaNeonDesbloqueada", "SkinGuardiaoBrancoDesbloqueada",
+	"MochilaCameraDesbloqueada", "MochilaRetrovisorDesbloqueada",
+	"MirrorDesbloqueada",
+}) do
+	player:GetAttributeChangedSignal(attributeName):Connect(function()
+		if inventoryPanel.Visible then buildInventory() end
+	end)
+end
+
+inventoryClose.MouseButton1Click:Connect(function()
+	inventoryPanel.Visible = false
+end)
+inventoryButton.MouseButton1Click:Connect(function()
+	if not inLobby() then return end
+	inventoryPanel.Visible = not inventoryPanel.Visible
+	if inventoryPanel.Visible then
+		classesPanel.Visible = false
+		buildInventory()
+	end
+end)
+
 closeButton.MouseButton1Click:Connect(function()
 	classesPanel.Visible = false
 end)
 classesButton.MouseButton1Click:Connect(function()
 	if not inLobby() then return end
 	classesPanel.Visible = not classesPanel.Visible
-	if classesPanel.Visible then buildList() end
+	if classesPanel.Visible then
+		inventoryPanel.Visible = false
+		buildList()
+	end
 end)
 
 -- Atualiza o painel quando moedas ou desbloqueios mudam.
@@ -657,17 +1111,38 @@ end)
 player:GetAttributeChangedSignal("LoginEventoDias"):Connect(function()
 	if classesPanel.Visible then buildList() end
 end)
+player:GetAttributeChangedSignal("LoginEventoPartidas"):Connect(function()
+	if classesPanel.Visible then buildList() end
+end)
+player:GetAttributeChangedSignal("Testador"):Connect(function()
+	if classesPanel.Visible then buildList() end
+end)
 player:GetAttributeChangedSignal("MochilaEquipada"):Connect(function()
 	if classesPanel.Visible then buildList() end
 end)
 player:GetAttributeChangedSignal("SkinVitima"):Connect(function()
 	if classesPanel.Visible then buildList() end
 end)
+-- Progresso e desbloqueios das skins de sobrevivente (0.9.2).
+for _, attributeName in ipairs({
+	"RodadasJogadasTotal", "ResgatesTotal",
+	"SkinSkatistaNeonDesbloqueada", "SkinAnjoDesbloqueada",
+	"SkinPirataDesbloqueada", "SkinAstronautaDesbloqueada",
+	"SkinNinjaNeonDesbloqueada", "SkinGuardiaoBrancoDesbloqueada",
+}) do
+	player:GetAttributeChangedSignal(attributeName):Connect(function()
+		if classesPanel.Visible then buildList() end
+	end)
+end
 task.spawn(function()
 	local stats = player:WaitForChild("leaderstats", 10)
 	local coins = stats and stats:WaitForChild("Moedas", 10)
 	if coins then
+		refreshCoinPill()
 		coins.Changed:Connect(function()
+			-- Moeda mudou: a pilula do topo atualiza na
+			-- hora, em qualquer tela (lobby ou partida).
+			refreshCoinPill()
 			if classesPanel.Visible then buildList() end
 		end)
 	end
@@ -754,15 +1229,18 @@ end)
 -- PAINEL DO LOGIN DIARIO DE NATAL (lobby, 0.8)
 -- Calendario simples do evento: dias de login, a
 -- recompensa de hoje e a barrinha de progresso para
--- a Mochila Camera gratis (meta de 12 dias). Quem
--- manda nos numeros e o SERVIDOR (atributos Login*).
+-- a Mochila Camera gratis. Na 0.9.2 a meta virou
+-- DUPLA: 12 dias de login E 3 partidas no evento;
+-- o painel mostra os dois progressos. Quem manda
+-- nos numeros e o SERVIDOR (atributos Login*).
 -- So aparece no lobby e com o evento valendo.
 -- ==========================================
 local LOGIN_META = 12
+local LOGIN_PARTIDAS_META = 3
 
 local loginPanel = Instance.new("Frame")
 loginPanel.Name = "PainelLoginNatal"
-loginPanel.Size = UDim2.new(0, 198, 0, 110)
+loginPanel.Size = UDim2.new(0, 198, 0, 128)
 loginPanel.Position = UDim2.new(0, 10, 0, 164)
 loginPanel.BackgroundColor3 = PANEL_COLOR
 loginPanel.BackgroundTransparency = 0.12
@@ -779,7 +1257,7 @@ loginTitle.BackgroundTransparency = 1
 loginTitle.Text = "🎄 LOGIN DE NATAL"
 loginTitle.TextColor3 = BONE
 loginTitle.Font = Enum.Font.GothamBlack
-loginTitle.TextSize = 12
+loginTitle.TextSize = 13
 loginTitle.TextXAlignment = Enum.TextXAlignment.Left
 loginTitle.Parent = loginPanel
 
@@ -790,24 +1268,35 @@ loginDays.BackgroundTransparency = 1
 loginDays.Text = "Dias de login: 0/" .. LOGIN_META
 loginDays.TextColor3 = BONE
 loginDays.Font = Enum.Font.GothamBold
-loginDays.TextSize = 11
+loginDays.TextSize = 12
 loginDays.TextXAlignment = Enum.TextXAlignment.Left
 loginDays.Parent = loginPanel
 
+local loginMatches = Instance.new("TextLabel")
+loginMatches.Size = UDim2.new(1, -14, 0, 18)
+loginMatches.Position = UDim2.new(0, 7, 0, 44)
+loginMatches.BackgroundTransparency = 1
+loginMatches.Text = "Partidas no evento: 0/" .. LOGIN_PARTIDAS_META
+loginMatches.TextColor3 = BONE
+loginMatches.Font = Enum.Font.GothamBold
+loginMatches.TextSize = 12
+loginMatches.TextXAlignment = Enum.TextXAlignment.Left
+loginMatches.Parent = loginPanel
+
 local loginReward = Instance.new("TextLabel")
 loginReward.Size = UDim2.new(1, -14, 0, 18)
-loginReward.Position = UDim2.new(0, 7, 0, 44)
+loginReward.Position = UDim2.new(0, 7, 0, 62)
 loginReward.BackgroundTransparency = 1
 loginReward.Text = ""
 loginReward.TextColor3 = GOLD
 loginReward.Font = Enum.Font.GothamBold
-loginReward.TextSize = 11
+loginReward.TextSize = 12
 loginReward.TextXAlignment = Enum.TextXAlignment.Left
 loginReward.Parent = loginPanel
 
 local loginBarBack = Instance.new("Frame")
 loginBarBack.Size = UDim2.new(1, -14, 0, 10)
-loginBarBack.Position = UDim2.new(0, 7, 0, 66)
+loginBarBack.Position = UDim2.new(0, 7, 0, 84)
 loginBarBack.BackgroundColor3 = Color3.fromRGB(30, 27, 38)
 loginBarBack.BorderSizePixel = 0
 loginBarBack.Parent = loginPanel
@@ -822,38 +1311,49 @@ loginBarFill.Parent = loginBarBack
 rounded(loginBarFill, 5)
 
 local loginPack = Instance.new("TextLabel")
-loginPack.Size = UDim2.new(1, -14, 0, 24)
-loginPack.Position = UDim2.new(0, 7, 0, 80)
+loginPack.Size = UDim2.new(1, -14, 0, 26)
+loginPack.Position = UDim2.new(0, 7, 0, 98)
 loginPack.BackgroundTransparency = 1
-loginPack.Text = "🎒 12 dias = Mochila Câmera GRÁTIS"
+loginPack.Text = "🎒 12 dias + 3 partidas = Mochila Câmera GRÁTIS"
 loginPack.TextColor3 = BONE
 loginPack.Font = Enum.Font.GothamBold
-loginPack.TextSize = 10
+loginPack.TextSize = 11
 loginPack.TextXAlignment = Enum.TextXAlignment.Left
 loginPack.TextWrapped = true
 loginPack.Parent = loginPanel
 
 local function refreshLoginPanel()
 	local dias = player:GetAttribute("LoginEventoDias") or 0
+	local partidas = player:GetAttribute("LoginEventoPartidas") or 0
 	loginDays.Text = "Dias de login: " .. dias .. "/" .. LOGIN_META
+	loginMatches.Text = "Partidas no evento: " .. partidas .. "/" .. LOGIN_PARTIDAS_META
 	local ganho = player:GetAttribute("LoginRecompensaHoje") or 0
 	if player:GetAttribute("LoginHojeColetado") == true and ganho > 0 then
 		loginReward.Text = "Hoje: +" .. ganho .. " moedas ✔"
 	else
 		loginReward.Text = "Entre todo dia e ganhe moedas!"
 	end
-	loginBarFill.Size = UDim2.new(
-		math.clamp(dias / LOGIN_META, 0, 1), 0, 1, 0)
+	-- Barrinha = media dos dois progressos (login e partidas).
+	local progresso = (math.clamp(dias / LOGIN_META, 0, 1)
+		+ math.clamp(partidas / LOGIN_PARTIDAS_META, 0, 1)) / 2
+	loginBarFill.Size = UDim2.new(progresso, 0, 1, 0)
 	if player:GetAttribute("MochilaCameraDesbloqueada") == true then
 		loginPack.Text = "🎒 Mochila Câmera: SUA! Equipa na aba ITENS"
+	elseif dias >= LOGIN_META then
+		loginPack.Text = "🎒 Login completo! Faltam as partidas: "
+			.. partidas .. "/" .. LOGIN_PARTIDAS_META
+	elseif partidas >= LOGIN_PARTIDAS_META then
+		loginPack.Text = "🎒 Partidas completas! Faltam os dias: "
+			.. dias .. "/" .. LOGIN_META
 	else
-		loginPack.Text = "🎒 12 dias = Mochila Câmera GRÁTIS"
+		loginPack.Text = "🎒 12 dias + 3 partidas = Mochila Câmera GRÁTIS"
 	end
 	loginPanel.Visible = inLobby()
 		and player:GetAttribute("LoginEventoAtivo") == true
 end
 
 player:GetAttributeChangedSignal("LoginEventoDias"):Connect(refreshLoginPanel)
+player:GetAttributeChangedSignal("LoginEventoPartidas"):Connect(refreshLoginPanel)
 player:GetAttributeChangedSignal("LoginEventoAtivo"):Connect(refreshLoginPanel)
 player:GetAttributeChangedSignal("LoginRecompensaHoje"):Connect(refreshLoginPanel)
 player:GetAttributeChangedSignal("LoginHojeColetado"):Connect(refreshLoginPanel)
@@ -866,8 +1366,10 @@ local function refreshLobbyButtons()
 	local lobby = inLobby()
 	watchButton.Visible = lobby and not spectating
 	classesButton.Visible = lobby
+	inventoryButton.Visible = lobby
 	if not lobby then
 		classesPanel.Visible = false
+		inventoryPanel.Visible = false
 		if spectating then stopSpectating() end
 		if mirrorOn then stopMirror() end
 	end

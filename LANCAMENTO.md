@@ -34,6 +34,12 @@ Natal de terror: lobby como praça/vila natalina sombria, árvore de Natal gigan
 - [ ] Jogar junto no horário combinado no dia do lançamento para encher o primeiro servidor
 - [ ] Atualização pequena poucos dias depois do lançamento para manter o pessoal voltando
 
+## Temporadas (roteiro pós-lançamento, decisão de Junior na 0.9.2)
+As temporadas duram 45–60 dias e nunca apagam o que o jogador já tem. As **mochilas saem uma por temporada**:
+- **Temporada 1 — Natal (lançamento, 08–09/12/2026):** tema Natal de terror. Só a **Mochila Câmera** ativa, grátis no evento (12 dias de login + 3 partidas no evento). Retrovisor e Mirror visíveis na LOJA com cadeado "TEMPORADA QUE VEM" (testadores usam normal). Lançam também: Roleta do Assassino na abertura da partida, poder especial por personagem de sobrevivente, LOJA (abas Assassinos/Sobreviventes/Itens/Produtos) e INVENTÁRIO separados, contador de moedas sempre visível no topo.
+- **Temporada 2 — Carnaval/Praia Brasil:** próxima mochila (Retrovisor é a candidata), decoração de verão brasileiro, +2 monstros, +3 skins de vítima, missões temáticas.
+- **Temporada futura (especial):** **Mirror Backpack lendária** (branca + preta) como o grande item da temporada, com preço premium alto.
+
 ## Ordem de trabalho
 1. Subir/testar 0.5.
 2. Lobby + arena Natal de terror.

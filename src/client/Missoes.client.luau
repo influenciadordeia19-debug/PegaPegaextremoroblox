@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - MISSOES (cliente)
--- VERSAO 0.8
+-- VERSAO 0.9.2
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Direcao de arte: TERROR de verdade. Interface limpa,
@@ -8,8 +8,9 @@
 -- Painel de missoes pequeno e recolhivel e aviso curto.
 -- Pouco texto, mais jogo.
 -- Na 0.7 a escolha de monstros saiu daqui: agora fica no
--- botao CLASSES do lobby (arquivo Lobby.client.luau), que
--- tambem cuida do botao ASSISTIR e da Mirror Backpack.
+-- botao LOJA do lobby (arquivo Lobby.client.luau; era o
+-- botao "Classes" ate a 0.9.1), que tambem cuida dos
+-- botoes ASSISTIR e INVENTARIO e da Mirror Backpack.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -57,7 +58,7 @@ header.BackgroundTransparency = 1
 header.Text = "MISSOES  ▾"
 header.TextColor3 = Color3.fromRGB(238, 232, 222)
 header.Font = Enum.Font.GothamBlack
-header.TextSize = 12
+header.TextSize = 13
 header.TextXAlignment = Enum.TextXAlignment.Left
 header.Parent = panel
 
@@ -72,7 +73,7 @@ for i = 1, 3 do
 	row.TextColor3 = Color3.new(1, 1, 1)
 	row.TextStrokeTransparency = 0.65
 	row.Font = Enum.Font.GothamBold
-	row.TextSize = 11
+	row.TextSize = 12
 	row.LineHeight = 1
 	row.TextXAlignment = Enum.TextXAlignment.Left
 	row.TextYAlignment = Enum.TextYAlignment.Top
@@ -96,11 +97,16 @@ header.MouseButton1Click:Connect(function()
 end)
 
 -- Aviso curto quando uma missao completa.
+-- Posicao (0.9.2): desceu de 48 para 100 porque em 48
+-- ele ficava EM CIMA da faixa de status do lobby
+-- (titulo + faixa ocupam o topo ate ~92px): os dois
+-- textos se atropelavam. Em 100 fica livre no lobby
+-- e na partida (pilula da partida acaba em ~40px).
 local toast = Instance.new("TextLabel")
 toast.Name = "AvisoMissao"
 toast.Size = UDim2.new(0, 300, 0, 34)
 toast.AnchorPoint = Vector2.new(0.5, 0)
-toast.Position = UDim2.new(0.5, 0, 0, 48)
+toast.Position = UDim2.new(0.5, 0, 0, 100)
 toast.BackgroundColor3 = Color3.fromRGB(24, 42, 30)
 toast.BackgroundTransparency = 0.08
 toast.Text = ""
