@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - ROLETA DO ASSASSINO (cliente)
--- VERSAO 0.9.5
+-- VERSAO 0.9.6
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Quando o lobby acaba, o SERVIDOR sorteia o assassino
@@ -164,8 +164,20 @@ discStroke.Parent = disc
 
 -- Grupo que gira: os segmentos (placas com os nomes).
 -- ZIndex 3: acima do disco (2) e do aro (1).
+-- CORRECAO 0.9.6 (o bug do "redondo todo cinza"): o
+-- grupo PRECISA ter AnchorPoint (0.5, 0.5) e Position
+-- (0.5, 0.5). Sem isso, o Roblox gira o grupo em torno
+-- do CANTO superior esquerdo dele: durante o giro as
+-- placas coloridas orbitavam para fora do disco e, ao
+-- parar, ficavam deslocadas para fora da roda -- na
+-- tela sobrava so o disco escuro/cinza, sem segmento
+-- e sem nome nenhum. Com a ancora no centro, o grupo
+-- cobre a moldura igual a antes, mas gira em torno do
+-- miolo da roleta, que e o certo.
 local spinGroup = Instance.new("Frame")
 spinGroup.Name = "Segmentos"
+spinGroup.AnchorPoint = Vector2.new(0.5, 0.5)
+spinGroup.Position = UDim2.fromScale(0.5, 0.5)
 spinGroup.Size = UDim2.fromScale(1, 1)
 spinGroup.BackgroundTransparency = 1
 spinGroup.BorderSizePixel = 0
@@ -180,7 +192,7 @@ hub.Position = UDim2.fromScale(0.5, 0.5)
 hub.Size = UDim2.fromScale(0.2, 0.2)
 hub.BackgroundColor3 = Color3.fromRGB(24, 20, 30)
 hub.BorderSizePixel = 0
-hub.ZIndex = 4
+hub.ZIndex = 6 -- 0.9.6: acima das placas (3) e dos nomes (4)
 hub.Text = "💀"
 hub.TextScaled = true
 hub.Font = Enum.Font.GothamBlack
@@ -202,7 +214,7 @@ pointer.Size = UDim2.fromOffset(30, 30)
 pointer.Rotation = 45
 pointer.BackgroundColor3 = Color3.fromRGB(200, 40, 48)
 pointer.BorderSizePixel = 0
-pointer.ZIndex = 5
+pointer.ZIndex = 7 -- 0.9.6: acima do miolo (6)
 pointer.Parent = centerFrame
 local pointerStroke = Instance.new("UIStroke")
 pointerStroke.Color = BONE
@@ -220,7 +232,7 @@ knife.Size = UDim2.fromOffset(30, 118)
 knife.BackgroundTransparency = 1
 knife.BorderSizePixel = 0
 knife.Visible = false
-knife.ZIndex = 6
+knife.ZIndex = 8
 knife.Parent = centerFrame
 
 local handle = Instance.new("Frame")
@@ -229,7 +241,7 @@ handle.Position = UDim2.fromScale(0.5, 0)
 handle.Size = UDim2.fromScale(0.62, 0.34)
 handle.BackgroundColor3 = Color3.fromRGB(74, 48, 30)
 handle.BorderSizePixel = 0
-handle.ZIndex = 6
+handle.ZIndex = 8
 handle.Parent = knife
 local handleCorner = Instance.new("UICorner")
 handleCorner.CornerRadius = UDim.new(0, 5)
@@ -241,7 +253,7 @@ guard.Position = UDim2.fromScale(0.5, 0.34)
 guard.Size = UDim2.fromScale(1, 0.09)
 guard.BackgroundColor3 = GOLD
 guard.BorderSizePixel = 0
-guard.ZIndex = 6
+guard.ZIndex = 8
 guard.Parent = knife
 
 local blade = Instance.new("Frame")
@@ -250,7 +262,7 @@ blade.Position = UDim2.fromScale(0.5, 0.43)
 blade.Size = UDim2.fromScale(0.46, 0.44)
 blade.BackgroundColor3 = Color3.fromRGB(205, 208, 216)
 blade.BorderSizePixel = 0
-blade.ZIndex = 6
+blade.ZIndex = 8
 blade.Parent = knife
 
 local tip = Instance.new("Frame")
@@ -260,7 +272,7 @@ tip.Size = UDim2.fromOffset(15, 15)
 tip.Rotation = 45
 tip.BackgroundColor3 = Color3.fromRGB(205, 208, 216)
 tip.BorderSizePixel = 0
-tip.ZIndex = 6
+tip.ZIndex = 8
 tip.Parent = knife
 
 -- Anuncio do resultado, embaixo da roda.
@@ -310,15 +322,21 @@ local spinning = false
 -- Monta um segmento (placa radial com o nome). A placa
 -- nasce no centro da roda e aponta para o seu angulo;
 -- quando o grupo gira, ela gira junto ao redor do miolo.
-local function makeSegment(index, name, angle)
+local function makeSegment(index, name, angle, plateHeight)
 	local plate = Instance.new("Frame")
 	plate.Name = "Segmento" .. index
 	plate.AnchorPoint = Vector2.new(0, 0.5)
 	plate.Position = UDim2.fromScale(0.5, 0.5)
-	plate.Size = UDim2.fromScale(0.47, 0.16)
+	plate.Size = UDim2.fromScale(0.47, plateHeight)
 	plate.Rotation = angle
 	plate.BackgroundColor3 = SEGMENT_COLORS[((index - 1) % #SEGMENT_COLORS) + 1]
 	plate.BorderSizePixel = 0
+	-- 0.9.6: ZIndex explicito na placa (3) e no nome (4).
+	-- Antes a placa e o texto ficavam no ZIndex padrao
+	-- (1), ABAIXO do disco (2): se qualquer ajuste de
+	-- comportamento de ZIndex entrasse em cena, o disco
+	-- cobria os segmentos e sobrava o redondo cinza.
+	plate.ZIndex = 3
 	plate.Parent = spinGroup
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0.35, 0)
@@ -339,6 +357,9 @@ local function makeSegment(index, name, angle)
 	label.BackgroundTransparency = 1
 	label.Text = name
 	label.TextColor3 = BONE
+	label.TextStrokeColor3 = Color3.fromRGB(10, 8, 12)
+	label.TextStrokeTransparency = 0.35 -- contorno p/ ler em qualquer cor de segmento
+	label.ZIndex = 4 -- 0.9.6: nome sempre acima da placa (3)
 	label.Font = Enum.Font.GothamBlack
 	label.TextScaled = true
 	label.TextTruncate = Enum.TextTruncate.AtEnd
@@ -364,9 +385,28 @@ local function spin(names, winnerIndex, spinTime)
 	end
 	local count = #names
 	local segmentAngle = 360 / count
+	-- FALLBACK de nomes (0.9.6): se algum nome vier vazio
+	-- ou nao for texto, usa o nome do jogador de mesmo
+	-- indice na lista de jogadores; se nem isso existir,
+	-- "Jogador N". Segmento sem nome nunca mais.
+	local displayNames = {}
+	local currentPlayers = Players:GetPlayers()
+	for i = 1, count do
+		local name = names[i]
+		if type(name) ~= "string" or name == "" then
+			local fallbackPlayer = currentPlayers[i]
+			name = (fallbackPlayer and fallbackPlayer.Name)
+				or ("Jogador " .. i)
+		end
+		displayNames[i] = name
+	end
+	-- Altura da placa acompanha o tamanho do segmento:
+	-- com pouca gente (teste de 2), a placa fica mais
+	-- alta e o nome le bem; com 8, fica na altura normal.
+	local plateHeight = math.clamp(segmentAngle / 360 * 1.35, 0.16, 0.30)
 	local plates = {}
-	for i, name in ipairs(names) do
-		plates[i] = makeSegment(i, tostring(name), (i - 1) * segmentAngle)
+	for i, name in ipairs(displayNames) do
+		plates[i] = makeSegment(i, name, (i - 1) * segmentAngle, plateHeight)
 	end
 
 	spinGroup.Rotation = 0
@@ -407,7 +447,7 @@ local function spin(names, winnerIndex, spinTime)
 	knifeTween.Completed:Wait()
 
 	-- Anuncio grande do resultado.
-	announceName.Text = tostring(names[winnerIndex])
+	announceName.Text = tostring(displayNames[winnerIndex])
 	announce.Visible = true
 	task.wait(REVEAL_HOLD)
 

@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - LOBBY (cliente)
--- VERSAO 0.9.5
+-- VERSAO 0.9.6
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Este arquivo cuida destas coisas do lobby/partida:
@@ -35,9 +35,10 @@
 --   (visao traseira). NAO e reflexo de verdade no
 --   espelho: reflexo em tempo real pesa demais no Roblox.
 -- * CONTADOR DE MOEDAS (0.9.2): pilula dourada SEMPRE
---   visivel no canto superior direito, no lobby e na
---   partida, atualizando ao vivo. No lobby ela e o
---   destaque do topo (la nao tem barra de vida).
+--   visivel, atualizando ao vivo. Na 0.9.6 ela saiu do
+--   canto superior direito (onde o placar de pessoas
+--   do Roblox abre por cima) para a lateral direita,
+--   acima dos botoes de poder/espelho.
 --
 -- Direcao de arte: TERROR de verdade. Interface limpa,
 -- escura, vermelho contido, letra forte e legivel.
@@ -100,20 +101,29 @@ end
 
 -- ==========================================
 -- CONTADOR DE MOEDAS (0.9.2, pedido do filho)
--- Pilula dourada no canto superior direito, SEMPRE
--- visivel e legivel: no lobby e na partida. Atualiza
--- ao vivo a cada moeda ganha (missao, gerador, login,
--- resgate...), porque le o leaderstats direto.
--- No LOBBY ela e o destaque do topo: la NAO tem barra
--- de vida (a barra de vida e so da partida, no script
--- de Poderes). Na partida ela continua pequena e
--- discreta, sem brigar com a pilula de status do topo.
+-- Pilula dourada SEMPRE visivel e legivel: no lobby e
+-- na partida. Atualiza ao vivo a cada moeda ganha
+-- (missao, gerador, login, resgate...), porque le o
+-- leaderstats direto.
+-- POSICAO NOVA (0.9.6, correcao do teste): ela ficava
+-- no canto superior direito, que e o lugar onde o
+-- PROPRIO ROBLOX abre o placar de pessoas (leaderboard
+-- nativo, com a coluna de moedas). Com o placar aberto,
+-- os dois se sobrepunham e os textos se misturavam
+-- ("MOEDAS" em cima de "Pessoas"). O placar do Roblox
+-- nao da para mover (e da interface dele e abre para
+-- baixo, com a altura que a lista tiver), entao quem
+-- saiu do caminho foi a pilula: agora ela fica na
+-- lateral direita, ACIMA do botao ESPELHO e dos botoes
+-- de poder, um canto onde nada mais abre por cima --
+-- da para ler a pilula e o placar AO MESMO TEMPO, no
+-- PC e no celular.
 -- ==========================================
 local coinPill = Instance.new("Frame")
 coinPill.Name = "ContadorMoedas"
 coinPill.Size = UDim2.new(0, 182, 0, 38)
-coinPill.AnchorPoint = Vector2.new(1, 0)
-coinPill.Position = UDim2.new(1, -10, 0, 10)
+coinPill.AnchorPoint = Vector2.new(1, 1)
+coinPill.Position = UDim2.new(1, -10, 1, -248)
 coinPill.BackgroundColor3 = PANEL_COLOR
 coinPill.BackgroundTransparency = 0.08
 coinPill.BorderSizePixel = 0
