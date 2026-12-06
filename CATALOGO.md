@@ -19,10 +19,10 @@ Total enxuto para lançar sem travar a produção: **21 itens de catálogo**
 | Grátis | Mascarado do Lago | Já vem liberado |
 | Grátis | Espantalho da Colheita | Completar 5 missões no total (visual pronto na 0.7: chapéu pontudo, palha, rosto de estopa costurado e foice; desbloqueio e contador salvos, servidor valida) |
 | Moedinhas | Vampira da Lua | 2.500 moedas (visual pronto e compra funcionando na 0.7) |
-| Moedinhas | Palhaço da Neblina | 4.000 moedas |
+| Moedinhas | Palhaço da Neblina | 4.000 moedas (compra funcionando na 1.0 — na 0.9.x o handler de compra não existia e ele era impossível de comprar; visual novo: rosto branco gasto, nariz vermelho, sorriso torto, gola de babado) |
 | Premium | Green | Robux (preço a definir) |
-| Premium | Ogro Sombrio | Robux (preço a definir) |
-| Premium raro | Hacker X1 | **499 Robux** (visual pronto na 0.9.1: corpo preto, tronco verde neon com glitch em pixels, núcleo vermelho no peito, olhos vermelhos e cubinhos de glitch; criação ORIGINAL inspirada no arquétipo hacker, sem nome nem visual de personagem existente; NÃO vende por moedinhas — cadeado premium no painel Classes até a loja Robux abrir) |
+| Premium | Ogro Sombrio | Robux (preço a definir; visual pronto na 1.0: corpo 30% maior, peitoral de metal, maxilar com dentes e chifrinhos — na 0.9.x ele não tinha nem visual nem handler de equipar) |
+| Premium raro | Hacker X1 | **499 Robux** (visual pronto na 0.9.1: corpo preto, tronco verde neon com glitch em pixels, núcleo vermelho no peito, olhos vermelhos e cubinhos de glitch; criação ORIGINAL inspirada no arquétipo hacker, sem nome nem visual de personagem existente; NÃO vende por moedinhas — cadeado premium no painel Classes até a loja Robux abrir). **1.0: refeito** — ganhou COROA dourada e DUAS ESPADAS de energia verdes (o ataque dele usa as espadas, não a foice) e o poder extra **ATAQUE GLITCH** (raio 18, 3,5s de tela de erro falsa nas vítimas, recarga 25s). **1.0: também dá para ganhar de graça** — ele é o prêmio raro (1%) da ROLETA DE PRÊMIOS do lobby (1 giro grátis por hora); quem já tem e tira de novo recebe 1.000 moedas |
 
 ### Skins de vítima (10, com a Inclusão TEA)
 **Poder especial por personagem (0.9.2):** cada skin equipada dá UM poder especial próprio, com recarga própria (botão ESPECIAL na partida, tecla E). O poder vem JUNTO com o personagem — grátis = poder grátis, moedinhas = poder vem ao comprar, premium = poder vem com o premium. **Nada de vender poder separado.** O Pulo Alto genérico acabou: só o Astronauta pula alto. Todas as skins equipam de verdade desde a 0.9.2 (visual simples de cores + peças de assinatura; modelagem detalhada é etapa futura).
@@ -64,6 +64,12 @@ Uma equipada por vez; **todas** têm a visão traseira (botão ESPELHO vira a c�
 - Entrar no jogo em um novo dia (fuso de Brasília) conta **1 dia de login** e paga moedas do dia: **50 no dia 1, +10 por dia, teto de 150**.
 - Com **12 dias de login** (não precisa ser seguidos) **E 3 partidas jogadas durante o evento** (0.9.2: requisito duplo, os dois contadores salvos na DataStore) ganha a **Mochila Câmera grátis**, automática e uma vez só.
 - Painel do evento no lobby mostra os DOIS progressos (login X/12 e partidas X/3), a recompensa de hoje e a barrinha (média dos dois progressos). No Studio o evento conta sempre, para testar fora da data.
+
+## Novidades da 1.0 que mexem neste catálogo
+- **LOJA em CARDS:** cada item mostra prévia 3D (bonequinho com as cores/peças da skin; mochilas de costas), o preço e **o poder escrito**, com botões COMPRAR/EQUIPAR e **TESTAR** (área de teste gratuita fora da arena: testa a skin e o poder em bonecos de treino, sem cobrar e sem virar posse). O INVENTÁRIO usa a mesma prévia.
+- **ROLETA DE PRÊMIOS (lobby):** 1 giro grátis por hora (cooldown salvo). Prêmios: 50 (30%), 100 (25%), 150 (18%), 250 (12%), 400 (8%), 750 (4%), 1.500 (2%) moedas e **Hacker X1 (1%)** — valor esperado ≈ 189 moedas/giro, calibrado contra os ~300–600 moedas/dia da economia.
+- **GERADORES com minigame:** consertar agora é um quebra-cabeça de fios coloridos (ligar cada fio na saída da mesma cor), validado pelo servidor (tempo mínimo 2,5s + distância). Recompensas do conserto não mudaram.
+- **ÁUDIO:** o sistema de sons inteiro está ligado (músicas, efeitos, compras, roletas, vitória/derrota) com a tabela única `CONFIG_SONS` em `src/shared/Sons.luau` — os IDs serão preenchidos na publicação; até lá o jogo roda silencioso, sem erros.
 
 ## Economia das moedinhas
 - Jogador ativo ganha aproximadamente 300 a 600 moedas por dia com missões e rodadas.

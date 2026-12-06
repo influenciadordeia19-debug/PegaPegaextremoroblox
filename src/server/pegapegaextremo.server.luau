@@ -1,7 +1,7 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO
 -- EXTREMO GAME BR SP
--- VERSAO 0.9.9
+-- VERSAO 1.0
 -- ServerScriptService
 -- ==========================================
 -- O que mudou na 0.3:
@@ -388,6 +388,16 @@ local SPEED_INJURED = 12.6 -- ferido andando, mancando (era 12)
 
 -- Poderes: recarga de 15s para todo mundo (pedido do filho).
 local POWER_COOLDOWN = 15
+
+-- ATAQUE GLITCH DO HACKER X1 (1.0): poder EXTRA so de
+-- quem esta de Hacker X1 (alem de Visao e Correr, que
+-- ele mantem). Numa area em volta dele, a tela dos
+-- sobreviventes proximos e tomada por uma MENSAGEM DE
+-- ERRO falsa/glitch por alguns segundos, atrapalhando
+-- a visao (o efeito e so no cliente de cada vitima).
+local GLITCH_COOLDOWN = 25 -- segundos de recarga
+local GLITCH_RADIUS = 18 -- studs em volta do assassino
+local GLITCH_DURATION = 3.5 -- segundos de tela de erro
 local VISION_TIME = 5 -- segundos vendo atraves das paredes
 local MONSTER_BOOST_TIME = 4 -- segundos correndo mais rapido
 local MONSTER_BOOST_SPEED = 26 -- velocidade durante o poder
@@ -446,6 +456,15 @@ local SPEED_SPRINT_INJURED = 15
 
 -- Geradores: objetivo bonus do inocente (nao muda a vitoria).
 local GENERATOR_REPAIR_TIME = 6 -- segundos segurando para consertar
+-- MINIGAME DO GERADOR (1.0): segurar o prompt ABRE o
+-- quebra-cabeca de fios na tela do jogador (cliente de
+-- Poderes). Completar o quebra-cabeca = gerador
+-- consertado, com as recompensas de sempre. O tempo de
+-- segurar o prompt virou so o "plugar" (0,5s); o que o
+-- servidor exige e um TEMPO MINIMO plausivel entre
+-- abrir o minigame e concluir, para ninguem "consertar"
+-- por evento falso instantaneo.
+local GENERATOR_MIN_TIME = 2.5 -- segundos minimos no minigame
 local GENERATOR_DISTANCE = 12 -- distancia maxima para valer
 local GENERATOR_COINS = 50 -- moedas para quem conserta
 local GENERATOR_BOOST_TIME = 4 -- segundos de velocidade de premio
@@ -585,6 +604,31 @@ if not aberturaEvent then
 	aberturaEvent = Instance.new("RemoteEvent")
 	aberturaEvent.Name = "AberturaEvento"
 	aberturaEvent.Parent = ReplicatedStorage
+end
+
+-- Evento de SOM (1.0): o servidor AVISA os clientes
+-- para tocar um efeito ("GolpeFoice", "Queda",
+-- "Resgate", "CompraOk", "Vitoria"...). Quem decide o
+-- ID e o volume e o cliente (Sons.client.luau), a
+-- partir da tabela unica CONFIG_SONS (Shared > Sons).
+-- Sem ID configurado, nada toca e nada quebra.
+local somEvent = ReplicatedStorage:FindFirstChild("SomEvento")
+if not somEvent then
+	somEvent = Instance.new("RemoteEvent")
+	somEvent.Name = "SomEvento"
+	somEvent.Parent = ReplicatedStorage
+end
+
+-- Manda UM jogador tocar um som no cliente dele.
+local function emitSound(player, nome)
+	if player and player.Parent == Players then
+		somEvent:FireClient(player, nome)
+	end
+end
+
+-- Manda TODOS os jogadores tocarem um som.
+local function emitSoundAll(nome)
+	somEvent:FireAllClients(nome)
 end
 
 local MISSION_DEFS = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Missoes"))
@@ -884,33 +928,78 @@ local function giftBox(x, z, size, color, yaw)
 		Vector3.new(x, size + 0.2, z), SNOW, Enum.Material.Snow)
 	cap.CFrame = CFrame.new(x, size + 0.2, z) * CFrame.Angles(0, math.rad(yaw or 0), 0)
 	cap.CanCollide = false
+	-- 1.0: LACO sobre o presente (duas folhinhas da fita
+	-- cruzadas no topo) -- o presente antigo era so uma
+	-- caixa com fita pintada.
+	for _, ang in ipairs({ 35, -35 }) do
+		local bow = part("LacoPresente",
+			Vector3.new(size * 0.42, 0.3, size * 0.2),
+			Vector3.new(x, size + 0.55, z), GOLD_DULL,
+			Enum.Material.SmoothPlastic)
+		bow.CFrame = CFrame.new(x, size + 0.55, z)
+			* CFrame.Angles(0, math.rad((yaw or 0) + ang), 0)
+		bow.CanCollide = false
+	end
 	return box
 end
 
--- Pinheiro de Natal sombrio: tronco + camadas escuras com neve.
+-- Pinheiro de Natal sombrio.
+-- 1.0 (QUALIDADE GRAFICA): ate a 0.9.9 cada camada era
+-- uma BOLA verde empilhada -- a "bola verde com
+-- bolinhas" criticada em casa. Agora e uma ARVORE:
+-- tronco visivel + 4 CAMADAS DE GALHOS em discos
+-- achatados que vao estreitando (a silhueta classica
+-- do pinheiro), um disco de neve menor sobre cada
+-- camada e pontinhas de galho saindo das bordas das
+-- duas camadas de baixo. Custo: ~13 pecas por pinheiro
+-- (antes ~9); o aumento e pequeno e nao cria nenhuma
+-- luz nova (desempenho no celular preservado).
 local function pineTree(x, z, scale, ornaments)
 	scale = scale or 1
 	part("TroncoPinheiro", Vector3.new(2.2 * scale, 7 * scale, 2.2 * scale),
 		Vector3.new(x, 3.5 * scale, z), WOOD_DARK, Enum.Material.Wood)
+	-- { diametro, altura do centro, espessura }
 	local layers = {
-		{ 15, 6 }, { 12, 10 }, { 9, 14 }, { 6, 18 },
+		{ 16, 6.5, 2.6 }, { 13, 10, 2.3 },
+		{ 9.5, 13.5, 2.0 }, { 6, 17, 1.7 },
 	}
 	for i, layer in ipairs(layers) do
-		local w = layer[1] * scale
+		local d = layer[1] * scale
 		local y = layer[2] * scale
-		part("CopaPinheiro", Vector3.new(w, 5.5 * scale, w),
+		local th = layer[3] * scale
+		local disc = part("CopaPinheiro", Vector3.new(th, d, d),
 			Vector3.new(x, y, z), i % 2 == 0 and PINE or PINE_DARK,
-			Enum.Material.Grass, Enum.PartType.Ball)
-		local cap = part("NevePinheiro", Vector3.new(w * 0.72, 1.1 * scale, w * 0.72),
-			Vector3.new(x, y + 2.4 * scale, z), SNOW,
-			Enum.Material.Snow, Enum.PartType.Ball)
-		cap.CanCollide = false
+			Enum.Material.Grass, Enum.PartType.Cylinder)
+		disc.CFrame = CFrame.new(x, y, z)
+			* CFrame.Angles(0, 0, math.rad(90))
+		local snow = part("NevePinheiro",
+			Vector3.new(th * 0.45, d * 0.78, d * 0.78),
+			Vector3.new(x, y + th * 0.55, z), SNOW,
+			Enum.Material.Snow, Enum.PartType.Cylinder)
+		snow.CFrame = CFrame.new(x, y + th * 0.55, z)
+			* CFrame.Angles(0, 0, math.rad(90))
+		snow.CanCollide = false
+		if i <= 2 then
+			-- Pontinhas de galho espetando para fora.
+			for k = 1, 4 do
+				local a = (k / 4) * math.pi * 2 + i * 0.6
+				local tipPos = Vector3.new(
+					x + math.cos(a) * d * 0.52, y - th * 0.3,
+					z + math.sin(a) * d * 0.52)
+				local tip = part("GalhoPinheiro",
+					Vector3.new(2.6 * scale, 0.5 * scale, 0.8 * scale),
+					tipPos, PINE_DARK, Enum.Material.Grass)
+				tip.CFrame = CFrame.new(tipPos)
+					* CFrame.Angles(0, -a, math.rad(-10))
+				tip.CanCollide = false
+			end
+		end
 	end
 	if ornaments then
 		for i = 1, 10 do
 			local angle = (i / 10) * math.pi * 2
-			local radius = (6.5 - (i % 3) * 1.6) * scale
-			local y = (6 + (i % 4) * 3.4) * scale
+			local radius = (7.2 - (i % 4) * 1.5) * scale
+			local y = (5.6 + (i % 4) * 3.6) * scale
 			bulb(Vector3.new(x + math.cos(angle) * radius, y,
 				z + math.sin(angle) * radius),
 				BULB_COLORS[(i % #BULB_COLORS) + 1], i % 4 == 0)
@@ -949,6 +1038,13 @@ local function lampPost(x, z, realLight)
 		Vector3.new(x, 9, z), Color3.fromRGB(255, 205, 140),
 		Enum.Material.Neon)
 	lamp.CanCollide = false
+	-- 1.0: globo de vidro fosco em volta da lampada (o
+	-- poste antigo era uma caixa neon flutuando no braco).
+	local globe = part("GloboPoste", Vector3.new(2.3, 2.3, 2.3),
+		Vector3.new(x, 9.1, z), Color3.fromRGB(255, 226, 170),
+		Enum.Material.Glass, Enum.PartType.Ball)
+	globe.Transparency = 0.35
+	globe.CanCollide = false
 	local cap = part("NevePoste", Vector3.new(2.2, 0.6, 2.2),
 		Vector3.new(x, 10.3, z), SNOW, Enum.Material.Snow)
 	cap.CanCollide = false
@@ -1123,9 +1219,32 @@ local function arenaHouse(x, z, yaw)
 			Enum.Material.Neon)
 		window.CFrame = cf * CFrame.new(offset, 7, -8.2)
 		window.CanCollide = false
+		-- 1.0: moldura em cruz da janela (a janela antiga
+		-- era um retangulo neon liso).
+		for _, cross in ipairs({
+			{ Vector3.new(0.35, 4, 0.2), CFrame.new(offset, 7, -8.45) },
+			{ Vector3.new(3.2, 0.35, 0.2), CFrame.new(offset, 7, -8.45) },
+		}) do
+			local bar = part("MolduraJanelaArena", cross[1],
+				Vector3.new(x, 7, z), Color3.fromRGB(24, 22, 30),
+				Enum.Material.Wood)
+			bar.CFrame = cf * cross[2]
+			bar.CanCollide = false
+		end
 		table.insert(flickerLights,
 			{ Part = window, Color = Color3.fromRGB(255, 196, 110) })
 	end
+	-- 1.0: porta da casa (antes a casa nao tinha porta).
+	local door = part("PortaCasaArena", Vector3.new(4.2, 6.8, 0.4),
+		Vector3.new(x, 3.4, z), Color3.fromRGB(52, 38, 26),
+		Enum.Material.WoodPlanks)
+	door.CFrame = cf * CFrame.new(0, 3.4, -8.25)
+	door.CanCollide = false
+	local knob = part("MacanetaArena", Vector3.new(0.45, 0.45, 0.45),
+		Vector3.new(x, 3.4, z), Color3.fromRGB(196, 158, 74),
+		Enum.Material.Metal, Enum.PartType.Ball)
+	knob.CFrame = cf * CFrame.new(1.5, 3.4, -8.55)
+	knob.CanCollide = false
 end
 
 arenaHouse(-72, -58, 0) -- noroeste: beco entre ela e a parede oeste
@@ -1448,12 +1567,25 @@ end
 
 -- Lapides com neve (o terror continua), presentes menores e postes.
 local function gravestone(x, z, tilt)
+	-- 1.0: base enterrada + TOPO ARREDONDADO (a lapide
+	-- antiga era um retangulo seco com neve em cima).
+	local baseStone = part("BaseLapide", Vector3.new(3.8, 1, 1.8),
+		Vector3.new(x, 0.5, z), Color3.fromRGB(88, 90, 104),
+		Enum.Material.Slate)
+	baseStone.CFrame = CFrame.new(x, 0.5, z)
+		* CFrame.Angles(0, math.rad(tilt * 7), 0)
 	local stone = part("Lapide", Vector3.new(3, 5, 1), Vector3.new(x, 2, z),
 		Color3.fromRGB(105, 108, 122), Enum.Material.Slate)
 	stone.CFrame = CFrame.new(x, 2, z)
 		* CFrame.Angles(0, math.rad(tilt * 7), math.rad(tilt))
+	local top = part("TopoLapide", Vector3.new(3, 1.7, 1.05),
+		Vector3.new(x, 4.5, z), Color3.fromRGB(105, 108, 122),
+		Enum.Material.Slate, Enum.PartType.Ball)
+	top.CFrame = CFrame.new(x, 4.5, z)
+		* CFrame.Angles(0, math.rad(tilt * 7), math.rad(tilt))
+	top.CanCollide = false
 	local cap = part("NeveLapide", Vector3.new(3.2, 0.6, 1.3),
-		Vector3.new(x, 4.7, z), SNOW, Enum.Material.Snow)
+		Vector3.new(x, 5.25, z), SNOW, Enum.Material.Snow)
 	cap.CanCollide = false
 end
 
@@ -1588,11 +1720,50 @@ local function villageHouse(x, z, yaw)
 			* CFrame.Angles(0, math.rad(yaw), 0)
 			* CFrame.new(offset, 0, -10.2)
 		window.CanCollide = false
+		-- 1.0: moldura em cruz da janela.
+		for _, cross in ipairs({
+			{ Vector3.new(0.35, 4.4, 0.2), -10.45 },
+			{ Vector3.new(3.4, 0.35, 0.2), -10.45 },
+		}) do
+			local bar = part("MolduraJanelaCasa", cross[1],
+				Vector3.new(x, 8, z), Color3.fromRGB(24, 22, 30),
+				Enum.Material.Wood)
+			bar.CFrame = CFrame.new(x, 8, z)
+				* CFrame.Angles(0, math.rad(yaw), 0)
+				* CFrame.new(offset, 0, cross[2])
+			bar.CanCollide = false
+		end
 		if i == 2 then
 			table.insert(flickerLights,
 				{ Part = window, Color = Color3.fromRGB(255, 196, 110) })
 		end
 	end
+	-- 1.0: porta com macaneta + degrau de pedra + chamine
+	-- com neve (a casa da vila nao tinha nenhum dos tres).
+	local doorCf = CFrame.new(x, 0, z)
+		* CFrame.Angles(0, math.rad(yaw), 0)
+	local door = part("PortaCasa", Vector3.new(4.6, 8, 0.5),
+		Vector3.new(x, 4, z), Color3.fromRGB(52, 38, 26),
+		Enum.Material.WoodPlanks)
+	door.CFrame = doorCf * CFrame.new(0, 4, -10.3)
+	door.CanCollide = false
+	local knob = part("MacanetaCasa", Vector3.new(0.5, 0.5, 0.5),
+		Vector3.new(x, 4, z), Color3.fromRGB(196, 158, 74),
+		Enum.Material.Metal, Enum.PartType.Ball)
+	knob.CFrame = doorCf * CFrame.new(1.6, 4, -10.65)
+	knob.CanCollide = false
+	local step = part("DegrauCasa", Vector3.new(6.4, 0.8, 2.6),
+		Vector3.new(x, 0.4, z), Color3.fromRGB(70, 72, 84),
+		Enum.Material.Slate)
+	step.CFrame = doorCf * CFrame.new(0, 0.4, -11.8)
+	local chimney = part("ChamineCasa", Vector3.new(3, 6.5, 3),
+		Vector3.new(x, 24, z), Color3.fromRGB(74, 56, 56),
+		Enum.Material.Brick)
+	chimney.CFrame = doorCf * CFrame.new(6, 24, 3)
+	local chimneyCap = part("NeveChamine", Vector3.new(3.7, 0.7, 3.7),
+		Vector3.new(x, 27.5, z), SNOW, Enum.Material.Snow)
+	chimneyCap.CFrame = doorCf * CFrame.new(6, 27.5, 3)
+	chimneyCap.CanCollide = false
 end
 
 villageHouse(258, -88, 0)
@@ -1606,30 +1777,80 @@ villageHouse(388, 42, -90)
 -- Cada camada desvia um pouco para o lado: arvore cansada,
 -- ameacadora, com luzes falhando e estrela torta no topo.
 local treeX, treeZ = 300, -38
-local trunk = part("TroncoArvoreGigante", Vector3.new(5, 16, 5),
-	Vector3.new(treeX, 8, treeZ), WOOD_DARK, Enum.Material.Wood)
-trunk.CFrame = CFrame.new(treeX, 8, treeZ) * CFrame.Angles(0, 0, math.rad(3))
+-- 1.0 (QUALIDADE GRAFICA): a arvore gigante tambem era
+-- feita de BOLAS empilhadas. Agora: tronco mais grosso
+-- com RAIZES saindo da base + 5 CAMADAS DE GALHOS em
+-- discos achatados estreitando (com o mesmo desvio
+-- torto de antes), neve em disco sobre cada camada,
+-- pontas de galho nas 3 camadas de baixo e enfeites
+-- PENDURADOS nas camadas 2 e 4. O anel de luzinhas
+-- ficou um pouco menor por camada (11 - i em vez de
+-- 12 - i) para compensar as pecas novas: o total de
+-- pecas da arvore sobe pouco e NENHUMA luz nova foi
+-- criada (a PointLight continua sendo so a da estrela).
+local trunk = part("TroncoArvoreGigante", Vector3.new(5.5, 18, 5.5),
+	Vector3.new(treeX, 9, treeZ), WOOD_DARK, Enum.Material.Wood)
+trunk.CFrame = CFrame.new(treeX, 9, treeZ) * CFrame.Angles(0, 0, math.rad(3))
+for k = 1, 3 do
+	local a = (k / 3) * math.pi * 2 + 0.5
+	local rootPos = Vector3.new(treeX + math.cos(a) * 3.6, 0.9,
+		treeZ + math.sin(a) * 3.6)
+	local rootPart = part("RaizArvoreGigante", Vector3.new(6.5, 1.8, 2.2),
+		rootPos, WOOD_DARK, Enum.Material.Wood)
+	rootPart.CFrame = CFrame.new(rootPos) * CFrame.Angles(0, -a, 0)
+	rootPart.CanCollide = false
+end
 local giantLayers = {
-	{ 34, 15, 0 }, { 28, 22, 1.6 }, { 22, 29, 3.2 },
-	{ 16, 36, 4.8 }, { 10, 42, 6.2 },
+	{ 34, 14, 4.6, 0 }, { 28, 21, 4.0, 1.6 }, { 22, 28, 3.4, 3.2 },
+	{ 16, 35, 2.8, 4.8 }, { 10.5, 41, 2.2, 6.2 },
 }
 for i, layer in ipairs(giantLayers) do
-	local w, y, lean = layer[1], layer[2], layer[3]
-	part("CopaArvoreGigante", Vector3.new(w, 11, w),
+	local w, y, th, lean = layer[1], layer[2], layer[3], layer[4]
+	local disc = part("CopaArvoreGigante", Vector3.new(th, w, w),
 		Vector3.new(treeX + lean, y, treeZ),
-		i % 2 == 0 and PINE or PINE_DARK, Enum.Material.Grass, Enum.PartType.Ball)
-	local cap = part("NeveArvoreGigante", Vector3.new(w * 0.7, 1.8, w * 0.7),
-		Vector3.new(treeX + lean, y + 4.6, treeZ), SNOW,
-		Enum.Material.Snow, Enum.PartType.Ball)
+		i % 2 == 0 and PINE or PINE_DARK, Enum.Material.Grass,
+		Enum.PartType.Cylinder)
+	disc.CFrame = CFrame.new(treeX + lean, y, treeZ)
+		* CFrame.Angles(0, 0, math.rad(90))
+	local cap = part("NeveArvoreGigante",
+		Vector3.new(th * 0.45, w * 0.8, w * 0.8),
+		Vector3.new(treeX + lean, y + th * 0.55, treeZ), SNOW,
+		Enum.Material.Snow, Enum.PartType.Cylinder)
+	cap.CFrame = CFrame.new(treeX + lean, y + th * 0.55, treeZ)
+		* CFrame.Angles(0, 0, math.rad(90))
 	cap.CanCollide = false
+	if i <= 3 then
+		for k = 1, 4 do
+			local a = (k / 4) * math.pi * 2 + i * 0.8
+			local tipPos = Vector3.new(
+				treeX + lean + math.cos(a) * w * 0.52, y - th * 0.3,
+				treeZ + math.sin(a) * w * 0.52)
+			local tip = part("GalhoArvoreGigante",
+				Vector3.new(5, 0.8, 1.4), tipPos, PINE_DARK,
+				Enum.Material.Grass)
+			tip.CFrame = CFrame.new(tipPos)
+				* CFrame.Angles(0, -a, math.rad(-10))
+			tip.CanCollide = false
+		end
+	end
 	-- Anel de luzinhas em cada camada.
-	local bulbs = 12 - i
+	local bulbs = 11 - i
 	for j = 1, bulbs do
 		local angle = (j / bulbs) * math.pi * 2 + i * 0.7
 		local radius = w * 0.46
 		bulb(Vector3.new(treeX + lean + math.cos(angle) * radius,
-			y - 2.4, treeZ + math.sin(angle) * radius),
+			y - th * 0.4, treeZ + math.sin(angle) * radius),
 			BULB_COLORS[(j % #BULB_COLORS) + 1], j % 3 == 0)
+	end
+	-- Enfeites pendurados de verdade (bolinhas maiores
+	-- penduradas abaixo da borda) nas camadas 2 e 4.
+	if i == 2 or i == 4 then
+		for k = 1, 3 do
+			local a = (k / 3) * math.pi * 2 + i * 1.1
+			bulb(Vector3.new(treeX + lean + math.cos(a) * w * 0.4,
+				y - th - 1.1, treeZ + math.sin(a) * w * 0.4),
+				BULB_COLORS[(k % #BULB_COLORS) + 1], k == 1)
+		end
 	end
 end
 -- Estrela torta e apagando no topo.
@@ -2739,6 +2960,65 @@ local function attachScythe(folder, character)
 	end
 end
 
+-- ESPADAS DO HACKER X1 (1.0, refeito a pedido do filho):
+-- o Hacker NAO usa mais a foice padrao: ele luta com
+-- DUAS ESPADAS VERDES de energia glitch, UMA EM CADA
+-- MAO, e o golpe dele (ATACAR) balanca as espadas.
+-- As pecas comecam com "Foice" DE PROPOSITO (ex.:
+-- "FoiceEspadaLamina"): o brilho do golpe procura esse
+-- comeco de nome, entao o flash do ATACAR cobre as
+-- espadas sem mudar a funcao do efeito. CanTouch
+-- desligado (skinPart): quem derruba e o golpe do
+-- botao, validado no servidor, nunca o encostar da
+-- lamina.
+local function attachHackerSwords(folder, character)
+	local bladeGreen = Color3.fromRGB(64, 255, 130) -- verde neon glitch
+	local darkGrip = Color3.fromRGB(12, 14, 16) -- cabo preto
+
+	local function buildSword(hand, sideSign)
+		if not hand then return end
+		-- Cabo atravessando a mao, inclinado para a frente.
+		local grip = skinPart(folder, "FoiceEspadaCabo",
+			Vector3.new(0.16, 1.1, 0.16), darkGrip)
+		grip.Material = Enum.Material.Metal
+		weldTo(grip, hand, CFrame.new(0, 0.3, -0.25)
+			* CFrame.Angles(math.rad(70), 0, 0))
+		-- Guarda da espada (travessao curto).
+		local guard = skinPart(folder, "FoiceEspadaGuarda",
+			Vector3.new(0.62, 0.14, 0.14), Color3.fromRGB(30, 90, 48))
+		guard.Material = Enum.Material.Metal
+		weldTo(guard, hand, CFrame.new(0, 0.82, -0.62)
+			* CFrame.Angles(math.rad(70), 0, 0))
+		-- Lamina de energia: 3 segmentos verdes neon
+		-- subindo da guarda, com um "pixel" falhado no
+		-- meio (o glitch da lamina).
+		for i = 0, 2 do
+			local segment = skinPart(folder, "FoiceEspadaLamina",
+				Vector3.new(0.1, 0.85, 0.3), bladeGreen)
+			segment.Material = Enum.Material.Neon
+			local glitchOffset = if i == 1 then 0.09 * sideSign else 0
+			weldTo(segment, hand, CFrame.new(
+				glitchOffset,
+				1.15 + i * 0.78,
+				-0.62 - i * 0.28
+			) * CFrame.Angles(math.rad(70), 0, 0))
+		end
+		-- Ponta da espada.
+		local tip = skinPart(folder, "FoiceEspadaPonta",
+			Vector3.new(0.1, 0.5, 0.22), bladeGreen)
+		tip.Material = Enum.Material.Neon
+		weldTo(tip, hand, CFrame.new(0, 3.55, -1.48)
+			* CFrame.Angles(math.rad(70), 0, 0))
+	end
+
+	buildSword(character:FindFirstChild("RightHand")
+		or character:FindFirstChild("Right Arm")
+		or character:FindFirstChild("RightLowerArm"), 1)
+	buildSword(character:FindFirstChild("LeftHand")
+		or character:FindFirstChild("Left Arm")
+		or character:FindFirstChild("LeftLowerArm"), -1)
+end
+
 -- ==========================================
 -- MOCHILAS (0.7, classificadas na 0.8)
 -- Mochila modelada por pecas e soldada nas costas.
@@ -3141,27 +3421,159 @@ local function attachSurvivorSkin(player)
 		end
 	end
 
-	-- PECAS DE ASSINATURA (simples, nas costas = lado +Z).
+	-- PECAS DE ASSINATURA (nas costas = lado +Z; a
+	-- frente do personagem e o lado -Z).
+	-- 1.0 (aparencia fiel as artes de divulgacao): cada
+	-- skin ganhou as pecas que aparecem na capa/posteres
+	-- -- asas grandes e aureola do Anjo, mochila de
+	-- tanques do Astronauta, escudo do Guardiao, chapeu
+	-- do Pirata, skate do Skatista, faixa do Ninja, o "7"
+	-- do Atleta e o capacete do Militar. LIMITE honesto:
+	-- tudo continua sendo PECA DE BLOCO soldada (o
+	-- Roblox nao deixa importar a arte 2D como roupa 3D
+	-- neste sistema); o que da para prometer e a
+	-- silhueta e as cores certas de cada personagem.
 	local backZ = torso.Size.Z / 2
-	if skinId == "Militar" then
+	local frontZ = -(torso.Size.Z / 2)
+	local head = character:FindFirstChild("Head")
+	if skinId == "Atleta" then
+		-- O NUMERO 7 no peito da camisa vermelha, como na
+		-- arte: um SurfaceGui com o algarismo na frente da
+		-- camisa. Se no Studio o 7 aparecer nas costas,
+		-- troque NormalId.Front por NormalId.Back aqui.
+		local numberGui = Instance.new("SurfaceGui")
+		numberGui.Name = "NumeroSete"
+		numberGui.Face = Enum.NormalId.Front
+		numberGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		numberGui.PixelsPerStud = 60
+		numberGui.Parent = shirt
+		local numberLabel = Instance.new("TextLabel")
+		numberLabel.Size = UDim2.fromScale(1, 1)
+		numberLabel.BackgroundTransparency = 1
+		numberLabel.Text = "7"
+		numberLabel.TextColor3 = Color3.fromRGB(250, 250, 250)
+		numberLabel.Font = Enum.Font.GothamBlack
+		numberLabel.TextScaled = true
+		numberLabel.Parent = numberGui
+	elseif skinId == "Militar" then
 		-- Fuzil atravessado nas costas (so visual).
 		local rifle = skinPart(folder, "FuzilCostas",
 			Vector3.new(0.34, 2.7, 0.34), Color3.fromRGB(28, 28, 32))
 		weldTo(rifle, torso, CFrame.new(0.25, 0, backZ + 0.24)
 			* CFrame.Angles(0, 0, math.rad(24)))
-	elseif skinId == "Anjo" then
-		-- Asas brancas abertas nas costas.
-		for _, side in ipairs({ -1, 1 }) do
-			local wing = skinPart(folder, "AsaAnjo",
-				Vector3.new(0.16, 2.3, 1.15),
-				Color3.fromRGB(245, 245, 248))
-			wing.Material = Enum.Material.SmoothPlastic
-			weldTo(wing, torso, CFrame.new(side * 0.85, 0.3, backZ + 0.18)
-				* CFrame.Angles(0, math.rad(side * -22), math.rad(side * 14)))
+		-- Capacete militar (meia-bola verde por cima da cabeca).
+		if head then
+			local helmet = skinPart(folder, "CapaceteMilitar",
+				Vector3.new(head.Size.X + 0.34, head.Size.Y * 0.72,
+					head.Size.Z + 0.34),
+				Color3.fromRGB(64, 74, 44), Enum.PartType.Ball)
+			helmet.Material = Enum.Material.Metal
+			weldTo(helmet, head, CFrame.new(0, 0.22, 0))
 		end
+		-- Bolsinhos de peito (dois quadradinhos de farda).
+		for _, x in ipairs({ -0.45, 0.45 }) do
+			local pouch = skinPart(folder, "BolsoMilitar",
+				Vector3.new(0.5, 0.55, 0.14), Color3.fromRGB(64, 72, 44))
+			pouch.Material = Enum.Material.Fabric
+			weldTo(pouch, torso, CFrame.new(x, -0.15, frontZ - 0.12))
+		end
+	elseif skinId == "SkatistaNeon" then
+		-- Skate embaixo do pe direito (prancha fina +
+		-- rodinhas), como na arte dele.
+		local foot = character:FindFirstChild("RightFoot")
+			or character:FindFirstChild("RightLeg")
+			or character:FindFirstChild("RightLowerLeg")
+		if foot then
+			local board = skinPart(folder, "SkatePrancha",
+				Vector3.new(0.85, 0.12, 2.3), Color3.fromRGB(24, 22, 30))
+			weldTo(board, foot, CFrame.new(0, -foot.Size.Y / 2 - 0.1, -0.2))
+			local stripeB = skinPart(folder, "SkateFaixa",
+				Vector3.new(0.87, 0.13, 0.5),
+				Color3.fromRGB(64, 224, 208))
+			stripeB.Material = Enum.Material.Neon
+			weldTo(stripeB, foot, CFrame.new(0, -foot.Size.Y / 2 - 0.1, -0.2))
+			for _, dz in ipairs({ -0.75, 0.4 }) do
+				local wheel = skinPart(folder, "SkateRoda",
+					Vector3.new(0.2, 0.34, 0.34),
+					Color3.fromRGB(240, 120, 200), Enum.PartType.Cylinder)
+				weldTo(wheel, foot, CFrame.new(0,
+					-foot.Size.Y / 2 - 0.3, dz))
+			end
+		end
+	elseif skinId == "Anjo" then
+		-- Asas GRANDES em dois segmentos por lado (a arte
+		-- mostra o Anjo de asas bem abertas).
+		for _, side in ipairs({ -1, 1 }) do
+			local wingIn = skinPart(folder, "AsaAnjo",
+				Vector3.new(0.16, 2.5, 1.25),
+				Color3.fromRGB(245, 245, 248))
+			wingIn.Material = Enum.Material.SmoothPlastic
+			weldTo(wingIn, torso, CFrame.new(side * 0.8, 0.35, backZ + 0.16)
+				* CFrame.Angles(0, math.rad(side * -18), math.rad(side * 12)))
+			local wingOut = skinPart(folder, "AsaAnjoPonta",
+				Vector3.new(0.14, 1.9, 0.95),
+				Color3.fromRGB(236, 234, 240))
+			wingOut.Material = Enum.Material.SmoothPlastic
+			weldTo(wingOut, torso, CFrame.new(side * 1.55, 0.75, backZ + 0.3)
+				* CFrame.Angles(0, math.rad(side * -30), math.rad(side * 26)))
+		end
+		-- Aureola dourada flutuando sobre a cabeca.
+		if head then
+			local halo = skinPart(folder, "AureolaAnjo",
+				Vector3.new(0.12, 1.05, 1.05),
+				Color3.fromRGB(255, 205, 80), Enum.PartType.Cylinder)
+			halo.Material = Enum.Material.Neon
+			weldTo(halo, head, CFrame.new(0, head.Size.Y / 2 + 0.42, 0)
+				* CFrame.Angles(0, 0, math.rad(90)))
+		end
+		-- Peitoral de armadura medieval + cinto dourado.
+		local armorPlate = skinPart(folder, "ArmaduraAnjo",
+			Vector3.new(torso.Size.X * 0.78, torso.Size.Y * 0.66, 0.16),
+			Color3.fromRGB(196, 198, 205))
+		armorPlate.Material = Enum.Material.Metal
+		weldTo(armorPlate, torso, CFrame.new(0, 0.1, frontZ - 0.14))
+		local belt = skinPart(folder, "CintoAnjo",
+			Vector3.new(torso.Size.X + 0.3, 0.3, torso.Size.Z + 0.3),
+			Color3.fromRGB(255, 205, 80))
+		belt.Material = Enum.Material.Metal
+		weldTo(belt, torso, CFrame.new(0, -torso.Size.Y / 2 + 0.22, 0))
+	elseif skinId == "Pirata" then
+		if head then
+			-- Chapeu de capitao: aba larga + topo.
+			local brim = skinPart(folder, "ChapeuPirataAba",
+				Vector3.new(0.16, 1.95, 1.95),
+				Color3.fromRGB(30, 26, 30), Enum.PartType.Cylinder)
+			weldTo(brim, head, CFrame.new(0, head.Size.Y / 2 + 0.14, 0)
+				* CFrame.Angles(0, 0, math.rad(90)))
+			local top = skinPart(folder, "ChapeuPirata",
+				Vector3.new(1.3, 0.62, 1.3), Color3.fromRGB(36, 30, 34))
+			weldTo(top, head, CFrame.new(0, head.Size.Y / 2 + 0.5, 0))
+			-- Tapa-olho do olho esquerdo + tirinha.
+			local patch = skinPart(folder, "TapaOlhoPirata",
+				Vector3.new(0.42, 0.42, 0.1), Color3.fromRGB(12, 12, 14),
+				Enum.PartType.Cylinder)
+			weldTo(patch, head, CFrame.new(-0.32, 0.18,
+				-(head.Size.Z / 2 + 0.1))
+				* CFrame.Angles(0, math.rad(90), 0))
+			local strap = skinPart(folder, "TapaOlhoTira",
+				Vector3.new(1.36, 0.12, 0.08), Color3.fromRGB(12, 12, 14))
+			weldTo(strap, head, CFrame.new(0, 0.34,
+				-(head.Size.Z / 2 + 0.08))
+				* CFrame.Angles(0, 0, math.rad(-16)))
+		end
+		-- Cinto largo de capitao com fivela.
+		local belt = skinPart(folder, "CintoPirata",
+			Vector3.new(torso.Size.X + 0.3, 0.42, torso.Size.Z + 0.3),
+			Color3.fromRGB(52, 36, 24))
+		weldTo(belt, torso, CFrame.new(0, -torso.Size.Y / 2 + 0.3, 0))
+		local buckle = skinPart(folder, "FivelaPirata",
+			Vector3.new(0.56, 0.44, 0.14), Color3.fromRGB(196, 158, 74))
+		buckle.Material = Enum.Material.Metal
+		weldTo(buckle, torso, CFrame.new(0, -torso.Size.Y / 2 + 0.3,
+			frontZ - 0.12))
 	elseif skinId == "Astronauta" then
-		-- Capacete: bolha de vidro sobre a cabeca.
-		local head = character:FindFirstChild("Head")
+		-- Capacete: bolha de vidro sobre a cabeca + anel
+		-- da base (o "colar" do traje).
 		if head then
 			local helmet = skinPart(folder, "CapaceteAstronauta",
 				Vector3.new(head.Size.X + 0.55, head.Size.Y + 0.55,
@@ -3170,6 +3582,108 @@ local function attachSurvivorSkin(player)
 			helmet.Transparency = 0.45
 			helmet.Material = Enum.Material.Glass
 			weldTo(helmet, head, CFrame.new(0, 0.08, 0))
+			local ring = skinPart(folder, "AnelCapacete",
+				Vector3.new(0.3, 1.5, 1.5),
+				Color3.fromRGB(200, 60, 60), Enum.PartType.Cylinder)
+			ring.Material = Enum.Material.Metal
+			weldTo(ring, head, CFrame.new(0, -head.Size.Y / 2 - 0.05, 0)
+				* CFrame.Angles(0, 0, math.rad(90)))
+		end
+		-- MOCHILA DO TRAJE (a arte mostra bem): caixa
+		-- branca nas costas + DOIS TANQUES de oxigenio +
+		-- faixinha vermelha.
+		local pack = skinPart(folder, "MochilaAstronauta",
+			Vector3.new(1.7, 2.1, 0.6), Color3.fromRGB(238, 240, 244))
+		pack.Material = Enum.Material.Metal
+		weldTo(pack, torso, CFrame.new(0, 0.1, backZ + 0.42))
+		for _, x in ipairs({ -0.45, 0.45 }) do
+			local tank = skinPart(folder, "TanqueAstronauta",
+				Vector3.new(1.7, 0.52, 0.52),
+				Color3.fromRGB(206, 212, 220), Enum.PartType.Cylinder)
+			tank.Material = Enum.Material.Metal
+			weldTo(tank, torso, CFrame.new(x, 0.2, backZ + 0.85)
+				* CFrame.Angles(0, 0, math.rad(90)))
+		end
+		local packStripe = skinPart(folder, "FaixaMochilaAstro",
+			Vector3.new(1.72, 0.3, 0.62), Color3.fromRGB(200, 60, 60))
+		weldTo(packStripe, torso, CFrame.new(0, 0.75, backZ + 0.42))
+		-- Painel de controle no peito com botoezinhos.
+		local panelAstro = skinPart(folder, "PainelAstronauta",
+			Vector3.new(0.95, 0.7, 0.14), Color3.fromRGB(40, 44, 52))
+		weldTo(panelAstro, torso, CFrame.new(0.3, 0.25, frontZ - 0.12))
+		local buttonColors = { Color3.fromRGB(255, 80, 80),
+			Color3.fromRGB(90, 220, 120), Color3.fromRGB(90, 160, 255) }
+		for i, bx in ipairs({ 0.05, 0.3, 0.55 }) do
+			local btn = skinPart(folder, "BotaoAstronauta",
+				Vector3.new(0.16, 0.16, 0.08), buttonColors[i],
+				Enum.PartType.Cylinder)
+			btn.Material = Enum.Material.Neon
+			weldTo(btn, torso, CFrame.new(bx, 0.32, frontZ - 0.22)
+				* CFrame.Angles(0, math.rad(90), 0))
+		end
+	elseif skinId == "NinjaNeon" then
+		if head then
+			-- Mascara cobrindo a parte de baixo do rosto.
+			local mask = skinPart(folder, "MascaraNinja",
+				Vector3.new(1.34, 0.62, 0.2), Color3.fromRGB(16, 16, 22))
+			weldTo(mask, head, CFrame.new(0, -0.32,
+				-(head.Size.Z / 2 + 0.1)))
+			-- Faixa da testa com as duas pontas caindo atras.
+			local band = skinPart(folder, "FaixaNinja",
+				Vector3.new(1.4, 0.3, 1.42), Color3.fromRGB(24, 24, 32))
+			weldTo(band, head, CFrame.new(0, 0.34, 0))
+			for _, x in ipairs({ -0.3, 0.25 }) do
+				local tail = skinPart(folder, "FaixaNinjaPonta",
+					Vector3.new(0.22, 1.0, 0.08),
+					Color3.fromRGB(80, 255, 140))
+				tail.Material = Enum.Material.Neon
+				weldTo(tail, head, CFrame.new(x, -0.35,
+					head.Size.Z / 2 + 0.12)
+					* CFrame.Angles(math.rad(14), 0, math.rad(x * 20)))
+			end
+		end
+		-- Faixas neon nos bracos (a assinatura dele).
+		for _, armName in ipairs({ "LeftUpperArm", "RightUpperArm",
+			"Left Arm", "Right Arm" }) do
+			local arm = character:FindFirstChild(armName)
+			if arm then
+				local bandArm = skinPart(folder, "FaixaBracoNinja",
+					Vector3.new(arm.Size.X + 0.16, 0.3, arm.Size.Z + 0.16),
+					Color3.fromRGB(80, 255, 140))
+				bandArm.Material = Enum.Material.Neon
+				weldTo(bandArm, arm, CFrame.new(0, 0.25, 0))
+			end
+		end
+	elseif skinId == "GuardiaoBranco" then
+		-- ESCUDO no braco esquerdo (a assinatura dele):
+		-- placa branca com cruz dourada.
+		local arm = character:FindFirstChild("LeftUpperArm")
+			or character:FindFirstChild("Left Arm")
+			or character:FindFirstChild("LeftLowerArm")
+		if arm then
+			local shield = skinPart(folder, "EscudoGuardiao",
+				Vector3.new(0.18, 2.1, 1.5),
+				Color3.fromRGB(240, 240, 238))
+			shield.Material = Enum.Material.Metal
+			weldTo(shield, arm, CFrame.new(-(arm.Size.X / 2 + 0.32), -0.2, 0))
+			local crossV = skinPart(folder, "CruzGuardiao",
+				Vector3.new(0.1, 1.2, 0.3), Color3.fromRGB(255, 196, 64))
+			crossV.Material = Enum.Material.Neon
+			weldTo(crossV, arm, CFrame.new(-(arm.Size.X / 2 + 0.44), -0.2, 0))
+			local crossH = skinPart(folder, "CruzGuardiao",
+				Vector3.new(0.1, 0.3, 0.9), Color3.fromRGB(255, 196, 64))
+			crossH.Material = Enum.Material.Neon
+			weldTo(crossH, arm, CFrame.new(-(arm.Size.X / 2 + 0.44), -0.05, 0))
+		end
+		-- Ombreiras brancas de cavaleiro.
+		for _, side in ipairs({ -1, 1 }) do
+			local pad = skinPart(folder, "OmbreiraGuardiao",
+				Vector3.new(0.9, 0.42, 1.05),
+				Color3.fromRGB(232, 232, 230))
+			pad.Material = Enum.Material.Metal
+			weldTo(pad, torso, CFrame.new(
+				side * (torso.Size.X / 2 + 0.22),
+				torso.Size.Y / 2 + 0.04, 0))
 		end
 	end
 end
@@ -3298,16 +3812,40 @@ local function applyMonsterSkin(player)
 
 	local head = character:FindFirstChild("Head")
 	local skin = player:GetAttribute("SkinMonstro") or "MascaradoDoLago"
-	-- Trava extra: Espantalho so entra se estiver desbloqueado
-	-- (5 missoes no total). Se algo vier errado, cai no gratis.
+	-- TRAVAS DE DESBLOQUEIO (1.0, pente-fino): ate a 0.9.9
+	-- so Espantalho e Hacker tinham trava aqui dentro; as
+	-- outras skins confiavam no caminho do equipar. Agora
+	-- TODA skin bloqueada confere o desbloqueio dela aqui
+	-- tambem: se algo vier errado (atributo mexido, save
+	-- antigo), cai no gratis. Na AREA DE TESTE o bypass e
+	-- proposital: testar nao e possuir (nada salva).
+	local testeBypass = player:GetAttribute("EmTeste") == true
+	local function trava(attr)
+		return not testeBypass
+			and player:GetAttribute(attr) ~= true
+	end
 	if skin == "EspantalhoDaColheita"
-		and player:GetAttribute("SkinEspantalhoDesbloqueada") ~= true then
+		and trava("SkinEspantalhoDesbloqueada") then
 		skin = "MascaradoDoLago"
 	end
-	-- Trava extra: Hacker X1 e PREMIUM (Robux). Sem o
-	-- desbloqueio premium, cai no gratis.
 	if skin == "HackerX1"
-		and player:GetAttribute("SkinHackerX1Desbloqueada") ~= true then
+		and trava("SkinHackerX1Desbloqueada") then
+		skin = "MascaradoDoLago"
+	end
+	if skin == "VerdeNatalino"
+		and trava("SkinVerdeDesbloqueada") then
+		skin = "MascaradoDoLago"
+	end
+	if skin == "VampiraDaLua"
+		and trava("SkinVampiraDesbloqueada") then
+		skin = "MascaradoDoLago"
+	end
+	if skin == "PalhacoDaNeblina"
+		and trava("SkinPalhacoDaNeblinaDesbloqueada") then
+		skin = "MascaradoDoLago"
+	end
+	if skin == "OgroSombrio"
+		and trava("SkinOgroSombrioDesbloqueada") then
 		skin = "MascaradoDoLago"
 	end
 
@@ -3577,6 +4115,176 @@ local function applyMonsterSkin(player)
 				if i % 2 == 0 then strip.Material = Enum.Material.Neon end
 				weldTo(strip, head, CFrame.new(x, 0.52, frontZ))
 			end
+
+			-- COROA DO REI GLITCH (1.0, Hacker refeito a
+			-- pedido do filho): faixa dourada gasta em volta
+			-- da cabeca + 5 pontas + uma "gema" verde neon
+			-- na frente, combinando com as espadas. Visual
+			-- ORIGINAL nosso, sem copiar coroa de ninguem.
+			local crownGold = Color3.fromRGB(196, 158, 74)
+			local band = skinPart(folder, "HackerCoroaFaixa",
+				Vector3.new(1.62, 0.42, 1.62), crownGold,
+				Enum.PartType.Cylinder)
+			band.Material = Enum.Material.Metal
+			weldTo(band, head, CFrame.new(0, head.Size.Y / 2 + 0.28, 0)
+				* CFrame.Angles(0, 0, math.rad(90)))
+			for i = -2, 2 do
+				local spike = skinPart(folder, "HackerCoroaPonta",
+					Vector3.new(0.26, 0.62, 0.26), crownGold)
+				spike.Material = Enum.Material.Metal
+				local angle = math.rad(i * 38)
+				weldTo(spike, head, CFrame.new(
+					math.sin(angle) * 0.72,
+					head.Size.Y / 2 + 0.72,
+					-math.cos(angle) * 0.72)
+					* CFrame.Angles(math.cos(angle) * 0.35, 0,
+						-math.sin(angle) * 0.35))
+			end
+			local gem = skinPart(folder, "HackerCoroaGema",
+				Vector3.new(0.34, 0.34, 0.34), glitchGreen,
+				Enum.PartType.Ball)
+			gem.Material = Enum.Material.Neon
+			weldTo(gem, head, CFrame.new(0, head.Size.Y / 2 + 0.28,
+				-(head.Size.Z / 2 + 0.22)))
+		end
+	elseif skin == "PalhacoDaNeblina" then
+		-- PALHACO DA NEBLINA (1.0: o visual dele NAO
+		-- existia ate a 0.9.9 -- quem equipasse cairia no
+		-- visual do Mascarado; bug corrigido na 1.0):
+		-- rosto branco gasto, nariz vermelho, tufos de
+		-- cabelo desbotado, gola franzida e sorriso torto
+		-- costurado. Terror de circo abandonado na nevoa,
+		-- criacao ORIGINAL nossa.
+		paintBody(player, Color3.fromRGB(88, 76, 104)) -- roxo-cinza gasto
+		setHighlight(player, Color3.fromRGB(178, 168, 200)) -- lavanda fraquinho
+		if head then
+			local frontZ = -(head.Size.Z / 2 + 0.13)
+			local faceWhite = Color3.fromRGB(232, 228, 220)
+			local face = skinPart(folder, "PalhacoRosto",
+				Vector3.new(1.36, 1.48, 0.24), faceWhite)
+			face.Material = Enum.Material.SmoothPlastic
+			weldTo(face, head, CFrame.new(0, 0.02, frontZ))
+			-- Nariz vermelho redondo (a unica cor viva dele).
+			local nose = skinPart(folder, "PalhacoNariz",
+				Vector3.new(0.44, 0.44, 0.44),
+				Color3.fromRGB(200, 40, 48), Enum.PartType.Ball)
+			nose.Material = Enum.Material.Neon
+			weldTo(nose, head, CFrame.new(0, -0.05, frontZ - 0.2))
+			-- Olhos escuros fundos com sobrancelha torta.
+			for _, x in ipairs({ -0.32, 0.32 }) do
+				local eye = skinPart(folder, "PalhacoOlho",
+					Vector3.new(0.24, 0.3, 0.08), Color3.fromRGB(14, 12, 18))
+				weldTo(eye, head, CFrame.new(x, 0.22, frontZ - 0.14))
+				local brow = skinPart(folder, "PalhacoSobrancelha",
+					Vector3.new(0.4, 0.09, 0.08), Color3.fromRGB(60, 40, 70))
+				weldTo(brow, head, CFrame.new(x, 0.48, frontZ - 0.14)
+					* CFrame.Angles(0, 0, math.rad(if x < 0 then 18 else -18)))
+			end
+			-- Sorriso largo demais, torto (sem gore).
+			local mouth = skinPart(folder, "PalhacoSorriso",
+				Vector3.new(0.78, 0.11, 0.08), Color3.fromRGB(30, 16, 22))
+			weldTo(mouth, head, CFrame.new(0, -0.42, frontZ - 0.14)
+				* CFrame.Angles(0, 0, math.rad(6)))
+			for _, side in ipairs({ -1, 1 }) do
+				local corner = skinPart(folder, "PalhacoSorrisoCanto",
+					Vector3.new(0.1, 0.3, 0.08), Color3.fromRGB(30, 16, 22))
+				weldTo(corner, head, CFrame.new(side * 0.42, -0.34, frontZ - 0.14)
+					* CFrame.Angles(0, 0, math.rad(side * -22)))
+			end
+			-- Tufos de cabelo desbotado dos lados e no topo.
+			local hairColors = { Color3.fromRGB(122, 84, 138),
+				Color3.fromRGB(96, 96, 108), Color3.fromRGB(140, 96, 96) }
+			for i, side in ipairs({ -1, 1 }) do
+				for j = 0, 2 do
+					local tuft = skinPart(folder, "PalhacoCabelo",
+						Vector3.new(0.52, 0.52, 0.52), hairColors[((i + j) % 3) + 1],
+						Enum.PartType.Ball)
+					weldTo(tuft, head, CFrame.new(
+						side * (head.Size.X / 2 + 0.12),
+						0.42 - j * 0.34, -0.2 + j * 0.22))
+				end
+			end
+			-- Gola franzida de palhaco (cilindro curto gasto).
+			local collar = skinPart(folder, "PalhacoGola",
+				Vector3.new(1.8, 0.55, 1.8),
+				Color3.fromRGB(168, 158, 148), Enum.PartType.Cylinder)
+			collar.Material = Enum.Material.Fabric
+			weldTo(collar, head, CFrame.new(0, -head.Size.Y / 2 - 0.16, 0)
+				* CFrame.Angles(0, 0, math.rad(90)))
+		end
+		local torsoP = character:FindFirstChild("UpperTorso")
+			or character:FindFirstChild("Torso")
+		if torsoP then
+			-- Botoes grandes desbotados no peito.
+			for i, y in ipairs({ 0.42, -0.28 }) do
+				local button = skinPart(folder, "PalhacoBotao",
+					Vector3.new(0.4, 0.4, 0.4),
+					i == 1 and Color3.fromRGB(168, 60, 66)
+						or Color3.fromRGB(84, 96, 140),
+					Enum.PartType.Ball)
+				weldTo(button, torsoP, CFrame.new(0, y,
+					-(torsoP.Size.Z / 2 + 0.16)))
+			end
+		end
+	elseif skin == "OgroSombrio" then
+		-- OGRO SOMBRO (1.0: visual que faltava, igual ao
+		-- Palhaco -- ate a 0.9.9 ele cairia no Mascarado):
+		-- GRANDAO de verdade (o personagem cresce 1,3x,
+		-- via ScaleTo; o restoreBody volta para 1), corpo
+		-- cinza-esverdeado de pedra, armadura escura
+		-- enferrujada, mandibula pesada e chifrinhos.
+		pcall(function() character:ScaleTo(1.3) end)
+		paintBody(player, Color3.fromRGB(56, 64, 54))
+		setHighlight(player, Color3.fromRGB(150, 62, 58)) -- vermelho bem fraco
+		local armor = Color3.fromRGB(34, 34, 40)
+		local torsoO = character:FindFirstChild("UpperTorso")
+			or character:FindFirstChild("Torso")
+		if torsoO then
+			local chest = skinPart(folder, "OgroPeitoral",
+				Vector3.new(torsoO.Size.X + 0.34, torsoO.Size.Y * 0.62,
+					torsoO.Size.Z + 0.3), armor)
+			chest.Material = Enum.Material.Metal
+			weldTo(chest, torsoO, CFrame.new(0, 0.18, 0))
+			for _, side in ipairs({ -1, 1 }) do
+				local pad = skinPart(folder, "OgroOmbreira",
+					Vector3.new(0.95, 0.5, 1.15), armor)
+				pad.Material = Enum.Material.Metal
+				weldTo(pad, torsoO, CFrame.new(
+					side * (torsoO.Size.X / 2 + 0.28),
+					torsoO.Size.Y / 2 + 0.08, 0))
+			end
+			local belt = skinPart(folder, "OgroCinto",
+				Vector3.new(torsoO.Size.X + 0.3, 0.44, torsoO.Size.Z + 0.3),
+				Color3.fromRGB(24, 22, 26))
+			weldTo(belt, torsoO, CFrame.new(0, -torsoO.Size.Y / 2 + 0.3, 0))
+		end
+		if head then
+			-- Mandibula pesada projetada para a frente.
+			local jaw = skinPart(folder, "OgroMandibula",
+				Vector3.new(1.15, 0.5, 0.9), Color3.fromRGB(66, 74, 62))
+			weldTo(jaw, head, CFrame.new(0, -head.Size.Y / 2 + 0.12,
+				-(head.Size.Z / 2 + 0.12)))
+			for _, x in ipairs({ -0.3, 0.3 }) do
+				-- Dentinhos de baixo para cima (sem gore).
+				local tooth = skinPart(folder, "OgroDente",
+					Vector3.new(0.16, 0.3, 0.16),
+					Color3.fromRGB(226, 220, 200))
+				weldTo(tooth, head, CFrame.new(x, -head.Size.Y / 2 + 0.42,
+					-(head.Size.Z / 2 + 0.3)))
+				-- Chifrinhos curtos dos lados da cabeca.
+				local horn = skinPart(folder, "OgroChifre",
+					Vector3.new(0.24, 0.6, 0.24),
+					Color3.fromRGB(120, 112, 96))
+				weldTo(horn, head, CFrame.new(
+					math.sign(x) * (head.Size.X / 2 + 0.14),
+					head.Size.Y / 2 - 0.1, 0)
+					* CFrame.Angles(0, 0, math.rad(if x < 0 then -24 else 24)))
+			end
+			-- Sobrancelha pesada: um bloco escuro sobre os olhos.
+			local brow = skinPart(folder, "OgroSobrancelha",
+				Vector3.new(1.3, 0.3, 0.24), Color3.fromRGB(30, 30, 34))
+			weldTo(brow, head, CFrame.new(0, 0.3,
+				-(head.Size.Z / 2 + 0.14)))
 		end
 	else
 		paintBody(player, DARK)
@@ -3631,6 +4339,10 @@ local function applyMonsterSkin(player)
 	-- do assassino (0.9.5, no lugar da motosserra).
 	if skin == "EspantalhoDaColheita" then
 		attachScythe(folder, character)
+	elseif skin == "HackerX1" then
+		-- 1.0: o Hacker luta com as DUAS ESPADAS VERDES
+		-- dele (uma em cada mao), nao com a foice padrao.
+		attachHackerSwords(folder, character)
 	else
 		attachAssassinScythe(folder, character)
 	end
@@ -3641,6 +4353,9 @@ local function restoreBody(player)
 	if character then
 		local folder = character:FindFirstChild("SkinMonstroVisual")
 		if folder then folder:Destroy() end
+		-- 1.0: o Ogro Sombrio cresce o personagem (1,3x);
+		-- ao limpar o visual, a escala volta para 1.
+		pcall(function() character:ScaleTo(1) end)
 	end
 	local saved = originalColors[player]
 	if saved then
@@ -3764,15 +4479,38 @@ local function savePlayerData(player)
 		daily[id] = { Progresso = entry.Progresso, Concluida = entry.Concluida }
 	end
 
+	-- AREA DE TESTE (1.0): quem esta testando uma skin
+	-- NAO salva a skin do teste como se fosse a dele:
+	-- para o save vale a skin ORIGINAL, guardada ao
+	-- entrar no teste. Testar nunca vira posse.
+	local skinMonstroSave = player:GetAttribute("SkinMonstro")
+		or "MascaradoDoLago"
+	local skinVitimaSave = player:GetAttribute("SkinVitima")
+		or "NENHUMA"
+	if player:GetAttribute("EmTeste") == true then
+		skinMonstroSave = player:GetAttribute("TesteOriginalMonstro")
+			or skinMonstroSave
+		skinVitimaSave = player:GetAttribute("TesteOriginalVitima")
+			or skinVitimaSave
+		if skinMonstroSave == "" then skinMonstroSave = "MascaradoDoLago" end
+		if skinVitimaSave == "" then skinVitimaSave = "NENHUMA" end
+	end
+
 	local data = {
 		Moedas = coins.Value,
 		Dia = todayKey(),
 		Diarias = daily,
-		SkinMonstro = player:GetAttribute("SkinMonstro") or "MascaradoDoLago",
+		SkinMonstro = skinMonstroSave,
 		SkinVerdeDesbloqueada = player:GetAttribute("SkinVerdeDesbloqueada") == true,
 		SkinVampiraDesbloqueada = player:GetAttribute("SkinVampiraDesbloqueada") == true,
 		SkinEspantalhoDesbloqueada = player:GetAttribute("SkinEspantalhoDesbloqueada") == true,
 		SkinHackerX1Desbloqueada = player:GetAttribute("SkinHackerX1Desbloqueada") == true,
+		-- 1.0: desbloqueios do Palhaco/Ogro + o cooldown
+		-- da roleta de premios do lobby (1 giro gratis
+		-- por hora, salvo para valer entre sessoes).
+		SkinPalhacoDaNeblinaDesbloqueada = player:GetAttribute("SkinPalhacoDaNeblinaDesbloqueada") == true,
+		SkinOgroSombrioDesbloqueada = player:GetAttribute("SkinOgroSombrioDesbloqueada") == true,
+		RoletaPremiosProximo = player:GetAttribute("RoletaPremiosProximo") or 0,
 		MissoesConcluidasTotal = player:GetAttribute("MissoesConcluidasTotal") or 0,
 		MirrorDesbloqueada = player:GetAttribute("MirrorDesbloqueada") == true,
 		MochilaEquipada = player:GetAttribute("MochilaEquipada") or "NENHUMA",
@@ -3783,7 +4521,7 @@ local function savePlayerData(player)
 		MochilaCameraDesbloqueada = player:GetAttribute("MochilaCameraDesbloqueada") == true,
 		MochilaRetrovisorDesbloqueada = player:GetAttribute("MochilaRetrovisorDesbloqueada") == true,
 		-- Personagem de sobrevivente escolhido (inclusao).
-		SkinVitima = player:GetAttribute("SkinVitima") or "NENHUMA",
+		SkinVitima = skinVitimaSave,
 		-- Skins de sobrevivente e totais de progresso (0.9.2).
 		SkinSkatistaNeonDesbloqueada = player:GetAttribute("SkinSkatistaNeonDesbloqueada") == true,
 		SkinAnjoDesbloqueada = player:GetAttribute("SkinAnjoDesbloqueada") == true,
@@ -3973,6 +4711,17 @@ local function setupPlayer(player)
 	player:SetAttribute("SkinVampiraDesbloqueada", false)
 	player:SetAttribute("SkinEspantalhoDesbloqueada", false)
 	player:SetAttribute("SkinHackerX1Desbloqueada", false)
+	-- 1.0: desbloqueios que faltavam como atributo
+	-- (Palhaco/Ogro nao tinham nem atributo) + o horario
+	-- do proximo giro gratis da ROLETA DE PREMIOS do
+	-- lobby (os.time; 0 = pode girar agora) + o estado
+	-- da AREA DE TESTE.
+	player:SetAttribute("SkinPalhacoDaNeblinaDesbloqueada", false)
+	player:SetAttribute("SkinOgroSombrioDesbloqueada", false)
+	player:SetAttribute("RoletaPremiosProximo", 0)
+	player:SetAttribute("EmTeste", false)
+	player:SetAttribute("TesteOriginalVitima", "")
+	player:SetAttribute("TesteOriginalMonstro", "")
 	-- Skins de sobrevivente (0.9.2): desbloqueios e totais.
 	player:SetAttribute("SkinSkatistaNeonDesbloqueada", false)
 	player:SetAttribute("SkinAnjoDesbloqueada", false)
@@ -4037,6 +4786,16 @@ local function setupPlayer(player)
 				saved.SkinVampiraDesbloqueada == true)
 			player:SetAttribute("SkinHackerX1Desbloqueada",
 				saved.SkinHackerX1Desbloqueada == true)
+			-- 1.0: desbloqueios do Palhaco/Ogro e o
+			-- cooldown salvo da roleta de premios.
+			player:SetAttribute("SkinPalhacoDaNeblinaDesbloqueada",
+				saved.SkinPalhacoDaNeblinaDesbloqueada == true)
+			player:SetAttribute("SkinOgroSombrioDesbloqueada",
+				saved.SkinOgroSombrioDesbloqueada == true)
+			if type(saved.RoletaPremiosProximo) == "number" then
+				player:SetAttribute("RoletaPremiosProximo",
+					math.max(0, math.floor(saved.RoletaPremiosProximo)))
+			end
 			-- Espantalho: contador total de missoes salvo.
 			-- Quem ja completou 5+ entra com ele desbloqueado.
 			if type(saved.MissoesConcluidasTotal) == "number" then
@@ -4077,6 +4836,25 @@ local function setupPlayer(player)
 				and SURVIVOR_SKINS[saved.SkinVitima]
 				and survivorUnlocked(player, saved.SkinVitima) then
 				player:SetAttribute("SkinVitima", saved.SkinVitima)
+			end
+			-- 1.0: a skin de monstro SALVA so volta se o
+			-- desbloqueio dela existir de verdade (save
+			-- antigo ou atributo mexido nao equipa skin
+			-- bloqueada; o gratis nao esta na tabela).
+			local MONSTER_UNLOCK_ATTR = {
+				EspantalhoDaColheita = "SkinEspantalhoDesbloqueada",
+				VampiraDaLua = "SkinVampiraDesbloqueada",
+				PalhacoDaNeblina = "SkinPalhacoDaNeblinaDesbloqueada",
+				VerdeNatalino = "SkinVerdeDesbloqueada",
+				OgroSombrio = "SkinOgroSombrioDesbloqueada",
+				HackerX1 = "SkinHackerX1Desbloqueada",
+			}
+			local savedMonsterSkin = player:GetAttribute("SkinMonstro")
+			local unlockAttr = savedMonsterSkin
+				and MONSTER_UNLOCK_ATTR[savedMonsterSkin]
+			if unlockAttr
+				and player:GetAttribute(unlockAttr) ~= true then
+				player:SetAttribute("SkinMonstro", "MascaradoDoLago")
 			end
 			-- Missoes diarias so valem se forem de hoje.
 			if saved.Dia == todayKey() and type(saved.Diarias) == "table" then
@@ -4180,6 +4958,14 @@ Players.PlayerRemoving:Connect(function(player)
 	stunnedUntil[player] = nil
 	tacklingUntil[player] = nil
 	tackleGraceUntil[player] = nil
+	-- 1.0 (pente-fino): estas tabelas por jogador NAO
+	-- eram limpas ao sair -- vazavam uma entrada para
+	-- sempre a cada jogador que passava pelo servidor.
+	attackReadyAt[player] = nil
+	downBonus[player] = nil
+	tacticalShield[player] = nil
+	downYaw[player] = nil
+	spawnProtectUntil[player] = nil
 	originalColors[player] = nil
 	if monster == player then
 		monster = nil
@@ -4208,6 +4994,7 @@ end
 -- ELIMINAR (segunda captura ou tempo de resgate acabou)
 -- ==========================================
 local function eliminate(player, message)
+	emitSound(player, "Queda")
 	if states[player] == "ELIMINADO" then return end
 
 	-- Eliminado nao fica escondido: sai do armario antes.
@@ -4302,6 +5089,8 @@ local function tryRescue(rescuer, target)
 		(rescuer:GetAttribute("ResgatesTotal") or 0) + 1)
 	dataDirty[rescuer] = true
 	broadcast(rescuer.Name .. " resgatou " .. target.Name .. "! (+" .. COINS_RESCUE .. " moedas)")
+	emitSound(rescuer, "Resgate")
+	emitSound(target, "Resgate")
 	-- 0.9.8: faiscas VERDES subindo em quem levantou:
 	-- o resgate ganha um momento visivel (verde e a cor
 	-- de "amigo a salvo" no jogo: marca do caido, visao).
@@ -4313,6 +5102,8 @@ end
 -- DERRUBAR A VITIMA (primeira captura)
 -- ==========================================
 local function knockDown(player)
+	emitSound(player, "Queda")
+	if monster then emitSound(monster, "Queda") end
 	setState(player, "CAIDO")
 	speedBoosts[player] = nil
 	sprintHeld[player] = false
@@ -4540,6 +5331,7 @@ local function monsterAttack(attacker)
 	if not attackerRoot then return end
 
 	playAttackSwingEffect(attacker)
+	emitSound(attacker, "GolpeFoice")
 	-- Avisa o cliente do assassino para pintar a recarga
 	-- de 1,2s no botao ATACAR.
 	powerEvent:FireClient(attacker, "AtaqueAceito")
@@ -4663,6 +5455,10 @@ end
 
 local function cancelGeneratorRepair(generator, player)
 	if generator.RepairingBy ~= player then return end
+	-- 1.0: se o minigame de fios estiver aberto na tela
+	-- dele, manda fechar (saiu do alcance, caiu, a rodada
+	-- acabou ou ele mesmo cancelou).
+	powerEvent:FireClient(player, "GeradorMinigameFecha")
 	generator.RepairingBy = nil
 	generator.HoldStarted = nil
 	generator.Token += 1
@@ -4701,6 +5497,7 @@ local function completeGenerator(generator, player)
 	if monster and monster.Parent == Players then
 		powerEvent:FireClient(player, "RevelarAssassino", VISION_TIME)
 	end
+	emitSound(player, "Gerador")
 	showStatus(player, "Gerador ligado! +" .. GENERATOR_COINS
 		.. " moedas, velocidade e visao do assassino!")
 end
@@ -4720,8 +5517,26 @@ local function startGeneratorRepair(generator, player)
 	generator.Token += 1
 	local token = generator.Token
 
-	-- Barrinha de progresso em cima do gerador enquanto segura.
-	-- Se soltar, cair, sair de perto ou a rodada acabar, cancela.
+	-- MINIGAME DE FIOS (1.0): em vez de so segurar e
+	-- esperar, o servidor ABRE o quebra-cabeca de fios na
+	-- tela do jogador (cliente de Poderes): ligar cada
+	-- fio colorido na saida da MESMA cor. Completar o
+	-- quebra-cabeca dispara "GeradorConcluido" e o
+	-- servidor valida (quem, qual gerador, tempo minimo
+	-- e distancia) antes de chamar completeGenerator.
+	powerEvent:FireClient(player, "GeradorMinigame",
+		generator.Index, generator.Position)
+	-- A barrinha do gerador fica no meio enquanto o
+	-- minigame esta aberto: leitura visual de "conserto
+	-- em andamento" para quem passa por perto.
+	generator.Fill.Size = UDim2.fromScale(0.5, 1)
+
+	-- Vigia do conserto: se o jogador cair, for
+	-- eliminado, sair do alcance, entrar no armario ou a
+	-- rodada acabar, o conserto cancela SEM punicao (e o
+	-- minigame fecha na tela dele). O assassino continua
+	-- podendo interromper do jeito de sempre: derrubando
+	-- quem esta consertando.
 	task.spawn(function()
 		while generator.Token == token and generator.RepairingBy == player
 			and not generator.Done do
@@ -4736,13 +5551,7 @@ local function startGeneratorRepair(generator, player)
 				cancelGeneratorRepair(generator, player)
 				return
 			end
-			local progress = (os.clock() - generator.HoldStarted)
-				/ GENERATOR_REPAIR_TIME
-			generator.Fill.Size = UDim2.fromScale(math.clamp(progress, 0, 1), 1)
-			if progress >= 1 then
-				return -- o Triggered do prompt fecha o conserto
-			end
-			task.wait(0.1)
+			task.wait(0.15)
 		end
 	end)
 end
@@ -4835,12 +5644,15 @@ local function createGenerator(index, position)
 	prompt.Name = "GeradorPrompt"
 	prompt.ActionText = "Consertar"
 	prompt.ObjectText = "Gerador"
-	prompt.HoldDuration = GENERATOR_REPAIR_TIME
+	-- 1.0: segurar so 0,5s (o "plugar"); quem conserta
+	-- de verdade e o minigame de fios que abre em seguida.
+	prompt.HoldDuration = 0.5
 	prompt.MaxActivationDistance = GENERATOR_DISTANCE
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = body
 
 	local generator = {
+		Index = index,
 		Model = model,
 		Position = position,
 		Prompt = prompt,
@@ -4859,21 +5671,18 @@ local function createGenerator(index, position)
 	prompt.PromptButtonHoldBegan:Connect(function(player)
 		startGeneratorRepair(generator, player)
 	end)
-	prompt.PromptButtonHoldEnded:Connect(function(player)
-		-- Soltou antes de terminar: progresso zera.
-		if not generator.Done then
-			cancelGeneratorRepair(generator, player)
-		end
+	prompt.PromptButtonHoldEnded:Connect(function(_player)
+		-- 1.0: soltar o botao NAO cancela mais: o jogador
+		-- solta justamente para JOGAR o minigame de fios.
+		-- O cancelamento agora e por distancia, estado
+		-- (caiu/foi interrompido) ou pelo botao de fechar
+		-- do proprio minigame ("GeradorCancelado").
 	end)
-	prompt.Triggered:Connect(function(player)
-		-- So vale para quem segurou o tempo todo, perto do gerador.
-		if generator.RepairingBy ~= player or not generator.HoldStarted then
-			return
-		end
-		if os.clock() - generator.HoldStarted < GENERATOR_REPAIR_TIME - 0.35 then
-			return
-		end
-		completeGenerator(generator, player)
+	prompt.Triggered:Connect(function(_player)
+		-- 1.0: o Triggered do prompt nao conclui mais
+		-- nada: quem conclui o conserto e o minigame de
+		-- fios, validado pelo servidor em
+		-- "GeradorConcluido" (tempo minimo + distancia).
 	end)
 end
 
@@ -5111,6 +5920,7 @@ end
 local function exitLocker(player, toFront)
 	local locker = hiddenIn[player]
 	if not locker then return end
+	emitSound(player, "Armario")
 	hiddenIn[player] = nil
 	if locker.Occupant == player then locker.Occupant = nil end
 	sprintHeld[player] = false
@@ -5147,6 +5957,7 @@ forceUnhide = function(player)
 end
 
 local function enterLocker(locker, player)
+	emitSound(player, "Armario")
 	hiddenIn[player] = locker
 	locker.Occupant = player
 	sprintHeld[player] = false
@@ -5233,6 +6044,7 @@ monsterOpenLocker = function(locker, player)
 	local now = os.clock()
 	if (locker.AbrirEm or 0) > now then return end
 	locker.AbrirEm = now + 1
+	emitSound(player, "Armario")
 
 	local occupant = locker.Occupant
 	if occupant and hiddenIn[occupant] == locker then
@@ -5377,6 +6189,7 @@ local function stunMonster(attacker)
 	clearSpeedEffect(monster)
 	showStunEffect(monster, STUN_TIME)
 	applySpeed(monster)
+	emitSound(monster, "Atordoamento")
 	broadcast(attacker.Name .. " derrubou o assassino na rasteira! Ele esta TONTO!")
 	damageMonster(TACKLE_DAMAGE, attacker, true)
 	return true
@@ -5396,6 +6209,7 @@ local function stunMonsterTimed(duration)
 	clearSpeedEffect(monster)
 	showStunEffect(monster, duration)
 	applySpeed(monster)
+	emitSound(monster, "Atordoamento")
 	return true
 end
 
@@ -5434,6 +6248,57 @@ local function monsterRun(player)
 	powerEvent:FireClient(player, "PoderAceito", "Correr")
 	grantSpeedBoost(player, MONSTER_BOOST_TIME, MONSTER_BOOST_SPEED)
 	addLightningEffect(player, MONSTER_BOOST_TIME)
+end
+
+-- ATAQUE GLITCH (1.0): poder EXTRA do HACKER X1 (ele
+-- mantem Visao e Correr, como todo assassino). Numa
+-- area de GLITCH_RADIUS studs em volta dele, cada
+-- sobrevivente NORMAL ou FERIDO (caido nao: ja esta no
+-- chao) tem a tela tomada por uma MENSAGEM DE ERRO
+-- falsa de sistema, toda glitchada, por
+-- GLITCH_DURATION segundos -- o efeito e SO no cliente
+-- da vitima (o servidor manda "GlitchTela" e o cliente
+-- de Poderes dela desenha a tela de erro). Nao da dano
+-- nem revela posicao: so atrapalha a visao, entao a
+-- recarga e mais longa (GLITCH_COOLDOWN = 25s).
+local function monsterGlitch(player)
+	if roles[player] ~= "MONSTRO" or states[player] ~= "NORMAL" then return end
+	if player:GetAttribute("SkinMonstro") ~= "HackerX1" then return end
+	if isStunned(player) or monsterDefeated then return end
+	powerCooldowns[player] = powerCooldowns[player] or {}
+	local now = os.clock()
+	if (powerCooldowns[player].GlitchUso or 0) + GLITCH_COOLDOWN > now then
+		return
+	end
+	powerCooldowns[player].GlitchUso = now
+
+	local _, root = getHumanoid(player)
+	if not root then return end
+	addMissionProgress(player, "UsouPoder", 1)
+	-- O cliente dele pinta a recarga do botao GLITCH e o
+	-- Animacoes faz o gesto do glitch (bracos tremendo).
+	powerEvent:FireClient(player, "GlitchAceito", GLITCH_COOLDOWN)
+	emitSound(player, "Especial")
+	-- Faiscas verdes de glitch estourando no assassino.
+	spawnSparkBurst(player, Color3.fromRGB(64, 255, 130), 10,
+		{ Size = 0.3, Life = 0.5, Rise = 1.6 })
+
+	local atingidos = 0
+	for other in pairs(participants) do
+		if roles[other] == "FUGITIVO" and not hiddenIn[other]
+			and (states[other] == "NORMAL" or states[other] == "FERIDO") then
+			local _, otherRoot = getHumanoid(other)
+			if otherRoot
+				and (otherRoot.Position - root.Position).Magnitude
+					<= GLITCH_RADIUS then
+				powerEvent:FireClient(other, "GlitchTela", GLITCH_DURATION)
+				atingidos += 1
+			end
+		end
+	end
+	showStatus(player, if atingidos > 0
+		then "ATAQUE GLITCH! " .. atingidos .. " tela(s) com erro!"
+		else "ATAQUE GLITCH! Ninguem por perto...")
 end
 
 -- ==========================================
@@ -5498,6 +6363,7 @@ end
 local function specialDash(player, speed, duration, onMonsterHit)
 	local _, root = getHumanoid(player)
 	if not root then return end
+	emitSound(player, "Dash")
 
 	local look = root.CFrame.LookVector
 	local direction = Vector3.new(look.X, 0, look.Z)
@@ -5584,6 +6450,7 @@ local function useSpecial(player)
 	if not specialCooldownReady(player, def.Recarga) then return end
 	addMissionProgress(player, "UsouPoder", 1)
 	powerEvent:FireClient(player, "EspecialAceito", def.Recarga)
+	emitSound(player, "Especial")
 
 	if skinId == "InclusaoTEA" then
 		player:SetAttribute("FocoCalmo", true)
@@ -5653,6 +6520,7 @@ local function useSpecial(player)
 		-- brilha em dourado por um instante (quem olha de
 		-- longe entende que foi ele quem curou).
 		if helped then
+			emitSound(player, "Cura")
 			spawnSparkBurst(player, Color3.fromRGB(255, 215, 110), 8,
 				{ Size = 0.32, Life = 0.6, Rise = 2.6 })
 		end
@@ -5678,6 +6546,7 @@ local function useSpecial(player)
 		spawnSparkBurst(player, Color3.fromRGB(105, 100, 130), 9,
 			{ Material = Enum.Material.SmoothPlastic, Size = 1.25,
 				Life = 0.9, Rise = 1.4, StartTransparency = 0.3 })
+		emitSound(player, "Fumaca")
 		player:SetAttribute("FumacaAtiva", true)
 		task.delay(3, function()
 			if player.Parent == Players then
@@ -5790,8 +6659,607 @@ local function victimTackle(player)
 	end)
 end
 
+----------------------------------------------------------------
+-- AREA DE TESTE DAS SKINS (1.0)
+----------------------------------------------------------------
+-- Pedido do lancamento: antes de comprar, o jogador
+-- quer EXPERIMENTAR a skin e o poder. O botao TESTAR
+-- da LOJA manda o jogador para esta area (uma praca
+-- fechada em (0, 520), longe do lobby e da arena), com
+-- a skin escolhida aplicada TEMPORARIAMENTE.
+--
+-- REGRAS (valem sempre, o servidor impoe):
+-- 1. So entra FORA de partida (participante de rodada
+--    nao entra; se uma rodada comecar, quem estiver no
+--    teste e retirado em silencio antes da selecao).
+-- 2. Nada e cobrado, nada vira posse e nada da premio:
+--    testar NAO chama reward() em nenhum caminho, e o
+--    savePlayerData grava a skin ORIGINAL de quem esta
+--    testando (ver a guarda la em cima).
+-- 3. Ao sair (botao SAIR DO TESTE no cliente de Lobby),
+--    a skin equipada volta a ser a de antes do teste.
+-- 4. Dentro do teste, as acoes de partida (Atacar,
+--    Rasteira, Especial, Visao, Correr, Glitch) sao
+--    roteadas para os BONECOS de treino, e as acoes de
+--    loja (comprar/equipar) sao bloqueadas.
+-- 5. Bonecos: um MONSTRO (para rasteira, investida e
+--    especiais), um FUGITIVO em pe (para o golpe do
+--    assassino) e um CAIDO com prompt de resgate de 3s
+--    (para resgate comum e para a Bencao do Anjo, que
+--    aqui levanta o boneco a distancia).
+local testFolder = Instance.new("Folder")
+testFolder.Name = "AreaDeTeste"
+testFolder.Parent = Workspace
+
+block("TestePiso", Vector3.new(76, 2, 76), CFrame.new(0, -1, 520),
+	Color3.fromRGB(52, 54, 64), Enum.Material.Slate, testFolder)
+block("TesteParedeN", Vector3.new(76, 3, 1.5), CFrame.new(0, 1, 482.8),
+	Color3.fromRGB(40, 42, 52), Enum.Material.Slate, testFolder)
+block("TesteParedeS", Vector3.new(76, 3, 1.5), CFrame.new(0, 1, 557.2),
+	Color3.fromRGB(40, 42, 52), Enum.Material.Slate, testFolder)
+block("TesteParedeO", Vector3.new(1.5, 3, 76), CFrame.new(-37.2, 1, 520),
+	Color3.fromRGB(40, 42, 52), Enum.Material.Slate, testFolder)
+block("TesteParedeL", Vector3.new(1.5, 3, 76), CFrame.new(37.2, 1, 520),
+	Color3.fromRGB(40, 42, 52), Enum.Material.Slate, testFolder)
+-- Plataforma de chegada (perto da parede sul).
+block("TesteChegada", Vector3.new(16, 0.4, 16), CFrame.new(0, 0.2, 545),
+	Color3.fromRGB(38, 60, 44), Enum.Material.Slate, testFolder)
+-- Letreiro da area.
+do
+	local post = block("TesteLetreiroPoste", Vector3.new(0.5, 6, 0.5),
+		CFrame.new(0, 3, 494), Color3.fromRGB(70, 52, 34),
+		Enum.Material.Wood, testFolder)
+	post.CanCollide = false
+	local board = block("TesteLetreiro", Vector3.new(15, 3.6, 0.4),
+		CFrame.new(0, 6.4, 494), Color3.fromRGB(24, 26, 34),
+		Enum.Material.Wood, testFolder)
+	board.CanCollide = false
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Back
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 42
+	gui.Parent = board
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Text = "AREA DE TESTE"
+	label.TextColor3 = Color3.fromRGB(255, 214, 90)
+	label.Font = Enum.Font.GothamBlack
+	label.TextScaled = true
+	label.Parent = gui
+	local sub = Instance.new("TextLabel")
+	sub.Size = UDim2.fromScale(1, 0.32)
+	sub.Position = UDim2.fromScale(0, 0.68)
+	sub.BackgroundTransparency = 1
+	sub.Text = "experimente a skin e o poder -- nada aqui e cobrado"
+	sub.TextColor3 = Color3.fromRGB(210, 214, 224)
+	sub.Font = Enum.Font.GothamBold
+	sub.TextScaled = true
+	sub.Parent = gui
+	label.Size = UDim2.fromScale(1, 0.68)
+end
+
+-- Bonecos de treino: modelos de pecas ancoradas, com
+-- pose em pe ou deitado (o servidor reposiciona as
+-- pecas a partir dos offsets guardados).
+local dummyParts = {} -- [model] = { { Part, Off }, ... }
+local dummyBases = {} -- [model] = CFrame da origem em pe
+local dummyLying = {} -- [model] = true se esta deitado
+local dummyPrompts = {} -- [model] = ProximityPrompt (so o caido)
+local dummyStars = {} -- [model] = estrelas do atordoamento
+
+local function buildDummy(nome, x, z, corCamisa, corCalca, detalhes)
+	local model = Instance.new("Model")
+	model.Name = nome
+	model.Parent = testFolder
+	dummyBases[model] = CFrame.new(x, 3, z)
+		* CFrame.Angles(0, math.rad(180), 0)
+	local recs = {}
+	local function dpart(nomeP, size, off, cor, material, forma)
+		local part = Instance.new("Part")
+		part.Name = nomeP
+		part.Size = size
+		part.Color = cor
+		part.Material = material or Enum.Material.SmoothPlastic
+		if forma then part.Shape = forma end
+		part.Anchored = true
+		part.CanCollide = false
+		part.Parent = model
+		recs[#recs + 1] = { Part = part, Off = off }
+	end
+	local pele = Color3.fromRGB(240, 205, 160)
+	dpart("Torso", Vector3.new(2, 2, 1), CFrame.new(0, 0, 0), corCamisa)
+	dpart("Cabeca", Vector3.new(1.25, 1.25, 1.25),
+		CFrame.new(0, 1.65, 0), pele)
+	dpart("Rosto", Vector3.new(0.9, 0.55, 0.08),
+		CFrame.new(0, 1.6, -0.66), Color3.fromRGB(40, 36, 40))
+	dpart("BracoE", Vector3.new(0.55, 2, 0.55),
+		CFrame.new(-1.3, 0, 0), corCamisa)
+	dpart("BracoD", Vector3.new(0.55, 2, 0.55),
+		CFrame.new(1.3, 0, 0), corCamisa)
+	dpart("PernaE", Vector3.new(0.55, 2, 0.55),
+		CFrame.new(-0.3, -2, 0), corCalca)
+	dpart("PernaD", Vector3.new(0.55, 2, 0.55),
+		CFrame.new(0.3, -2, 0), corCalca)
+	if detalhes == "monstro" then
+		-- Mascara branca + foice na mao, para o jogador
+		-- reconhecer o alvo de rasteira/investida.
+		dpart("Mascara", Vector3.new(1.05, 1.05, 0.14),
+			CFrame.new(0, 1.65, -0.68), Color3.fromRGB(232, 228, 220))
+		dpart("FoiceCabo", Vector3.new(0.16, 2.6, 0.16),
+			CFrame.new(1.55, -0.4, -0.3)
+				* CFrame.Angles(math.rad(18), 0, math.rad(-14)),
+			Color3.fromRGB(90, 64, 40), Enum.Material.Wood)
+		dpart("FoiceLamina", Vector3.new(1.5, 0.5, 0.08),
+			CFrame.new(2.15, 0.95, -0.55)
+				* CFrame.Angles(0, 0, math.rad(-24)),
+			Color3.fromRGB(198, 204, 214), Enum.Material.Metal)
+	elseif detalhes == "chapeu" then
+		dpart("Chapeu", Vector3.new(0.35, 1.6, 1.6),
+			CFrame.new(0, 2.42, 0) * CFrame.Angles(0, 0, math.rad(90)),
+			Color3.fromRGB(30, 26, 30), nil, Enum.PartType.Cylinder)
+	end
+	dummyParts[model] = recs
+	-- Tapetinho colorido marcando o lugar do boneco.
+	block("TesteTapete" .. nome, Vector3.new(7, 0.16, 7),
+		CFrame.new(x, 0.08, z), Color3.fromRGB(30, 32, 40),
+		Enum.Material.Slate, testFolder)
+	return model
+end
+
+local function poseDummy(model, deitado)
+	dummyLying[model] = deitado
+	local base = dummyBases[model]
+	local origin = base
+	if deitado then
+		-- Deitado de costas (rosto para cima), no chao.
+		origin = CFrame.new(base.Position.X, 0.55, base.Position.Z)
+			* CFrame.Angles(0, math.rad(180), 0)
+			* CFrame.Angles(math.rad(90), 0, 0)
+	end
+	for _, rec in ipairs(dummyParts[model]) do
+		rec.Part.CFrame = origin * rec.Off
+	end
+	local prompt = dummyPrompts[model]
+	if prompt then prompt.Enabled = deitado end
+end
+
+-- Estrelinhas girando sobre a cabeca do boneco quando
+-- ele e "atordoado" por uma rasteira/investida de teste.
+local function dummyStunStars(model)
+	local head = model:FindFirstChild("Cabeca")
+	if not head then return end
+	local stars = dummyStars[model]
+	if not stars then
+		stars = {}
+		for i = 1, 3 do
+			local star = Instance.new("Part")
+			star.Name = "EstrelaTeste"
+			star.Size = Vector3.new(0.42, 0.42, 0.1)
+			star.Color = Color3.fromRGB(255, 225, 90)
+			star.Material = Enum.Material.Neon
+			star.Anchored = true
+			star.CanCollide = false
+			star.Transparency = 1
+			star.Parent = model
+			stars[i] = star
+		end
+		dummyStars[model] = stars
+	end
+	local center = head.Position + Vector3.new(0, 1, 0)
+	task.spawn(function()
+		local start = os.clock()
+		while os.clock() - start < 1.2 do
+			local ang = (os.clock() - start) * 5
+			for i, star in ipairs(stars) do
+				local a = ang + (i - 1) * (math.pi * 2 / 3)
+				star.Transparency = 0
+				star.CFrame = CFrame.new(center
+					+ Vector3.new(math.cos(a) * 0.8, 0,
+						math.sin(a) * 0.8))
+					* CFrame.Angles(0, -a, math.rad(45))
+			end
+			task.wait()
+		end
+		for _, star in ipairs(stars) do star.Transparency = 1 end
+	end)
+end
+
+local function dummyFeedback(model, tipo)
+	if tipo == "tonto" then
+		dummyStunStars(model)
+	elseif tipo == "caido" then
+		poseDummy(model, true)
+		task.delay(5, function()
+			if dummyLying[model] then poseDummy(model, false) end
+		end)
+	end
+end
+
+local dummyMonster = buildDummy("BonecoMonstro", 0, 500,
+	Color3.fromRGB(40, 40, 48), Color3.fromRGB(30, 30, 36), "monstro")
+local dummyFugitive = buildDummy("BonecoFugitivo", 14, 500,
+	Color3.fromRGB(220, 190, 60), Color3.fromRGB(70, 70, 80), "chapeu")
+local dummyFallen = buildDummy("BonecoCaido", -14, 512,
+	Color3.fromRGB(70, 130, 220), Color3.fromRGB(40, 60, 90), nil)
+poseDummy(dummyMonster, false)
+poseDummy(dummyFugitive, false)
+poseDummy(dummyFallen, true)
+
+-- Prompt de resgate do boneco caido (o mesmo gesto da
+-- partida: segurar 3s perto dele). So responde para
+-- quem esta na area de teste.
+local fallenPrompt = Instance.new("ProximityPrompt")
+fallenPrompt.Name = "ResgatarTeste"
+fallenPrompt.ActionText = "Resgatar (teste)"
+fallenPrompt.ObjectText = "Boneco caido"
+fallenPrompt.HoldDuration = 3
+fallenPrompt.MaxActivationDistance = 8
+fallenPrompt.RequiresLineOfSight = false
+fallenPrompt.Parent = dummyFallen:FindFirstChild("Torso")
+dummyPrompts[dummyFallen] = fallenPrompt
+fallenPrompt.Enabled = true
+fallenPrompt.Triggered:Connect(function(player)
+	if player:GetAttribute("EmTeste") ~= true then return end
+	if not dummyLying[dummyFallen] then return end
+	poseDummy(dummyFallen, false)
+	emitSound(player, "Resgate")
+	showStatus(player, "Boneco resgatado! (ele cai de novo em 8s)")
+	task.delay(8, function()
+		if not dummyLying[dummyFallen] then
+			poseDummy(dummyFallen, true)
+		end
+	end)
+end)
+
+local TEST_MONSTER_SKINS = {
+	MascaradoDoLago = true, EspantalhoDaColheita = true,
+	VampiraDaLua = true, PalhacoDaNeblina = true,
+	VerdeNatalino = true, OgroSombrio = true, HackerX1 = true,
+}
+
+local function sairTeste(player, silencioso)
+	if player:GetAttribute("EmTeste") ~= true then return end
+	player:SetAttribute("EmTeste", false)
+	player:SetAttribute("SkinVitima",
+		player:GetAttribute("TesteOriginalVitima") or "NENHUMA")
+	player:SetAttribute("SkinMonstro",
+		player:GetAttribute("TesteOriginalMonstro") or "MascaradoDoLago")
+	player:SetAttribute("TesteOriginalVitima", "")
+	player:SetAttribute("TesteOriginalMonstro", "")
+	player:SetAttribute("TesteTipo", "")
+	dataDirty[player] = true
+	resetCharacterVisual(player)
+	teleport(player, LOBBY_SPAWN_POSITION)
+	if not silencioso then
+		showStatus(player, "Teste encerrado: sua skin voltou ao normal.")
+	end
+end
+
+local function entrarTeste(player, skinId, tipo)
+	if roundActive and participants[player] then
+		showStatus(player, "Teste so fora de partida!")
+		return
+	end
+	if tipo == "Monstro" then
+		if not TEST_MONSTER_SKINS[skinId] then return end
+	elseif tipo == "Vitima" then
+		if skinId ~= "Sobrevivente" and not SURVIVOR_SKINS[skinId] then
+			return
+		end
+	else
+		return
+	end
+	if player:GetAttribute("EmTeste") == true then
+		sairTeste(player, true)
+	end
+	-- Guarda as skins de verdade ANTES de trocar: e elas
+	-- que o save usa e que voltam ao sair (regras 2 e 3).
+	player:SetAttribute("TesteOriginalVitima",
+		player:GetAttribute("SkinVitima") or "NENHUMA")
+	player:SetAttribute("TesteOriginalMonstro",
+		player:GetAttribute("SkinMonstro") or "MascaradoDoLago")
+	player:SetAttribute("TesteTipo", tipo)
+	player:SetAttribute("EmTeste", true)
+	if tipo == "Monstro" then
+		player:SetAttribute("SkinMonstro", skinId)
+	else
+		player:SetAttribute("SkinVitima", skinId)
+	end
+	resetCharacterVisual(player)
+	teleport(player, Vector3.new(0, 4, 545))
+	showStatus(player, "AREA DE TESTE: experimente a skin e o poder! "
+		.. "Nada aqui e cobrado nem salvo.")
+end
+
+local function dummyDistance(player, model)
+	local _, root = getHumanoid(player)
+	local torso = model and model:FindFirstChild("Torso")
+	if not root or not torso then return math.huge end
+	return (root.Position - torso.Position).Magnitude
+end
+
+-- As acoes de partida DENTRO do teste: vao para os
+-- bonecos, com as mesmas mensagens de cliente da
+-- partida (o gesto da animacao toca igual).
+local function testeAcao(player, powerName)
+	local tipo = player:GetAttribute("TesteTipo")
+	local skin = if tipo == "Monstro"
+		then player:GetAttribute("SkinMonstro")
+		else player:GetAttribute("SkinVitima")
+	if powerName == "Atacar" then
+		if tipo ~= "Monstro" then return end
+		playAttackSwingEffect(player)
+		emitSound(player, "GolpeFoice")
+		powerEvent:FireClient(player, "AtaqueAceito")
+		if dummyDistance(player, dummyFugitive) <= 7.5 then
+			dummyFeedback(dummyFugitive, "caido")
+			showStatus(player, "Golpe de teste: derrubou o boneco!")
+		else
+			showStatus(player, "Golpe de teste: chega perto do boneco de chapeu!")
+		end
+	elseif powerName == "Rasteira" then
+		powerEvent:FireClient(player, "PoderAceito", "Rasteira")
+		if dummyDistance(player, dummyMonster) <= 8 then
+			dummyFeedback(dummyMonster, "tonto")
+			showStatus(player, "Rasteira de teste: boneco TONTO!")
+		else
+			showStatus(player, "Rasteira de teste: chega perto do boneco de monstro!")
+		end
+	elseif powerName == "Visao" then
+		showStatus(player, "Visao de teste: na partida, os inocentes "
+			.. "aparecem em VERDE vivo atraves das paredes.")
+		spawnSparkBurst(player, Color3.fromRGB(140, 255, 120), 8,
+			{ Size = 0.3, Life = 0.5, Rise = 1.4 })
+	elseif powerName == "Glitch" then
+		if skin == "HackerX1" then
+			-- O proprio Hacker ve a tela de erro, para
+			-- conhecer o efeito que causa nas vitimas.
+			powerEvent:FireClient(player, "GlitchTela", GLITCH_DURATION)
+			showStatus(player, "ATAQUE GLITCH: e essa tela de erro que "
+				.. "as vitimas proximas veem por " .. GLITCH_DURATION .. "s!")
+		end
+	elseif powerName == "Correr" then
+		local humanoid = getHumanoid(player)
+		if humanoid then
+			humanoid.WalkSpeed += 9
+			powerEvent:FireClient(player, "PoderAceito", "Correr")
+			showStatus(player, "Disparada de teste!")
+			task.delay(2.5, function()
+				local h = player.Character
+					and player.Character:FindFirstChildOfClass("Humanoid")
+				if h and player:GetAttribute("EmTeste") == true then
+					-- Velocidades base da 0.9.8 (as mesmas
+					-- literais do applySpeed).
+					h.WalkSpeed = if tipo == "Monstro"
+						then 18.375 else 16.8
+				end
+			end)
+		end
+	elseif powerName == "Especial" then
+		powerEvent:FireClient(player, "EspecialAceito", 1)
+		if tipo == "Monstro" then
+			showStatus(player, "Assassino nao tem ESPECIAL: os poderes "
+				.. "dele sao VISAO e CORRER (e o GLITCH, no Hacker X1).")
+			return
+		end
+		local _, root = getHumanoid(player)
+		if skin == "Anjo" then
+			-- A Bencao do Anjo levanta o boneco caido A
+			-- DISTANCIA (raio de teste 30, maior que o da
+			-- partida, para dar para testar de longe).
+			if dummyLying[dummyFallen]
+				and dummyDistance(player, dummyFallen) <= 30 then
+				poseDummy(dummyFallen, false)
+				emitSound(player, "Cura")
+				showStatus(player, "Bencao de teste: levantou o boneco caido!")
+				task.delay(8, function()
+					if not dummyLying[dummyFallen] then
+						poseDummy(dummyFallen, true)
+					end
+				end)
+			else
+				showStatus(player, "Bencao de teste: o boneco caido esta "
+					.. "longe demais (chega a 30 passos dele).")
+			end
+		elseif skin == "Astronauta" then
+			if root then
+				local v = root.AssemblyLinearVelocity
+				root.AssemblyLinearVelocity = Vector3.new(v.X, 55, v.Z)
+				showStatus(player, "Pulo Lunar de teste!")
+			end
+		elseif skin == "SkatistaNeon" or skin == "Atleta"
+			or skin == "GuardiaoBranco" then
+			if root then
+				local look = root.CFrame.LookVector
+				root.AssemblyLinearVelocity = Vector3.new(
+					look.X * 46, 6, look.Z * 46)
+				emitSound(player, "Dash")
+				showStatus(player, "Disparada de teste!")
+				if skin == "GuardiaoBranco" then
+					task.delay(0.35, function()
+						if dummyDistance(player, dummyMonster) <= 9 then
+							dummyFeedback(dummyMonster, "tonto")
+							showStatus(player, "Investida de teste: boneco TONTO!")
+						end
+					end)
+				end
+			end
+		elseif skin == "NinjaNeon" then
+			emitSound(player, "Fumaca")
+			spawnSparkBurst(player, Color3.fromRGB(120, 120, 135), 14,
+				{ Size = 0.7, Life = 0.7, Rise = 0.8 })
+			showStatus(player, "Fumaca de teste: na partida, voce some por 3s!")
+		elseif skin == "Militar" then
+			spawnSparkBurst(player, Color3.fromRGB(120, 190, 255), 8,
+				{ Size = 0.3, Life = 0.5, Rise = 1.4 })
+			showStatus(player, "Escudo Tatico de teste: na partida, ele "
+				.. "bloqueia o proximo golpe do assassino.")
+		elseif skin == "Pirata" then
+			showStatus(player, "Mapa do Tesouro: na partida, cada uso da "
+				.. "+10 moedinhas (aqui no teste nao paga nada).")
+		elseif skin == "InclusaoTEA" then
+			spawnSparkBurst(player, Color3.fromRGB(140, 220, 255), 8,
+				{ Size = 0.3, Life = 0.5, Rise = 1.4 })
+			showStatus(player, "Foco Calmo de teste: na partida, ele apaga "
+				.. "o pisca-pisca de tensao por uns segundos.")
+		else
+			showStatus(player, "Este sobrevivente nao tem poder especial.")
+		end
+	end
+end
+
+----------------------------------------------------------------
+-- ROLETA DE PREMIOS DO LOBBY (1.0)
+----------------------------------------------------------------
+-- Diferente da ROLETA DO ASSASSINO (a da partida): esta
+-- fica no LOBBY e da premios. Giro GRATIS 1x a cada 1
+-- HORA -- o horario do proximo giro fica no atributo
+-- RoletaPremiosProximo (os.time) e e SALVO no
+-- DataStore, entao sair e voltar nao reseta a espera.
+-- O SERVIDOR sorteia (o cliente so anima a roda ate o
+-- segmento sorteado) e as CHANCES aparecem na tela.
+--
+-- Tabela (pesos somam 100): moedas modestas para nao
+-- inflacionar a economia (o premio esperado por giro e
+-- ~189 moedas, perto do que 1-2 partidas pagam) e UM
+-- segmento especial: HACKER X1 com 1% -- quem tira,
+-- desbloqueia a skin premium dele PARA SEMPRE (salvo);
+-- se ja tiver o Hacker, o segmento vira 1.000 moedas.
+local PRIZE_ROULETTE_COOLDOWN = 3600 -- 1 hora
+local PRIZE_SEGMENTS = {
+	{ Nome = "50 moedas", Peso = 30, Moedas = 50,
+		Cor = Color3.fromRGB(64, 140, 220) },
+	{ Nome = "250 moedas", Peso = 12, Moedas = 250,
+		Cor = Color3.fromRGB(46, 170, 110) },
+	{ Nome = "100 moedas", Peso = 25, Moedas = 100,
+		Cor = Color3.fromRGB(90, 110, 200) },
+	{ Nome = "750 moedas", Peso = 4, Moedas = 750,
+		Cor = Color3.fromRGB(200, 140, 40) },
+	{ Nome = "150 moedas", Peso = 18, Moedas = 150,
+		Cor = Color3.fromRGB(120, 90, 200) },
+	{ Nome = "1.500 moedas", Peso = 2, Moedas = 1500,
+		Cor = Color3.fromRGB(220, 90, 160) },
+	{ Nome = "400 moedas", Peso = 8, Moedas = 400,
+		Cor = Color3.fromRGB(50, 160, 190) },
+	{ Nome = "HACKER X1", Peso = 1, Hacker = true,
+		Cor = Color3.fromRGB(18, 22, 18) },
+}
+
+local prizeEvent = Instance.new("RemoteEvent")
+prizeEvent.Name = "RoletaPremiosEvento"
+prizeEvent.Parent = ReplicatedStorage
+
+local girandoPremios = {} -- trava anti-giro-duplo
+
+local function prizeSegmentsPayload()
+	local payload = {}
+	for i, seg in ipairs(PRIZE_SEGMENTS) do
+		payload[i] = { Nome = seg.Nome, Peso = seg.Peso, Cor = seg.Cor }
+	end
+	return payload
+end
+
+prizeEvent.OnServerEvent:Connect(function(player, comando)
+	if comando == "Dados" then
+		local falta = math.max(0,
+			(player:GetAttribute("RoletaPremiosProximo") or 0) - os.time())
+		prizeEvent:FireClient(player, "Dados",
+			prizeSegmentsPayload(), falta)
+	elseif comando == "Girar" then
+		if girandoPremios[player] then return end
+		if roundActive and participants[player] then
+			showStatus(player, "A roleta de premios e so no lobby!")
+			return
+		end
+		if player:GetAttribute("EmTeste") == true then
+			showStatus(player, "Saia do teste para girar a roleta!")
+			return
+		end
+		local agora = os.time()
+		local proximo = player:GetAttribute("RoletaPremiosProximo") or 0
+		if agora < proximo then
+			prizeEvent:FireClient(player, "Dados",
+				prizeSegmentsPayload(), proximo - agora)
+			return
+		end
+		girandoPremios[player] = true
+		-- Sorteio por pesos (1..100) no servidor.
+		local roll = math.random(1, 100)
+		local acumulado = 0
+		local winnerIndex = 1
+		for i, seg in ipairs(PRIZE_SEGMENTS) do
+			acumulado += seg.Peso
+			if roll <= acumulado then
+				winnerIndex = i
+				break
+			end
+		end
+		local seg = PRIZE_SEGMENTS[winnerIndex]
+		-- O cooldown comeca no giro e ja fica salvo.
+		player:SetAttribute("RoletaPremiosProximo",
+			agora + PRIZE_ROULETTE_COOLDOWN)
+		dataDirty[player] = true
+		local resultado
+		if seg.Hacker then
+			if player:GetAttribute("SkinHackerX1Desbloqueada") == true then
+				reward(player, 1000)
+				resultado = "HACKER X1 de novo! Virou 1.000 moedinhas!"
+			else
+				player:SetAttribute("SkinHackerX1Desbloqueada", true)
+				dataDirty[player] = true
+				resultado = "HACKER X1 DESBLOQUEADO PARA SEMPRE!"
+			end
+		else
+			reward(player, seg.Moedas)
+			resultado = "Voce ganhou " .. seg.Moedas .. " moedinhas!"
+		end
+		prizeEvent:FireClient(player, "Resultado",
+			prizeSegmentsPayload(), winnerIndex, resultado,
+			PRIZE_ROULETTE_COOLDOWN)
+		task.delay(6, function() girandoPremios[player] = nil end)
+	end
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	girandoPremios[player] = nil
+end)
+
+
 powerEvent.OnServerEvent:Connect(function(player, powerName, extra)
 	if type(powerName) ~= "string" then return end
+
+	-- AREA DE TESTE (1.0): os comandos do teste chegam
+	-- por este mesmo evento ("Teste:Entrar:<skin>:<tipo>"
+	-- e "Teste:Sair"). Quem esta testando tem as acoes
+	-- de partida roteadas para os bonecos e as de LOJA
+	-- bloqueadas (testar nao compra nem equipa).
+	if powerName:sub(1, 6) == "Teste:" then
+		local resto = powerName:sub(7)
+		if resto == "Sair" then
+			sairTeste(player, false)
+		else
+			local partes = string.split(resto, ":")
+			if partes[1] == "Entrar" and partes[2] and partes[3] then
+				entrarTeste(player, partes[2], partes[3])
+			end
+		end
+		return
+	end
+	if player:GetAttribute("EmTeste") == true then
+		if powerName == "Atacar" or powerName == "Rasteira"
+			or powerName == "Especial" or powerName == "Visao"
+			or powerName == "Correr" or powerName == "Glitch" then
+			testeAcao(player, powerName)
+		elseif powerName:sub(1, 5) == "Skin:"
+			or powerName:sub(1, 8) == "Comprar:"
+			or powerName:sub(1, 7) == "Vitima:"
+			or powerName:sub(1, 15) == "EquiparMochila:" then
+			showStatus(player, "No teste nao da para comprar/equipar. "
+				.. "Saia do teste primeiro!")
+		end
+		return
+	end
 
 	-- Escolha da skin do monstro (vale para a proxima vez que
 	-- o jogador for o monstro; nao troca no meio da rodada).
@@ -5840,8 +7308,10 @@ powerEvent.OnServerEvent:Connect(function(player, powerName, extra)
 			player:SetAttribute("SkinVampiraDesbloqueada", true)
 			player:SetAttribute("SkinMonstro", "VampiraDaLua")
 			dataDirty[player] = true
+			emitSound(player, "CompraOk")
 			showStatus(player, "Vampira da Lua comprada e escolhida!")
 		else
+			emitSound(player, "CompraNao")
 			showStatus(player, "Moedas insuficientes para a Vampira da Lua!")
 		end
 		return
@@ -5872,8 +7342,10 @@ powerEvent.OnServerEvent:Connect(function(player, powerName, extra)
 				attachBackpack(player)
 			end
 			dataDirty[player] = true
+			emitSound(player, "CompraOk")
 			showStatus(player, "Mochila Retrovisor comprada e equipada!")
 		else
+			emitSound(player, "CompraNao")
 			showStatus(player, "Moedas insuficientes para a Mochila Retrovisor!")
 		end
 		return
@@ -5944,9 +7416,11 @@ powerEvent.OnServerEvent:Connect(function(player, powerName, extra)
 				attachSurvivorSkin(player)
 			end
 			dataDirty[player] = true
+			emitSound(player, "CompraOk")
 			showStatus(player, def.Nome .. " comprada e equipada! "
 				.. "Poder especial: " .. def.Poder)
 		else
+			emitSound(player, "CompraNao")
 			showStatus(player, "Moedas insuficientes para " .. def.Nome .. "!")
 		end
 		return
@@ -5989,6 +7463,54 @@ powerEvent.OnServerEvent:Connect(function(player, powerName, extra)
 		end
 		dataDirty[player] = true
 		return
+	elseif powerName == "Comprar:PalhacoDaNeblina" then
+		-- CORRECAO 1.0 (bug da 0.9/0.9.9): o Palhaco da
+		-- Neblina estava no COIN_SHOP (4.000 moedas) e a
+		-- LOJA mandava a compra, mas o servidor NAO tinha
+		-- handler nenhum para ele: o pedido caia no vazio
+		-- e nada acontecia (e o cliente ainda mostrava
+		-- "EM BREVE"). Agora compra igual a Vampira.
+		if player:GetAttribute("SkinPalhacoDaNeblinaDesbloqueada") == true then
+			player:SetAttribute("SkinMonstro", "PalhacoDaNeblina")
+			dataDirty[player] = true
+			showStatus(player, "Palhaco da Neblina ja e seu: skin escolhida!")
+			return
+		end
+		local price = COIN_SHOP.PalhacoDaNeblina
+		local stats = player:FindFirstChild("leaderstats")
+		local coins = stats and stats:FindFirstChild("Moedas")
+		if coins and coins.Value >= price then
+			coins.Value -= price
+			player:SetAttribute("SkinPalhacoDaNeblinaDesbloqueada", true)
+			player:SetAttribute("SkinMonstro", "PalhacoDaNeblina")
+			dataDirty[player] = true
+			emitSound(player, "CompraOk")
+			showStatus(player, "Palhaco da Neblina comprado e escolhido!")
+		else
+			emitSound(player, "CompraNao")
+			showStatus(player, "Moedas insuficientes para o Palhaco da Neblina!")
+		end
+		return
+	elseif powerName == "Skin:PalhacoDaNeblina" then
+		if player:GetAttribute("SkinPalhacoDaNeblinaDesbloqueada") == true then
+			player:SetAttribute("SkinMonstro", "PalhacoDaNeblina")
+			dataDirty[player] = true
+			showStatus(player, "Skin escolhida: Palhaco da Neblina")
+		else
+			showStatus(player, "Palhaco da Neblina: compra com moedinhas na LOJA!")
+		end
+		return
+	elseif powerName == "Skin:OgroSombrio" then
+		-- CORRECAO 1.0: o Ogro tambem nao tinha handler
+		-- (nem visual; os dois entraram nesta versao).
+		if player:GetAttribute("SkinOgroSombrioDesbloqueada") == true then
+			player:SetAttribute("SkinMonstro", "OgroSombrio")
+			dataDirty[player] = true
+			showStatus(player, "Skin escolhida: Ogro Sombrio")
+		else
+			showStatus(player, "Ogro Sombrio e PREMIUM: desbloqueia na loja (em breve)!")
+		end
+		return
 	elseif powerName == "Skin:VerdeNatalino" then
 		if player:GetAttribute("SkinVerdeDesbloqueada") == true then
 			player:SetAttribute("SkinMonstro", "VerdeNatalino")
@@ -6027,6 +7549,35 @@ powerEvent.OnServerEvent:Connect(function(player, powerName, extra)
 		return
 	end
 
+	-- MINIGAME DO GERADOR (1.0): o cliente avisa que o
+	-- jogador ligou todos os fios ("GeradorConcluido") ou
+	-- fechou o quebra-cabeca ("GeradorCancelado"). O
+	-- servidor VALIDA tudo de novo: o gerador precisa
+	-- estar sendo consertado POR ELE, sem estar pronto,
+	-- com o TEMPO MINIMO plausivel no minigame e a
+	-- distancia conferida -- evento falso nao conserta.
+	if powerName == "GeradorConcluido" then
+		local generator = generators[tonumber(extra) or 0]
+		if generator and not generator.Done
+			and generator.RepairingBy == player
+			and generator.HoldStarted
+			and os.clock() - generator.HoldStarted >= GENERATOR_MIN_TIME
+			and generatorEligible(player) then
+			local _, root = getHumanoid(player)
+			if root and (root.Position - generator.Position).Magnitude
+				<= GENERATOR_DISTANCE + 4 then
+				completeGenerator(generator, player)
+			end
+		end
+		return
+	elseif powerName == "GeradorCancelado" then
+		local generator = generators[tonumber(extra) or 0]
+		if generator then
+			cancelGeneratorRepair(generator, player)
+		end
+		return
+	end
+
 	-- Segurar Shift/botao de correr: o cliente so avisa, o
 	-- servidor gasta a estamina e decide a velocidade.
 	if powerName == "EstaminaCorrer" then
@@ -6041,7 +7592,10 @@ powerEvent.OnServerEvent:Connect(function(player, powerName, extra)
 	if states[player] == "CAIDO" or states[player] == "ELIMINADO" then return end
 	if isStunned(player) then return end
 
-	if powerName == "Visao" then
+	if powerName == "Glitch" then
+		-- Poder extra do Hacker X1 (1.0).
+		monsterGlitch(player)
+	elseif powerName == "Visao" then
 		monsterVision(player)
 	elseif powerName == "Correr" then
 		monsterRun(player)
@@ -6084,6 +7638,21 @@ while true do
 	table.clear(tacticalShield)
 	table.clear(sprintHeld)
 	table.clear(sprintActive)
+	-- 1.0 (pente-fino): tambem nao eram limpas entre
+	-- rodadas (valores velhos, na pratica inofensivos,
+	-- mas estado morto nao deve atravessar rodada).
+	table.clear(downYaw)
+	table.clear(spawnProtectUntil)
+	table.clear(speedBoosts)
+
+	-- 1.0: quem estava na AREA DE TESTE sai dela (em
+	-- silencio, com a skin original de volta) ANTES do
+	-- reset e da selecao de participantes da rodada.
+	for _, player in ipairs(Players:GetPlayers()) do
+		if player:GetAttribute("EmTeste") == true then
+			sairTeste(player, true)
+		end
+	end
 
 	for _, player in ipairs(Players:GetPlayers()) do
 		resetPlayer(player)
@@ -6355,6 +7924,13 @@ while true do
 					addMissionProgress(player, "VenceuMonstro", 1)
 					addMissionProgress(player, "VenceuRodada", 1)
 				end
+				-- 1.0: cada jogador ouve o som do SEU
+				-- resultado (vitoria do lado dele ou derrota).
+				local venceu = (winner == "FUGITIVOS"
+						and roles[player] == "FUGITIVO")
+					or (winner == "MONSTRO"
+						and roles[player] == "MONSTRO")
+				emitSound(player, venceu and "Vitoria" or "Derrota")
 				sendMissions(player)
 			end
 		end

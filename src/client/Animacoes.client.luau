@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - ANIMACOES PROPRIAS (cliente)
--- VERSAO 0.9.9
+-- VERSAO 1.0
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Pedido do filho de Junior: o jogo ganha ANIMACOES
@@ -101,6 +101,80 @@ local damped = {
 }
 local phase = 0 -- relogio do passo (anda com a velocidade)
 
+-- ==========================================
+-- GESTOS DE ACAO (1.0)
+-- ==========================================
+-- Ate a 0.9.9 este script so animava a LOCOMOCAO. A
+-- 1.0 soma GESTOS CURTOS por cima dela, disparados
+-- pelas confirmacoes que o servidor ja mandava:
+-- * "AtaqueAceito" -> GOLPE: o braco direito varre de
+--   cima para baixo -- E A ANIMACAO DO GOLPE DA FOICE
+--   (e das espadas do Hacker): a arma esta soldada na
+--   mao direita, entao ela desce junto com o braco e
+--   TODO MUNDO ve (a pose replica pela posse de rede).
+-- * "PoderAceito" Correr/Rasteira -> disparada e o
+--   deslize da rasteira (corpo para tras, agachado).
+-- * "VisaoInocentes" -> os dois bracos sobem aos olhos.
+-- * "EspecialAceito" -> o gesto do especial da skin
+--   (tabela ESPECIAL_GESTOS) e, no Hacker X1, o GLITCH
+--   (bracos para cima TREMENDO rapido).
+-- * "GlitchAceito" -> o mesmo gesto de glitch.
+-- Os ASSASSINOS, que nao tinham gesto nenhum, ganham:
+-- golpe (todos), visao (todos), corrida (todos) e
+-- glitch (so o Hacker X1). Cada gesto dura menos de 1s
+-- e entra/sai com um envelope senoidal (sem tranco).
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local powerEvent = ReplicatedStorage:WaitForChild("PoderesEvento")
+
+local gesture = { Nome = nil, Inicio = 0, Duracao = 0.4 }
+local function startGesture(nome, duracao)
+	gesture.Nome = nome
+	gesture.Inicio = os.clock()
+	gesture.Duracao = duracao or 0.4
+end
+
+local ESPECIAL_GESTOS = {
+	InclusaoTEA = "Foco", -- maos nas orelhas, calmo
+	Atleta = "Corrida", -- saida de disparada
+	Militar = "Escudo", -- braco esquerdo a frente
+	SkatistaNeon = "Dash", -- inclinado, agachado
+	Anjo = "Bencao", -- dois bracos abertos para cima
+	Pirata = "Mapa", -- mao na testa, procurando
+	Astronauta = "Pulo", -- bracos para cima no salto
+	NinjaNeon = "Fumaca", -- bracos cruzados, agachado
+	GuardiaoBranco = "Investida", -- escudo a frente
+}
+
+powerEvent.OnClientEvent:Connect(function(action, arg)
+	if action == "AtaqueAceito" then
+		startGesture("Golpe", 0.38)
+	elseif action == "GlitchAceito" then
+		startGesture("Glitch", 0.6)
+	elseif action == "PoderAceito" then
+		if arg == "Correr" then
+			startGesture("Corrida", 0.7)
+		elseif arg == "Rasteira" then
+			startGesture("Rasteira", 0.42)
+		end
+	elseif action == "VisaoInocentes" then
+		startGesture("Visao", 1.0)
+	elseif action == "EspecialAceito" then
+		local emTesteMonstro = player:GetAttribute("EmTeste") == true
+			and player:GetAttribute("TesteTipo") == "Monstro"
+		if emTesteMonstro
+			or player:GetAttribute("SkinMonstro") == "HackerX1" then
+			-- No teste de assassino (e no Hacker), o
+			-- "especial" dele e o glitch.
+			if player:GetAttribute("SkinMonstro") == "HackerX1" then
+				startGesture("Glitch", 0.6)
+			end
+		else
+			local g = ESPECIAL_GESTOS[player:GetAttribute("SkinVitima") or ""]
+			if g then startGesture(g, 0.55) end
+		end
+	end
+end)
+
 local currentCharacter = nil
 local joints = {} -- [nome normalizado] = Motor6D
 
@@ -143,6 +217,7 @@ end
 
 local function setupCharacter(character)
 	currentCharacter = nil
+	gesture.Nome = nil
 	table.clear(joints)
 	for key in pairs(damped) do damped[key] = 0 end
 	phase = 0
@@ -311,6 +386,90 @@ RunService.RenderStepped:Connect(function(delta)
 	-- afundar no peito; no mancando, inclina um tiquinho.
 	local neckTilt = damped.lean * 0.55 - 0.1 * airW
 
+	-- GESTO DE ACAO (1.0): envelope senoidal (sobe e
+	-- desce) somado por cima da pose de locomocao.
+	-- Sinais: ombro X negativo = braco para a frente/
+	-- cima; tronco X positivo = inclinar para tras.
+	local gShoulderR, gShoulderL, gElbowR, gElbowL = 0, 0, 0, 0
+	local gTrunkPitch, gTrunkYaw, gBobY, gNeck = 0, 0, 0, 0
+	if gesture.Nome then
+		local t = (os.clock() - gesture.Inicio) / gesture.Duracao
+		if t >= 1 then
+			gesture.Nome = nil
+		else
+			local env = math.sin(math.pi * t)
+			local g = gesture.Nome
+			if g == "Golpe" then
+				-- A foice desce: braco direito levanta
+				-- rapido e varre para baixo, tronco gira.
+				gShoulderR = (-2.6 + 2.3 * t) * math.min(1, env * 2)
+				gElbowR = -0.3 * env
+				gTrunkYaw = -0.35 * env
+				gTrunkPitch = -0.18 * env
+			elseif g == "Visao" then
+				-- Dois bracos sobem aos olhos (binoculo).
+				gShoulderR = -2.4 * env
+				gShoulderL = -2.4 * env
+				gElbowR = -0.9 * env
+				gElbowL = -0.9 * env
+				gNeck = -0.15 * env
+			elseif g == "Corrida" then
+				gTrunkPitch = -0.3 * env
+				gShoulderR = -0.7 * env
+				gShoulderL = 0.7 * env
+			elseif g == "Rasteira" then
+				-- Deslize: corpo para tras e agachado,
+				-- bracos abertos para tras (equilibrio).
+				gTrunkPitch = 0.38 * env
+				gBobY = -0.5 * env
+				gShoulderR = 1.6 * env
+				gShoulderL = 1.6 * env
+			elseif g == "Escudo" or g == "Investida" then
+				-- Braco esquerdo (o do escudo) a frente.
+				gShoulderL = -1.5 * env
+				gElbowL = -0.25 * env
+				if g == "Investida" then
+					gTrunkPitch = -0.28 * env
+				end
+			elseif g == "Dash" then
+				gTrunkPitch = -0.4 * env
+				gBobY = -0.25 * env
+			elseif g == "Bencao" then
+				-- Dois bracos abertos para o alto.
+				gShoulderR = -2.8 * env
+				gShoulderL = -2.8 * env
+				gNeck = -0.2 * env
+			elseif g == "Foco" then
+				-- Maos nas orelhas (o fone do TEA).
+				gShoulderR = -2.2 * env
+				gShoulderL = -2.2 * env
+				gElbowR = -1.9 * env
+				gElbowL = -1.9 * env
+			elseif g == "Mapa" then
+				-- Mao direita na testa, olhando longe.
+				gShoulderR = -2.3 * env
+				gElbowR = -1.6 * env
+			elseif g == "Pulo" then
+				gShoulderR = -2.1 * env
+				gShoulderL = -2.1 * env
+			elseif g == "Fumaca" then
+				-- Bracos cruzados na frente, agachado.
+				gShoulderR = -1.2 * env
+				gShoulderL = -1.2 * env
+				gElbowR = -2.2 * env
+				gElbowL = -2.2 * env
+				gBobY = -0.4 * env
+			elseif g == "Glitch" then
+				-- Bracos para cima TREMENDO (o erro dele).
+				local tremor = math.sin(os.clock() * 55) * 0.16 * env
+				gShoulderR = -2.6 * env + tremor
+				gShoulderL = -2.6 * env - tremor
+				gNeck = tremor * 1.4
+				gTrunkYaw = tremor
+			end
+		end
+	end
+
 	local alpha = math.min(1, delta * 16)
 	local function pose(key, transform)
 		local joint = joints[key]
@@ -323,18 +482,19 @@ RunService.RenderStepped:Connect(function(delta)
 	pose("lefthip", CFrame.Angles(hipL, 0, 0))
 	pose("rightknee", CFrame.Angles(kneeR, 0, 0))
 	pose("leftknee", CFrame.Angles(kneeL, 0, 0))
-	pose("rightshoulder", CFrame.Angles(shoulderR, 0,
+	pose("rightshoulder", CFrame.Angles(shoulderR + gShoulderR, 0,
 		-0.06 - 0.12 * limpW + 0.25 * airW))
-	pose("leftshoulder", CFrame.Angles(shoulderL, 0,
+	pose("leftshoulder", CFrame.Angles(shoulderL + gShoulderL, 0,
 		0.06 - 0.2 * airW))
-	pose("rightelbow", CFrame.Angles(elbowR, 0, 0))
-	pose("leftelbow", CFrame.Angles(elbowL, 0, 0))
+	pose("rightelbow", CFrame.Angles(elbowR + gElbowR, 0, 0))
+	pose("leftelbow", CFrame.Angles(elbowL + gElbowL, 0, 0))
 	local trunk = trunkJoint()
 	if trunk then
 		trunk.Transform = trunk.Transform:Lerp(
-			CFrame.new(0, bobY, 0)
-				* CFrame.Angles(trunkTilt, 0, trunkRoll),
+			CFrame.new(0, bobY + gBobY, 0)
+				* CFrame.Angles(trunkTilt + gTrunkPitch,
+					gTrunkYaw, trunkRoll),
 			alpha)
 	end
-	pose("neck", CFrame.Angles(neckTilt, 0, 0.05 * limpW))
+	pose("neck", CFrame.Angles(neckTilt + gNeck, 0, 0.05 * limpW))
 end)

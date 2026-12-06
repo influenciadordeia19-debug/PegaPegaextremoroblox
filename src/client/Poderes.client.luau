@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - PODERES (cliente)
--- VERSAO 0.9.9
+-- VERSAO 1.0
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Direcao de arte: TERROR de verdade, interface limpa e
@@ -108,10 +108,24 @@ local ATTACK_COOLDOWN = 1.2 -- recarga do golpe ATACAR, so para pintar o botao
 -- NAO muito altos: o volume aqui ja e limitado por codigo
 -- (coracao no maximo 0,35 e tensao no maximo 0,23, de
 -- proposito, para nao assustar demais nem doer o ouvido).
-local CONFIG_SONS = {
-	Coracao = "", -- ex.: "123456789" (batimento de coracao, em loop)
-	Tensao = "", -- ex.: "987654321" (fundo grave de suspense, em loop)
-}
+-- 1.0: a tabela de sons virou UNICA e mora no modulo
+-- compartilhado ReplicatedStorage/Shared/Sons (musica,
+-- efeitos e os dois loops daqui). Este script le de la;
+-- se o modulo nao for encontrado, usa os vazios abaixo
+-- e o jogo segue silencioso, sem erro. Como preencher
+-- os IDs: passo a passo no arquivo Shared/Sons.luau.
+local CONFIG_SONS = { Coracao = "", Tensao = "" }
+do
+	local sharedFolder = ReplicatedStorage:FindFirstChild("Shared")
+	local sonsModule = sharedFolder and sharedFolder:FindFirstChild("Sons")
+	if sonsModule then
+		local ok, modulo = pcall(require, sonsModule)
+		if ok and type(modulo) == "table"
+			and type(modulo.CONFIG_SONS) == "table" then
+			CONFIG_SONS = modulo.CONFIG_SONS
+		end
+	end
+end
 
 -- Distancias da tensao (em studs, a "regua" do Roblox):
 -- o assassino comecou a ser "sentido" nesta distancia e
@@ -352,6 +366,12 @@ local tackleButton = makePowerButton("BotaoRasteira", 104,
 -- sem apertar, ninguem cai. Recarga curtinha de 1,2s.
 local attackButton = makePowerButton("BotaoAtacar", 190,
 	Color3.fromRGB(214, 48, 49), "X", "ATACAR\n[F]")
+-- BOTAO GLITCH (1.0): o poder EXTRA do HACKER X1, a
+-- esquerda do ATACAR. So aparece quando o assassino
+-- equipado e ele (quem decide a visibilidade e o
+-- refreshButtons, lendo o atributo SkinMonstro).
+local glitchButton = makePowerButton("BotaoGlitch", 276,
+	Color3.fromRGB(64, 255, 130), "⚠", "GLITCH\n[R]")
 
 -- ==========================================
 -- BARRAS DE VIDA E ESTAMINA (embaixo, estilo terror)
@@ -523,6 +543,18 @@ local function myRole()
 	return player:GetAttribute("Papel")
 end
 
+-- Papel EFETIVO para os botoes/teclas (1.0): na AREA
+-- DE TESTE o jogador nao tem papel de partida, mas
+-- precisa dos botoes do tipo que esta testando. Fora
+-- do teste, e o papel normal.
+local function effectiveRole()
+	if player:GetAttribute("EmTeste") == true then
+		return if player:GetAttribute("TesteTipo") == "Monstro"
+			then "MONSTRO" else "FUGITIVO"
+	end
+	return myRole()
+end
+
 local function canUsePower()
 	local state = player:GetAttribute("Estado")
 	return state == "NORMAL" or state == "FERIDO"
@@ -532,11 +564,13 @@ end
 -- Rasteira + Especial (so com skin que tenha poder).
 -- No lobby, caido, eliminado ou tonto, nenhum aparece.
 local function refreshButtons()
-	local role = myRole()
+	local role = effectiveRole()
 	local usable = canUsePower() and player:GetAttribute("Tonto") ~= true
 	visionButton.Button.Visible = usable and role == "MONSTRO"
 	runButton.Button.Visible = usable and role == "MONSTRO"
 	attackButton.Button.Visible = usable and role == "MONSTRO"
+	glitchButton.Button.Visible = usable and role == "MONSTRO"
+		and player:GetAttribute("SkinMonstro") == "HackerX1"
 	local specialLabel = SPECIAL_LABELS[player:GetAttribute("SkinVitima")
 		or "NENHUMA"]
 	if specialLabel then
@@ -552,6 +586,9 @@ player:GetAttributeChangedSignal("Papel"):Connect(refreshButtons)
 player:GetAttributeChangedSignal("Estado"):Connect(refreshButtons)
 player:GetAttributeChangedSignal("Tonto"):Connect(refreshButtons)
 player:GetAttributeChangedSignal("SkinVitima"):Connect(refreshButtons)
+player:GetAttributeChangedSignal("SkinMonstro"):Connect(refreshButtons)
+player:GetAttributeChangedSignal("EmTeste"):Connect(refreshButtons)
+player:GetAttributeChangedSignal("TesteTipo"):Connect(refreshButtons)
 refreshButtons()
 
 -- ==========================================
@@ -729,16 +766,19 @@ local function usePower(entry, powerName)
 end
 
 visionButton.Button.MouseButton1Click:Connect(function()
-	if myRole() == "MONSTRO" then usePower(visionButton, "Visao") end
+	if effectiveRole() == "MONSTRO" then usePower(visionButton, "Visao") end
 end)
 runButton.Button.MouseButton1Click:Connect(function()
-	if myRole() == "MONSTRO" then usePower(runButton, "Correr") end
+	if effectiveRole() == "MONSTRO" then usePower(runButton, "Correr") end
+end)
+glitchButton.Button.MouseButton1Click:Connect(function()
+	if effectiveRole() == "MONSTRO" then usePower(glitchButton, "Glitch") end
 end)
 specialButton.Button.MouseButton1Click:Connect(function()
-	if myRole() == "FUGITIVO" then usePower(specialButton, "Especial") end
+	if effectiveRole() == "FUGITIVO" then usePower(specialButton, "Especial") end
 end)
 tackleButton.Button.MouseButton1Click:Connect(function()
-	if myRole() == "FUGITIVO" then usePower(tackleButton, "Rasteira") end
+	if effectiveRole() == "FUGITIVO" then usePower(tackleButton, "Rasteira") end
 end)
 
 -- ATACAR (0.9.1): golpe do assassino. Diferente dos
@@ -749,7 +789,7 @@ end)
 -- aceita o golpe ("AtaqueAceito"), igual aos poderes.
 local attackReadyAtLocal = 0
 local function tryAttack()
-	if myRole() ~= "MONSTRO" then return end
+	if effectiveRole() ~= "MONSTRO" then return end
 	if not canUsePower() then return end
 	if player:GetAttribute("Tonto") == true then return end
 	if os.clock() < attackReadyAtLocal then return end
@@ -776,15 +816,17 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 		tryAttack()
 		return
 	end
-	if myRole() == "MONSTRO" then
+	if effectiveRole() == "MONSTRO" then
 		if input.KeyCode == Enum.KeyCode.Q then
 			usePower(visionButton, "Visao")
 		elseif input.KeyCode == Enum.KeyCode.E then
 			usePower(runButton, "Correr")
+		elseif input.KeyCode == Enum.KeyCode.R then
+			usePower(glitchButton, "Glitch")
 		elseif input.KeyCode == Enum.KeyCode.F then
 			tryAttack()
 		end
-	elseif myRole() == "FUGITIVO" then
+	elseif effectiveRole() == "FUGITIVO" then
 		if input.KeyCode == Enum.KeyCode.Q then
 			usePower(tackleButton, "Rasteira")
 		elseif input.KeyCode == Enum.KeyCode.E then
@@ -806,6 +848,400 @@ UserInputService.InputEnded:Connect(function(input)
 		setSprintHeld(false)
 	end
 end)
+
+-- ==========================================
+-- MINIGAME DO GERADOR: QUEBRA-CABECA DE FIOS (1.0)
+-- ==========================================
+-- Quando o servidor abre um conserto ("GeradorMinigame"
+-- com o indice e a posicao do gerador), esta tela abre:
+-- 5 FIOS coloridos a esquerda e 5 SAIDAS embaralhadas
+-- a direita. O jogador clica num fio e depois na saida
+-- DA MESMA COR; acertou, o fio liga (uma linha colorida
+-- atravessa o painel); ligou os 5, o painel avisa o
+-- servidor ("GeradorConcluido") e ele valida tudo
+-- (tempo minimo, distancia, quem chamou) antes de
+-- consertar de verdade. Fechar no X, cair, ser
+-- eliminado ou ANDAR PARA LONGE cancela sem punicao
+-- ("GeradorCancelado"); o servidor tambem pode mandar
+-- fechar ("GeradorMinigameFecha") quando o conserto
+-- acaba por outro motivo. Visual: painel escuro com
+-- cantos arredondados e fios grossos coloridos -- nada
+-- de quadrado feio.
+local MINIGAME_DISTANCIA = 10 -- igual ao GENERATOR_DISTANCE do servidor
+
+local FIOS_CORES = {
+	{ Nome = "Vermelho", Cor = Color3.fromRGB(255, 70, 70) },
+	{ Nome = "Amarelo", Cor = Color3.fromRGB(255, 205, 64) },
+	{ Nome = "Azul", Cor = Color3.fromRGB(80, 160, 255) },
+	{ Nome = "Verde", Cor = Color3.fromRGB(90, 220, 120) },
+	{ Nome = "Roxo", Cor = Color3.fromRGB(190, 110, 255) },
+}
+
+local miniPanel = Instance.new("Frame")
+miniPanel.Name = "MinigameGerador"
+miniPanel.Size = UDim2.fromOffset(380, 350)
+miniPanel.AnchorPoint = Vector2.new(0.5, 0.5)
+miniPanel.Position = UDim2.fromScale(0.5, 0.5)
+miniPanel.BackgroundColor3 = Color3.fromRGB(18, 16, 26)
+miniPanel.BackgroundTransparency = 0.04
+miniPanel.BorderSizePixel = 0
+miniPanel.Visible = false
+miniPanel.ZIndex = 20
+miniPanel.Parent = gui
+local miniCorner = Instance.new("UICorner")
+miniCorner.CornerRadius = UDim.new(0, 14)
+miniCorner.Parent = miniPanel
+local miniStroke = Instance.new("UIStroke")
+miniStroke.Color = Color3.fromRGB(150, 90, 200)
+miniStroke.Thickness = 2
+miniStroke.Parent = miniPanel
+
+local miniTitle = Instance.new("TextLabel")
+miniTitle.Size = UDim2.new(1, -60, 0, 34)
+miniTitle.Position = UDim2.fromOffset(16, 8)
+miniTitle.BackgroundTransparency = 1
+miniTitle.Text = "LIGUE OS FIOS!"
+miniTitle.TextColor3 = Color3.fromRGB(240, 234, 224)
+miniTitle.TextXAlignment = Enum.TextXAlignment.Left
+miniTitle.Font = Enum.Font.GothamBlack
+miniTitle.TextSize = 20
+miniTitle.ZIndex = 23
+miniTitle.Parent = miniPanel
+
+local miniSub = Instance.new("TextLabel")
+miniSub.Size = UDim2.new(1, -32, 0, 22)
+miniSub.Position = UDim2.fromOffset(16, 42)
+miniSub.BackgroundTransparency = 1
+miniSub.Text = "Clique num fio e depois na saida da MESMA cor."
+miniSub.TextColor3 = Color3.fromRGB(178, 172, 190)
+miniSub.TextXAlignment = Enum.TextXAlignment.Left
+miniSub.Font = Enum.Font.GothamBold
+miniSub.TextSize = 13
+miniSub.ZIndex = 23
+miniSub.Parent = miniPanel
+
+local miniClose = Instance.new("TextButton")
+miniClose.Name = "FecharMinigame"
+miniClose.Size = UDim2.fromOffset(34, 34)
+miniClose.Position = UDim2.new(1, -44, 0, 8)
+miniClose.BackgroundColor3 = Color3.fromRGB(52, 30, 36)
+miniClose.Text = "✖"
+miniClose.TextColor3 = Color3.fromRGB(240, 200, 200)
+miniClose.Font = Enum.Font.GothamBlack
+miniClose.TextSize = 15
+miniClose.ZIndex = 23
+miniClose.Parent = miniPanel
+local miniCloseCorner = Instance.new("UICorner")
+miniCloseCorner.CornerRadius = UDim.new(0, 8)
+miniCloseCorner.Parent = miniClose
+
+local miniLines = Instance.new("Frame")
+miniLines.Name = "FiosLigados"
+miniLines.Size = UDim2.fromScale(1, 1)
+miniLines.BackgroundTransparency = 1
+miniLines.BorderSizePixel = 0
+miniLines.ZIndex = 21
+miniLines.Parent = miniPanel
+
+local miniPlugs = {} -- [i] = { Botao, Stroke }
+local miniSockets = {} -- [fio] = { Botao, Stroke }
+for i, fio in ipairs(FIOS_CORES) do
+	local plug = Instance.new("TextButton")
+	plug.Name = "Fio" .. fio.Nome
+	plug.Size = UDim2.fromOffset(46, 32)
+	plug.Position = UDim2.fromOffset(34, 76 + (i - 1) * 50)
+	plug.BackgroundColor3 = fio.Cor
+	plug.Text = ""
+	plug.AutoButtonColor = true
+	plug.ZIndex = 22
+	plug.Parent = miniPanel
+	local pc = Instance.new("UICorner")
+	pc.CornerRadius = UDim.new(0, 9)
+	pc.Parent = plug
+	local ps = Instance.new("UIStroke")
+	ps.Color = Color3.fromRGB(20, 18, 26)
+	ps.Thickness = 1.5
+	ps.Parent = plug
+	miniPlugs[i] = { Botao = plug, Stroke = ps }
+
+	local socket = Instance.new("TextButton")
+	socket.Name = "Saida" .. fio.Nome
+	socket.Size = UDim2.fromOffset(46, 32)
+	socket.BackgroundColor3 = Color3.fromRGB(30, 28, 40)
+	socket.Text = ""
+	socket.AutoButtonColor = true
+	socket.ZIndex = 22
+	socket.Parent = miniPanel
+	local sc = Instance.new("UICorner")
+	sc.CornerRadius = UDim.new(0, 9)
+	sc.Parent = socket
+	local ss = Instance.new("UIStroke")
+	ss.Color = fio.Cor
+	ss.Thickness = 2.5
+	ss.Parent = socket
+	miniSockets[i] = { Botao = socket, Stroke = ss }
+end
+
+local miniAberto = false
+local miniIndice = nil
+local miniPosicao = nil
+local miniSelecionado = nil
+local miniLigados = {}
+local miniToken = 0
+
+local function somLocal(nome)
+	-- Som de interface (clique etc.): quem toca e o
+	-- cliente Sons, pelo evento local compartilhado.
+	local evento = ReplicatedStorage:FindFirstChild("SomLocalEvento")
+	if evento then evento:Fire(nome) end
+end
+
+local function fecharMinigame(avisarServidor)
+	if not miniAberto then return end
+	miniAberto = false
+	miniToken += 1
+	miniPanel.Visible = false
+	if avisarServidor and miniIndice then
+		powerEvent:FireServer("GeradorCancelado", miniIndice)
+	end
+	miniIndice = nil
+	miniPosicao = nil
+	miniSelecionado = nil
+end
+
+local function desenharFio(indiceFio, slot)
+	local y1 = 92 + (indiceFio - 1) * 50
+	local y2 = 92 + slot * 50
+	local p1 = Vector2.new(80, y1)
+	local p2 = Vector2.new(300, y2)
+	local delta = p2 - p1
+	local line = Instance.new("Frame")
+	line.Name = "FioLigado"
+	line.AnchorPoint = Vector2.new(0.5, 0.5)
+	line.Position = UDim2.fromOffset((p1.X + p2.X) / 2, (p1.Y + p2.Y) / 2)
+	line.Size = UDim2.fromOffset(delta.Magnitude, 7)
+	line.Rotation = math.deg(math.atan2(delta.Y, delta.X))
+	line.BackgroundColor3 = FIOS_CORES[indiceFio].Cor
+	line.BorderSizePixel = 0
+	line.ZIndex = 21
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(1, 0)
+	corner.Parent = line
+	line.Parent = miniLines
+end
+
+local function abrirMinigame(indice, posicao)
+	-- Limpa o estado do conserto anterior.
+	for _, child in ipairs(miniLines:GetChildren()) do
+		child:Destroy()
+	end
+	miniLigados = {}
+	miniSelecionado = nil
+	miniTitle.Text = "LIGUE OS FIOS!"
+	miniStroke.Color = Color3.fromRGB(150, 90, 200)
+	for i, plug in ipairs(miniPlugs) do
+		plug.Stroke.Color = Color3.fromRGB(20, 18, 26)
+		plug.Stroke.Thickness = 1.5
+		miniSockets[i].Botao.BackgroundColor3 = Color3.fromRGB(30, 28, 40)
+	end
+	-- Embaralha as saidas: cada fio ganha um slot.
+	local slots = { 0, 1, 2, 3, 4 }
+	for i = #slots, 2, -1 do
+		local j = math.random(1, i)
+		slots[i], slots[j] = slots[j], slots[i]
+	end
+	for fioIdx, socket in ipairs(miniSockets) do
+		socket.Botao.Position = UDim2.fromOffset(300, 76 + slots[fioIdx] * 50)
+		socket.Botao:SetAttribute("Slot", slots[fioIdx])
+	end
+	miniIndice = indice
+	miniPosicao = posicao
+	miniAberto = true
+	miniPanel.Visible = true
+	-- Vigia da distancia: andou para longe do gerador,
+	-- o conserto cancela (o servidor confere tambem).
+	miniToken += 1
+	local token = miniToken
+	task.spawn(function()
+		while miniAberto and miniToken == token do
+			task.wait(0.2)
+			local character = player.Character
+			local root = character
+				and character:FindFirstChild("HumanoidRootPart")
+			if root and miniPosicao
+				and (root.Position - miniPosicao).Magnitude
+					> MINIGAME_DISTANCIA + 4 then
+				powerEvent:FireServer("GeradorCancelado", miniIndice)
+				fecharMinigame(false)
+				break
+			end
+		end
+	end)
+end
+
+for i, plug in ipairs(miniPlugs) do
+	plug.Botao.MouseButton1Click:Connect(function()
+		if not miniAberto or miniLigados[i] then return end
+		miniSelecionado = i
+		somLocal("Clique")
+		for j, outro in ipairs(miniPlugs) do
+			outro.Stroke.Color = if j == i
+				then Color3.fromRGB(250, 250, 250)
+				else Color3.fromRGB(20, 18, 26)
+			outro.Stroke.Thickness = if j == i then 3 else 1.5
+		end
+	end)
+end
+
+for fioIdx, socket in ipairs(miniSockets) do
+	socket.Botao.MouseButton1Click:Connect(function()
+		if not miniAberto or not miniSelecionado then return end
+		if miniLigados[miniSelecionado] then return end
+		if fioIdx == miniSelecionado then
+			local slot = socket.Botao:GetAttribute("Slot") or 0
+			desenharFio(fioIdx, slot)
+			miniLigados[fioIdx] = true
+			socket.Botao.BackgroundColor3 = FIOS_CORES[fioIdx].Cor
+			miniPlugs[fioIdx].Stroke.Color = Color3.fromRGB(20, 18, 26)
+			miniPlugs[fioIdx].Stroke.Thickness = 1.5
+			miniSelecionado = nil
+			somLocal("Clique")
+			local total = 0
+			for _ in pairs(miniLigados) do total += 1 end
+			if total >= #FIOS_CORES then
+				-- Ligou tudo: avisa o servidor, que VALIDA
+				-- e conserta. O painel fecha sozinho.
+				miniTitle.Text = "CONECTADO! ⚡"
+				local indiceFechando = miniIndice
+				task.delay(0.4, function()
+					powerEvent:FireServer("GeradorConcluido", indiceFechando)
+					fecharMinigame(false)
+				end)
+			end
+		else
+			-- Cor errada: o painel pisca vermelho e o fio
+			-- desseleciona. Sem punicao nenhuma.
+			miniSelecionado = nil
+			for _, outro in ipairs(miniPlugs) do
+				outro.Stroke.Color = Color3.fromRGB(20, 18, 26)
+				outro.Stroke.Thickness = 1.5
+			end
+			miniStroke.Color = Color3.fromRGB(220, 60, 60)
+			task.delay(0.3, function()
+				if miniAberto then
+					miniStroke.Color = Color3.fromRGB(150, 90, 200)
+				end
+			end)
+		end
+	end)
+end
+
+miniClose.MouseButton1Click:Connect(function()
+	fecharMinigame(true)
+end)
+
+player:GetAttributeChangedSignal("Estado"):Connect(function()
+	local state = player:GetAttribute("Estado")
+	if state == "CAIDO" or state == "ELIMINADO" then
+		fecharMinigame(true)
+	end
+end)
+
+-- ==========================================
+-- TELA DE ERRO DO GLITCH (1.0)
+-- ==========================================
+-- O ATAQUE GLITCH do Hacker X1 manda "GlitchTela" para
+-- as vitimas proximas: ESTA tela toma a visao delas por
+-- alguns segundos -- um ERRO DE SISTEMA falso, azul
+-- escuro, com barras coloridas tremendo e o quadro
+-- inteiro tremelicando de leve. E so visual (os frames
+-- nao sao Active: os controles continuam funcionando
+-- por baixo); quem manda a duracao e o servidor.
+local glitchGui = Instance.new("ScreenGui")
+glitchGui.Name = "GlitchTelaGui"
+glitchGui.ResetOnSpawn = false
+glitchGui.DisplayOrder = 30
+glitchGui.Enabled = false
+glitchGui.Parent = player:WaitForChild("PlayerGui")
+
+local glitchFrame = Instance.new("Frame")
+glitchFrame.Name = "TelaErro"
+glitchFrame.Size = UDim2.fromScale(1, 1)
+glitchFrame.BackgroundColor3 = Color3.fromRGB(6, 10, 34)
+glitchFrame.BackgroundTransparency = 0.07
+glitchFrame.BorderSizePixel = 0
+glitchFrame.Parent = glitchGui
+
+local glitchTitle = Instance.new("TextLabel")
+glitchTitle.Size = UDim2.new(1, 0, 0, 70)
+glitchTitle.Position = UDim2.fromScale(0, 0.26)
+glitchTitle.BackgroundTransparency = 1
+glitchTitle.Text = "⚠ ERRO DO SISTEMA"
+glitchTitle.TextColor3 = Color3.fromRGB(255, 92, 92)
+glitchTitle.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+glitchTitle.TextStrokeTransparency = 0.3
+glitchTitle.Font = Enum.Font.GothamBlack
+glitchTitle.TextSize = 36
+glitchTitle.Parent = glitchFrame
+
+local glitchLines = {
+	"PegaPegaExtremo parou de responder...",
+	"Codigo do erro: 0xGL1TCH_X1",
+	"Nao desligue: e o HACKER X1 bagunçando a sua tela.",
+}
+for i, text in ipairs(glitchLines) do
+	local line = Instance.new("TextLabel")
+	line.Size = UDim2.new(1, 0, 0, 26)
+	line.Position = UDim2.fromScale(0, 0.26 + 0.09 + (i - 1) * 0.055)
+	line.BackgroundTransparency = 1
+	line.Text = text
+	line.TextColor3 = if i == 3
+		then Color3.fromRGB(96, 255, 150)
+		else Color3.fromRGB(226, 232, 244)
+	line.Font = Enum.Font.Code
+	line.TextSize = 17
+	line.Parent = glitchFrame
+end
+
+local GLITCH_BAR_CORES = {
+	Color3.fromRGB(64, 255, 130), Color3.fromRGB(255, 70, 90),
+	Color3.fromRGB(90, 170, 255), Color3.fromRGB(255, 220, 90),
+	Color3.fromRGB(200, 120, 255),
+}
+local glitchBars = {}
+for i = 1, 10 do
+	local bar = Instance.new("Frame")
+	bar.Name = "BarraGlitch"
+	bar.BackgroundColor3 = GLITCH_BAR_CORES[(i - 1) % #GLITCH_BAR_CORES + 1]
+	bar.BorderSizePixel = 0
+	bar.Parent = glitchFrame
+	table.insert(glitchBars, bar)
+end
+
+local glitchAte = 0
+local function mostrarGlitch(duracao)
+	glitchAte = math.max(glitchAte, os.clock() + (duracao or 3))
+	if glitchGui.Enabled then return end
+	glitchGui.Enabled = true
+	task.spawn(function()
+		while os.clock() < glitchAte do
+			for _, bar in ipairs(glitchBars) do
+				bar.Position = UDim2.new(math.random(), 0, math.random(), 0)
+				bar.Size = UDim2.new(math.random() * 0.5 + 0.05, 0, 0,
+					math.random(4, 14))
+				bar.BackgroundColor3 =
+					GLITCH_BAR_CORES[math.random(#GLITCH_BAR_CORES)]
+				bar.BackgroundTransparency = math.random() * 0.4
+			end
+			glitchFrame.Position = UDim2.fromOffset(
+				math.random(-3, 3), math.random(-3, 3))
+			task.wait(0.08)
+		end
+		glitchGui.Enabled = false
+		glitchFrame.Position = UDim2.fromOffset(0, 0)
+	end)
+end
+
 
 -- ==========================================
 -- VISAO ATRAVES DAS PAREDES (so nesta tela)
@@ -838,7 +1274,7 @@ local function showThroughWalls(target, duration, color, highlightName)
 	end)
 end
 
-powerEvent.OnClientEvent:Connect(function(action, duration)
+powerEvent.OnClientEvent:Connect(function(action, duration, extra)
 	if action == "AtaqueAceito" then
 		-- O servidor aceitou o golpe: pinta a recarga de
 		-- 1,2s no botao ATACAR (golpe no vazio tambem conta).
@@ -857,6 +1293,33 @@ powerEvent.OnClientEvent:Connect(function(action, duration)
 		-- O servidor aceitou o especial e mandou a recarga
 		-- da skin (20s ou 30s): pinta no botao ESPECIAL.
 		showCooldown(specialButton, duration)
+		return
+	end
+	if action == "GlitchAceito" then
+		-- 1.0: o servidor aceitou o ATAQUE GLITCH e mandou
+		-- a recarga (25s): pinta no botao GLITCH.
+		showCooldown(glitchButton, duration)
+		return
+	end
+	if action == "GlitchTela" then
+		-- 1.0: uma VITIMA do glitch: a tela de erro falsa
+		-- toma a visao dela pela duracao que o servidor
+		-- mandou.
+		mostrarGlitch(duration)
+		return
+	end
+	if action == "GeradorMinigame" then
+		-- 1.0: comecou um conserto: abre o quebra-cabeca
+		-- de fios (duration = indice do gerador, extra =
+		-- posicao dele no mundo).
+		abrirMinigame(duration, extra)
+		return
+	end
+	if action == "GeradorMinigameFecha" then
+		-- 1.0: o servidor encerrou o conserto (interrompido
+		-- ou alguem terminou): fecha o painel sem avisar
+		-- de volta.
+		fecharMinigame(false)
 		return
 	end
 	if type(duration) ~= "number" then return end

@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - LOBBY (cliente)
--- VERSAO 0.9.9
+-- VERSAO 1.0
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Este arquivo cuida destas coisas do lobby/partida:
@@ -100,6 +100,14 @@ local function formatCoins(value)
 	return formatted
 end
 
+-- Sons de interface (1.0): quem toca e o cliente Sons,
+-- pelo evento local compartilhado ("Clique",
+-- "AbrirLoja"...). Sem ID configurado, fica mudo.
+local function somLocal(nome)
+	local evento = ReplicatedStorage:FindFirstChild("SomLocalEvento")
+	if evento then evento:Fire(nome) end
+end
+
 -- ==========================================
 -- CONTADOR DE MOEDAS (0.9.2, pedido do filho)
 -- Pilula dourada SEMPRE visivel e legivel: no lobby e
@@ -177,6 +185,15 @@ end
 local watchButton = lobbyButton("BotaoAssistir", "👁 ASSISTIR", -134, RED)
 local classesButton = lobbyButton("BotaoLoja", "🛒 LOJA", 0, GOLD)
 local inventoryButton = lobbyButton("BotaoInventario", "🎒 INVENTÁRIO", 134, BLUE)
+-- BOTAO SAIR DO TESTE (1.0): aparece SO enquanto o
+-- jogador esta na AREA DE TESTE, no lugar dos botoes
+-- do lobby (quem mostra/esconde e o refreshLobbyButtons).
+local exitTestButton = lobbyButton("BotaoSairTeste", "✖ SAIR DO TESTE", 0, RED)
+exitTestButton.Size = UDim2.new(0, 200, 0, 42)
+exitTestButton.MouseButton1Click:Connect(function()
+	somLocal("Clique")
+	powerEvent:FireServer("Teste:Sair")
+end)
 
 -- ==========================================
 -- ASSISTIR (espectador)
@@ -341,11 +358,11 @@ local CATALOG = {
 	{ Id = "VampiraDaLua", Aba = "Assassinos", Nome = "Vampira da Lua",
 		Categoria = "MOEDAS", Preco = 2500, Pronto = true, Tipo = "Monstro" },
 	{ Id = "PalhacoDaNeblina", Aba = "Assassinos", Nome = "Palhaço da Neblina",
-		Categoria = "MOEDAS", Preco = 4000, Pronto = false, Tipo = "Monstro" },
+		Categoria = "MOEDAS", Preco = 4000, Pronto = true, Tipo = "Monstro" },
 	{ Id = "VerdeNatalino", Aba = "Assassinos", Nome = "Green",
 		Categoria = "ROBUX", Pronto = true, Tipo = "Monstro" },
 	{ Id = "OgroSombrio", Aba = "Assassinos", Nome = "Ogro Sombrio",
-		Categoria = "ROBUX", Pronto = false, Tipo = "Monstro" },
+		Categoria = "ROBUX", Pronto = true, Tipo = "Monstro" },
 	{ Id = "HackerX1", Aba = "Assassinos", Nome = "Hacker X1",
 		Categoria = "ROBUX", Detalhe = "raro - 499 Robux", Pronto = true, Tipo = "Monstro" },
 	-- SOBREVIVENTES (0.9.2): TODAS as skins equipam de
@@ -671,6 +688,257 @@ local function entryAction(entry)
 	end
 end
 
+
+-- ==========================================
+-- CARDS DA LOJA E DO INVENTARIO (1.0)
+-- ==========================================
+-- A loja antiga era uma LISTA DE TEXTO (nome + preco +
+-- botao). A 1.0 troca por CARDS com PREVIA VISUAL: um
+-- ViewportFrame com um bonequinho 3D montado das
+-- MESMAS cores e pecas de assinatura da skin de
+-- verdade (mascara, chapeu, asas, escudo, mochila...),
+-- o nome, o preco e o PODER escrito. O inventario usa
+-- o MESMO componente de previa, menorzinho.
+-- O bonequinho e uma aproximacao em pecas de bloco
+-- (igual as skins do jogo): nao e o modelo exato da
+-- partida, mas a silhueta e as cores sao as dele.
+
+local PODERES_TEXTO = {
+	MascaradoDoLago = "⚡ Visão + Correr (poderes do assassino)",
+	EspantalhoDaColheita = "⚡ Visão + Correr • a foice longa da colheita",
+	VampiraDaLua = "⚡ Visão + Correr (poderes do assassino)",
+	PalhacoDaNeblina = "⚡ Visão + Correr (poderes do assassino)",
+	VerdeNatalino = "⚡ Visão + Correr (poderes do assassino)",
+	OgroSombrio = "⚡ Visão + Correr • grandão: corpo maior",
+	HackerX1 = "⚡ Visão + Correr + ATAQUE GLITCH (tela de erro nas vítimas!)",
+	Sobrevivente = "Sem poder especial (vale a rasteira)",
+	InclusaoTEA = "⚡ Foco Calmo: apaga a tensão por uns segundos",
+	Atleta = "⚡ Disparada: corrida turbo por 3s",
+	Militar = "⚡ Escudo Tático: bloqueia 1 golpe",
+	SkatistaNeon = "⚡ Dash de Skate: arrancada rápida",
+	Anjo = "⚡ Bênção: cura amigos e levanta caído de longe",
+	Pirata = "⚡ Mapa do Tesouro: +10 moedas e vê os geradores",
+	Astronauta = "⚡ Pulo Lunar: pulo altíssimo",
+	NinjaNeon = "⚡ Fumaça: some da vista do assassino por 3s",
+	GuardiaoBranco = "⚡ Investida do Escudo: empurra e atordoa",
+	MochilaCamera = "🪞 Visão traseira (botão ESPELHO na partida)",
+	MochilaRetrovisor = "🪞 Visão traseira numa telinha (botão ESPELHO)",
+	MirrorBranca = "🪞 Visão traseira no espelho gigante (botão ESPELHO)",
+	MirrorPreta = "🪞 Visão traseira no espelho gigante (botão ESPELHO)",
+}
+
+-- Cores do bonequinho da previa: { camisa, calca, pele }.
+local PREVIA_CORES = {
+	MascaradoDoLago = { Color3.fromRGB(56, 62, 72), Color3.fromRGB(38, 40, 48), Color3.fromRGB(232, 228, 220) },
+	EspantalhoDaColheita = { Color3.fromRGB(122, 94, 58), Color3.fromRGB(84, 66, 44), Color3.fromRGB(216, 178, 120) },
+	VampiraDaLua = { Color3.fromRGB(52, 40, 66), Color3.fromRGB(30, 26, 40), Color3.fromRGB(238, 230, 238) },
+	PalhacoDaNeblina = { Color3.fromRGB(88, 76, 104), Color3.fromRGB(58, 50, 74), Color3.fromRGB(226, 220, 238) },
+	VerdeNatalino = { Color3.fromRGB(38, 116, 58), Color3.fromRGB(30, 84, 44), Color3.fromRGB(240, 205, 160) },
+	OgroSombrio = { Color3.fromRGB(56, 64, 54), Color3.fromRGB(40, 44, 40), Color3.fromRGB(120, 128, 112) },
+	HackerX1 = { Color3.fromRGB(52, 220, 110), Color3.fromRGB(14, 16, 14), Color3.fromRGB(20, 22, 20) },
+	Sobrevivente = { Color3.fromRGB(90, 100, 120), Color3.fromRGB(52, 56, 68), Color3.fromRGB(240, 205, 160) },
+	InclusaoTEA = { Color3.fromRGB(120, 180, 230), Color3.fromRGB(70, 90, 120), Color3.fromRGB(240, 205, 160) },
+	Atleta = { Color3.fromRGB(215, 40, 45), Color3.fromRGB(245, 245, 245), Color3.fromRGB(240, 205, 160) },
+	Militar = { Color3.fromRGB(80, 88, 58), Color3.fromRGB(62, 68, 46), Color3.fromRGB(240, 205, 160) },
+	SkatistaNeon = { Color3.fromRGB(28, 26, 38), Color3.fromRGB(40, 38, 54), Color3.fromRGB(240, 205, 160) },
+	Anjo = { Color3.fromRGB(238, 236, 240), Color3.fromRGB(200, 198, 208), Color3.fromRGB(240, 205, 160) },
+	Pirata = { Color3.fromRGB(104, 62, 40), Color3.fromRGB(52, 40, 32), Color3.fromRGB(240, 205, 160) },
+	Astronauta = { Color3.fromRGB(238, 240, 244), Color3.fromRGB(220, 224, 230), Color3.fromRGB(240, 205, 160) },
+	NinjaNeon = { Color3.fromRGB(18, 18, 24), Color3.fromRGB(24, 24, 32), Color3.fromRGB(240, 205, 160) },
+	GuardiaoBranco = { Color3.fromRGB(238, 238, 236), Color3.fromRGB(206, 206, 202), Color3.fromRGB(240, 205, 160) },
+	MochilaCamera = { Color3.fromRGB(90, 100, 120), Color3.fromRGB(52, 56, 68), Color3.fromRGB(240, 205, 160) },
+	MochilaRetrovisor = { Color3.fromRGB(90, 100, 120), Color3.fromRGB(52, 56, 68), Color3.fromRGB(240, 205, 160) },
+	MirrorBranca = { Color3.fromRGB(90, 100, 120), Color3.fromRGB(52, 56, 68), Color3.fromRGB(240, 205, 160) },
+	MirrorPreta = { Color3.fromRGB(90, 100, 120), Color3.fromRGB(52, 56, 68), Color3.fromRGB(240, 205, 160) },
+}
+
+-- Monta o bonequinho da previa dentro de um
+-- ViewportFrame. deCostas = true mostra as costas
+-- (e onde as MOCHILAS aparecem).
+local function montarBoneco(viewport, id, deCostas)
+	viewport.Ambient = Color3.fromRGB(140, 140, 160)
+	viewport.LightColor = Color3.fromRGB(255, 240, 220)
+	viewport.LightDirection = Vector3.new(-0.4, -1, -0.6)
+	local world = Instance.new("WorldModel")
+	world.Parent = viewport
+	local cores = PREVIA_CORES[id]
+		or { Color3.fromRGB(90, 100, 120), Color3.fromRGB(52, 56, 68),
+			Color3.fromRGB(240, 205, 160) }
+	local camisa, calca, pele = cores[1], cores[2], cores[3]
+	local escala = if id == "OgroSombrio" then 1.22 else 1
+	local function pecinha(nome, size, pos, cor, forma, rotacao)
+		local part = Instance.new("Part")
+		part.Name = nome
+		part.Size = size * escala
+		part.Color = cor
+		part.Anchored = true
+		if forma then part.Shape = forma end
+		-- Cilindros nascem com o comprimento no eixo X:
+		-- quem precisa de disco deitado ou olhando para
+		-- a frente passa a rotacao certa aqui.
+		if rotacao then
+			part.CFrame = CFrame.new(pos * escala) * rotacao
+		else
+			part.Position = pos * escala
+		end
+		part.Parent = world
+		return part
+	end
+	local GIRO_DEITADO = CFrame.Angles(0, 0, math.rad(90))
+	local GIRO_FRENTE = CFrame.Angles(0, math.rad(90), 0)
+	-- Corpo base: pernas, tronco, bracos, cabeca.
+	pecinha("PernaE", Vector3.new(0.55, 2, 0.55), Vector3.new(-0.3, -2, 0), calca)
+	pecinha("PernaD", Vector3.new(0.55, 2, 0.55), Vector3.new(0.3, -2, 0), calca)
+	local torso = pecinha("Torso", Vector3.new(2, 2, 1), Vector3.new(0, 0, 0), camisa)
+	pecinha("BracoE", Vector3.new(0.55, 2, 0.55), Vector3.new(-1.3, 0, 0), camisa)
+	pecinha("BracoD", Vector3.new(0.55, 2, 0.55), Vector3.new(1.3, 0, 0), camisa)
+	pecinha("Cabeca", Vector3.new(1.25, 1.25, 1.25), Vector3.new(0, 1.65, 0), pele)
+	-- Pecas de assinatura da previa (as mesmas da skin).
+	if id == "MascaradoDoLago" then
+		pecinha("Mascara", Vector3.new(0.95, 1.05, 0.12),
+			Vector3.new(0, 1.65, 0.68), Color3.fromRGB(238, 234, 226))
+	elseif id == "EspantalhoDaColheita" then
+		pecinha("ChapeuAba", Vector3.new(0.18, 1.9, 1.9),
+			Vector3.new(0, 2.36, 0), Color3.fromRGB(150, 118, 70),
+			Enum.PartType.Cylinder, GIRO_DEITADO)
+		pecinha("ChapeuTopo", Vector3.new(1.15, 0.7, 1.15),
+			Vector3.new(0, 2.7, 0), Color3.fromRGB(150, 118, 70))
+	elseif id == "VampiraDaLua" then
+		pecinha("Capa", Vector3.new(1.9, 2.6, 0.16),
+			Vector3.new(0, -0.2, -0.62), Color3.fromRGB(70, 20, 34))
+	elseif id == "PalhacoDaNeblina" then
+		pecinha("Nariz", Vector3.new(0.42, 0.42, 0.42),
+			Vector3.new(0, 1.58, 0.72), Color3.fromRGB(230, 40, 50),
+			Enum.PartType.Ball)
+		pecinha("CabeloE", Vector3.new(0.55, 0.55, 0.55),
+			Vector3.new(-0.78, 2.1, 0), Color3.fromRGB(120, 90, 160),
+			Enum.PartType.Ball)
+		pecinha("CabeloD", Vector3.new(0.55, 0.55, 0.55),
+			Vector3.new(0.78, 2.1, 0), Color3.fromRGB(120, 90, 160),
+			Enum.PartType.Ball)
+	elseif id == "VerdeNatalino" then
+		pecinha("Gorro", Vector3.new(1.35, 0.55, 1.35),
+			Vector3.new(0, 2.42, 0), Color3.fromRGB(30, 130, 55))
+		pecinha("Pompom", Vector3.new(0.5, 0.5, 0.5),
+			Vector3.new(0.4, 2.85, 0), Color3.fromRGB(240, 240, 240),
+			Enum.PartType.Ball)
+	elseif id == "OgroSombrio" then
+		pecinha("Peitoral", Vector3.new(1.7, 1.3, 0.2),
+			Vector3.new(0, 0.2, 0.58), Color3.fromRGB(52, 54, 60))
+		pecinha("Maxilar", Vector3.new(1.1, 0.5, 0.9),
+			Vector3.new(0, 1.2, 0.2), Color3.fromRGB(104, 112, 96))
+	elseif id == "HackerX1" then
+		pecinha("Nucleo", Vector3.new(0.55, 0.55, 0.14),
+			Vector3.new(0, 0.15, 0.56), Color3.fromRGB(255, 40, 40))
+		pecinha("Coroa", Vector3.new(1.4, 0.34, 1.4),
+			Vector3.new(0, 2.42, 0), Color3.fromRGB(216, 172, 60))
+		for _, x in ipairs({ -0.5, 0, 0.5 }) do
+			pecinha("CoroaPonta", Vector3.new(0.24, 0.5, 0.24),
+				Vector3.new(x, 2.8, 0), Color3.fromRGB(216, 172, 60))
+		end
+		pecinha("EspadaE", Vector3.new(0.1, 1.9, 0.3),
+			Vector3.new(-1.62, -0.4, 0), Color3.fromRGB(64, 255, 130))
+		pecinha("EspadaD", Vector3.new(0.1, 1.9, 0.3),
+			Vector3.new(1.62, -0.4, 0), Color3.fromRGB(64, 255, 130))
+	elseif id == "InclusaoTEA" then
+		pecinha("FoneE", Vector3.new(0.3, 0.9, 0.9),
+			Vector3.new(-0.78, 1.65, 0), Color3.fromRGB(30, 140, 150))
+		pecinha("FoneD", Vector3.new(0.3, 0.9, 0.9),
+			Vector3.new(0.78, 1.65, 0), Color3.fromRGB(30, 140, 150))
+		pecinha("Girassol", Vector3.new(0.12, 0.4, 0.4),
+			Vector3.new(0.45, 0.3, 0.56), Color3.fromRGB(255, 196, 40),
+			Enum.PartType.Cylinder, GIRO_FRENTE)
+	elseif id == "Militar" then
+		pecinha("Capacete", Vector3.new(1.5, 0.75, 1.5),
+			Vector3.new(0, 2.05, 0), Color3.fromRGB(64, 74, 44),
+			Enum.PartType.Ball)
+		pecinha("Fuzil", Vector3.new(0.2, 2.4, 0.2),
+			Vector3.new(0.3, 0.1, -0.68), Color3.fromRGB(28, 28, 32))
+	elseif id == "SkatistaNeon" then
+		pecinha("Skate", Vector3.new(0.85, 0.14, 2.3),
+			Vector3.new(0.3, -3.12, 0), Color3.fromRGB(24, 22, 30))
+		pecinha("FaixaSkate", Vector3.new(0.87, 0.15, 0.5),
+			Vector3.new(0.3, -3.12, 0), Color3.fromRGB(64, 224, 208))
+	elseif id == "Anjo" then
+		pecinha("AsaE", Vector3.new(0.14, 2.4, 1.15),
+			Vector3.new(-1.05, 0.35, -0.6), Color3.fromRGB(245, 245, 248))
+		pecinha("AsaD", Vector3.new(0.14, 2.4, 1.15),
+			Vector3.new(1.05, 0.35, -0.6), Color3.fromRGB(245, 245, 248))
+		pecinha("Aureola", Vector3.new(0.1, 1.0, 1.0),
+			Vector3.new(0, 2.75, 0), Color3.fromRGB(255, 205, 80),
+			Enum.PartType.Cylinder, GIRO_DEITADO)
+	elseif id == "Pirata" then
+		pecinha("ChapeuAba", Vector3.new(0.14, 1.9, 1.9),
+			Vector3.new(0, 2.34, 0), Color3.fromRGB(30, 26, 30),
+			Enum.PartType.Cylinder, GIRO_DEITADO)
+		pecinha("ChapeuTopo", Vector3.new(1.25, 0.6, 1.25),
+			Vector3.new(0, 2.68, 0), Color3.fromRGB(36, 30, 34))
+	elseif id == "Astronauta" then
+		local bolha = pecinha("Capacete", Vector3.new(1.8, 1.8, 1.8),
+			Vector3.new(0, 1.7, 0), Color3.fromRGB(225, 235, 245),
+			Enum.PartType.Ball)
+		bolha.Transparency = 0.45
+		pecinha("MochilaAstro", Vector3.new(1.6, 2, 0.55),
+			Vector3.new(0, 0.1, -0.8), Color3.fromRGB(238, 240, 244))
+	elseif id == "NinjaNeon" then
+		pecinha("FaixaBracoE", Vector3.new(0.7, 0.3, 0.7),
+			Vector3.new(-1.3, 0.3, 0), Color3.fromRGB(80, 255, 140))
+		pecinha("FaixaBracoD", Vector3.new(0.7, 0.3, 0.7),
+			Vector3.new(1.3, 0.3, 0), Color3.fromRGB(80, 255, 140))
+		pecinha("MascaraNinja", Vector3.new(1.3, 0.6, 0.14),
+			Vector3.new(0, 1.35, 0.66), Color3.fromRGB(16, 16, 22))
+	elseif id == "GuardiaoBranco" then
+		pecinha("Escudo", Vector3.new(0.16, 2, 1.4),
+			Vector3.new(-1.75, -0.1, 0), Color3.fromRGB(240, 240, 238))
+		pecinha("CruzEscudo", Vector3.new(0.1, 1.1, 0.28),
+			Vector3.new(-1.86, -0.1, 0), Color3.fromRGB(255, 196, 64))
+	elseif id == "MochilaCamera" then
+		pecinha("Mochila", Vector3.new(1.5, 1.7, 0.5),
+			Vector3.new(0, 0.15, -0.78), Color3.fromRGB(38, 40, 48))
+		pecinha("CameraLente", Vector3.new(0.2, 0.55, 0.55),
+			Vector3.new(0, 0.45, -1.1), Color3.fromRGB(90, 160, 220),
+			Enum.PartType.Cylinder, GIRO_FRENTE)
+	elseif id == "MochilaRetrovisor" then
+		pecinha("Mochila", Vector3.new(1.5, 1.7, 0.5),
+			Vector3.new(0, 0.15, -0.78), Color3.fromRGB(44, 46, 54))
+		pecinha("Telinha", Vector3.new(1.15, 0.95, 0.14),
+			Vector3.new(0, 0.35, -1.08), Color3.fromRGB(120, 200, 240))
+	elseif id == "MirrorBranca" then
+		pecinha("Mochila", Vector3.new(1.7, 2.1, 0.55),
+			Vector3.new(0, 0.15, -0.82), Color3.fromRGB(240, 242, 246))
+		pecinha("Espelho", Vector3.new(1.35, 1.6, 0.12),
+			Vector3.new(0, 0.3, -1.14), Color3.fromRGB(170, 220, 245))
+	elseif id == "MirrorPreta" then
+		pecinha("Mochila", Vector3.new(1.7, 2.1, 0.55),
+			Vector3.new(0, 0.15, -0.82), Color3.fromRGB(22, 22, 28))
+		pecinha("Espelho", Vector3.new(1.35, 1.6, 0.12),
+			Vector3.new(0, 0.3, -1.14), Color3.fromRGB(120, 160, 190))
+	end
+	local camera = Instance.new("Camera")
+	camera.CFrame = if deCostas
+		then CFrame.new(Vector3.new(0, 0.3, -8.8 * escala),
+			Vector3.new(0, 0.1, 0))
+		else CFrame.new(Vector3.new(0, 0.3, 8.8 * escala),
+			Vector3.new(0, 0.1, 0))
+	viewport.CurrentCamera = camera
+	return torso
+end
+
+-- Cria o ViewportFrame de previa dentro de um card.
+local function criarPrevia(parent, id, deCostas, tamanho, posicao)
+	local viewport = Instance.new("ViewportFrame")
+	viewport.Name = "Previa"
+	viewport.Size = tamanho
+	viewport.Position = posicao
+	viewport.BackgroundColor3 = Color3.fromRGB(16, 15, 22)
+	viewport.BorderSizePixel = 0
+	viewport.Parent = parent
+	rounded(viewport, 8)
+	montarBoneco(viewport, id, deCostas)
+	return viewport
+end
+
+
 local entryFrames = {}
 local function buildList()
 	for _, frame in ipairs(entryFrames) do
@@ -692,9 +960,12 @@ local function buildList()
 	for _, entry in ipairs(CATALOG) do
 		if entry.Aba == currentTab then
 			order += 1
+			-- CARD (1.0): previa visual a esquerda,
+			-- nome/preco/PODER no meio e os botoes
+			-- de ACAO e TESTAR a direita.
 			local frame = Instance.new("Frame")
 			frame.Name = "Item" .. entry.Id
-			frame.Size = UDim2.new(1, -6, 0, 52)
+			frame.Size = UDim2.new(1, -6, 0, 124)
 			frame.BackgroundColor3 = Color3.fromRGB(24, 22, 31)
 			frame.BackgroundTransparency = 0.15
 			frame.BorderSizePixel = 0
@@ -702,9 +973,34 @@ local function buildList()
 			frame.Parent = listFrame
 			rounded(frame, 8)
 
+			local testavel = entry.Pronto
+				and (entry.Tipo == "Monstro"
+					or entry.Tipo == "Sobrevivente"
+					or entry.Tipo == "Vitima")
+			if entry.Tipo == "Produto" then
+				-- Produto nao tem personagem: um simbolo
+				-- grande ocupa o lugar da previa.
+				local emoji = Instance.new("TextLabel")
+				emoji.Size = UDim2.new(0, 92, 0, 108)
+				emoji.Position = UDim2.new(0, 8, 0, 8)
+				emoji.BackgroundColor3 = Color3.fromRGB(16, 15, 22)
+				emoji.Text = if entry.Id == "DobroMoedas" then "⭐"
+					elseif entry.Id == "ChanceMonstro" then "🎲"
+					elseif entry.Id == "PacoteMoedas" then "🎁"
+					else "👑"
+				emoji.TextSize = 44
+				emoji.Parent = frame
+				rounded(emoji, 8)
+			else
+				criarPrevia(frame, entry.Id,
+					entry.Tipo == "Mochila",
+					UDim2.new(0, 92, 0, 108),
+					UDim2.new(0, 8, 0, 8))
+			end
+
 			local nameLabel = Instance.new("TextLabel")
-			nameLabel.Size = UDim2.new(1, -148, 0, 24)
-			nameLabel.Position = UDim2.new(0, 10, 0, 4)
+			nameLabel.Size = UDim2.new(1, -262, 0, 24)
+			nameLabel.Position = UDim2.new(0, 112, 0, 6)
 			nameLabel.BackgroundTransparency = 1
 			nameLabel.Text = entry.Nome
 			nameLabel.TextColor3 = BONE
@@ -715,8 +1011,8 @@ local function buildList()
 			nameLabel.Parent = frame
 
 			local catLabel = Instance.new("TextLabel")
-			catLabel.Size = UDim2.new(1, -148, 0, 18)
-			catLabel.Position = UDim2.new(0, 10, 0, 28)
+			catLabel.Size = UDim2.new(1, -262, 0, 18)
+			catLabel.Position = UDim2.new(0, 112, 0, 32)
 			catLabel.BackgroundTransparency = 1
 			local catText = entry.Categoria
 			if entry.Categoria == "MOEDAS" then
@@ -737,11 +1033,25 @@ local function buildList()
 			catLabel.TextTruncate = Enum.TextTruncate.AtEnd
 			catLabel.Parent = frame
 
+			-- O PODER dele, escrito (1.0).
+			local powerLabel = Instance.new("TextLabel")
+			powerLabel.Size = UDim2.new(1, -262, 0, 44)
+			powerLabel.Position = UDim2.new(0, 112, 0, 56)
+			powerLabel.BackgroundTransparency = 1
+			powerLabel.Text = PODERES_TEXTO[entry.Id] or ""
+			powerLabel.TextColor3 = Color3.fromRGB(150, 205, 245)
+			powerLabel.Font = Enum.Font.GothamBold
+			powerLabel.TextSize = 12
+			powerLabel.TextXAlignment = Enum.TextXAlignment.Left
+			powerLabel.TextYAlignment = Enum.TextYAlignment.Top
+			powerLabel.TextWrapped = true
+			powerLabel.Parent = frame
+
 			local action = Instance.new("TextButton")
 			action.Name = "Acao"
-			action.Size = UDim2.new(0, 126, 0, 36)
-			action.AnchorPoint = Vector2.new(1, 0.5)
-			action.Position = UDim2.new(1, -8, 0.5, 0)
+			action.Size = UDim2.new(0, 126, 0, 38)
+			action.AnchorPoint = Vector2.new(1, 0)
+			action.Position = UDim2.new(1, -8, 0, 12)
 			action.BackgroundColor3 = Color3.fromRGB(46, 42, 56)
 			action.Font = Enum.Font.GothamBlack
 			action.TextSize = 12
@@ -755,30 +1065,60 @@ local function buildList()
 				else Color3.fromRGB(160, 155, 165)
 			if clickable then
 				action.MouseButton1Click:Connect(function()
+					somLocal("Clique")
 					entryAction(entry)
 					task.delay(0.3, buildList)
+				end)
+			end
+
+			if testavel then
+				-- TESTAR (1.0): leva para a AREA DE
+				-- TESTE com esta skin, sem cobrar nada.
+				local testButton = Instance.new("TextButton")
+				testButton.Name = "Testar"
+				testButton.Size = UDim2.new(0, 126, 0, 32)
+				testButton.AnchorPoint = Vector2.new(1, 0)
+				testButton.Position = UDim2.new(1, -8, 0, 58)
+				testButton.BackgroundColor3 = Color3.fromRGB(30, 62, 96)
+				testButton.Text = "TESTAR"
+				testButton.TextColor3 = BONE
+				testButton.Font = Enum.Font.GothamBlack
+				testButton.TextSize = 12
+				testButton.AutoButtonColor = true
+				testButton.Parent = frame
+				rounded(testButton, 8)
+				testButton.MouseButton1Click:Connect(function()
+					somLocal("Clique")
+					powerEvent:FireServer("Teste:Entrar:" .. entry.Id
+						.. ":" .. (if entry.Tipo == "Monstro"
+							then "Monstro" else "Vitima"))
+					classesPanel.Visible = false
 				end)
 			end
 
 			table.insert(entryFrames, frame)
 		end
 	end
-	listFrame.CanvasSize = UDim2.new(0, 0, 0, order * 58 + 6)
+	listFrame.CanvasSize = UDim2.new(0, 0, 0, order * 130 + 6)
 end
 
 tabAssassins.MouseButton1Click:Connect(function()
+	somLocal("Clique")
 	currentTab = "Assassinos"
 	buildList()
 end)
 tabSurvivors.MouseButton1Click:Connect(function()
+	somLocal("Clique")
 	currentTab = "Sobreviventes"
 	buildList()
 end)
 tabItems.MouseButton1Click:Connect(function()
+	somLocal("Clique")
 	currentTab = "Itens"
 	buildList()
 end)
 tabProducts.MouseButton1Click:Connect(function()
+	somLocal("Clique")
 	currentTab = "Produtos"
 	buildList()
 end)
@@ -871,12 +1211,19 @@ end
 -- Linha da colecao: nome + detalhe + botao opcional.
 -- Sem acao (acao = nil), o botao vira so um selo
 -- (ex.: os raios de velocidade, que sao automaticos).
-local function invAddRow(nome, detalhe, botaoTexto, acao)
+-- Linha da colecao: nome + detalhe + botao opcional.
+-- Sem acao (acao = nil), o botao vira so um selo
+-- (ex.: os raios de velocidade, que sao automaticos).
+-- 1.0: com previewId, a linha ganha a PREVIA VISUAL do
+-- personagem (o mesmo bonequinho dos cards da loja,
+-- menorzinho) e fica mais alta; sem, e a linha simples.
+local function invAddRow(nome, detalhe, botaoTexto, acao, previewId)
 	invOrder += 1
-	invHeight += 58
+	local comPrevia = previewId ~= nil
+	invHeight += if comPrevia then 88 else 58
 	local frame = Instance.new("Frame")
 	frame.Name = "ItemInventario"
-	frame.Size = UDim2.new(1, -6, 0, 52)
+	frame.Size = UDim2.new(1, -6, 0, if comPrevia then 82 else 52)
 	frame.BackgroundColor3 = Color3.fromRGB(24, 22, 31)
 	frame.BackgroundTransparency = 0.15
 	frame.BorderSizePixel = 0
@@ -884,9 +1231,18 @@ local function invAddRow(nome, detalhe, botaoTexto, acao)
 	frame.Parent = inventoryList
 	rounded(frame, 8)
 
+	local textoX = 10
+	if comPrevia then
+		local deCostas = previewId:sub(1, 7) == "Mochila"
+			or previewId:sub(1, 6) == "Mirror"
+		criarPrevia(frame, previewId, deCostas,
+			UDim2.new(0, 62, 0, 66), UDim2.new(0, 8, 0, 8))
+		textoX = 82
+	end
+
 	local nameLabel = Instance.new("TextLabel")
-	nameLabel.Size = UDim2.new(1, -148, 0, 24)
-	nameLabel.Position = UDim2.new(0, 10, 0, 4)
+	nameLabel.Size = UDim2.new(1, -(textoX + 138), 0, 24)
+	nameLabel.Position = UDim2.new(0, textoX, 0, 4)
 	nameLabel.BackgroundTransparency = 1
 	nameLabel.Text = nome
 	nameLabel.TextColor3 = BONE
@@ -897,8 +1253,8 @@ local function invAddRow(nome, detalhe, botaoTexto, acao)
 	nameLabel.Parent = frame
 
 	local detailLabel = Instance.new("TextLabel")
-	detailLabel.Size = UDim2.new(1, -148, 0, 18)
-	detailLabel.Position = UDim2.new(0, 10, 0, 28)
+	detailLabel.Size = UDim2.new(1, -(textoX + 138), 0, 18)
+	detailLabel.Position = UDim2.new(0, textoX, 0, 28)
 	detailLabel.BackgroundTransparency = 1
 	detailLabel.Text = detalhe
 	detailLabel.TextColor3 = Color3.fromRGB(178, 172, 160)
@@ -925,6 +1281,7 @@ local function invAddRow(nome, detalhe, botaoTexto, acao)
 		rounded(action, 8)
 		if acao then
 			action.MouseButton1Click:Connect(function()
+				somLocal("Clique")
 				acao()
 				task.delay(0.3, buildInventory)
 			end)
@@ -957,7 +1314,7 @@ local function buildInventory()
 			or (id == "Sobrevivente" and equippedVictim == "NENHUMA")
 		invAddRow(nome, detalhe,
 			if equipped then "✓ EQUIPADO" else "EQUIPAR",
-			function() powerEvent:FireServer("Vitima:" .. id) end)
+			function() powerEvent:FireServer("Vitima:" .. id) end, id)
 	end
 	survivorRow("Sobrevivente", "Sobrevivente", "seu avatar • sem poder especial")
 	survivorRow("InclusaoTEA", "Inclusão TEA", "⚡ Foco Calmo")
@@ -991,7 +1348,7 @@ local function buildInventory()
 	local function monsterRow(id, nome, detalhe)
 		invAddRow(nome, detalhe,
 			if equippedMonster == id then "✓ EQUIPADO" else "EQUIPAR",
-			function() powerEvent:FireServer("Skin:" .. id) end)
+			function() powerEvent:FireServer("Skin:" .. id) end, id)
 	end
 	monsterRow("MascaradoDoLago", "Mascarado do Lago", "o clássico do lago")
 	if unlocked("SkinEspantalhoDesbloqueada") then
@@ -1020,7 +1377,7 @@ local function buildInventory()
 	local function packRow(id, nome, detalhe)
 		invAddRow(nome, detalhe,
 			if equippedPack == id then "✓ EQUIPADA" else "EQUIPAR",
-			function() powerEvent:FireServer("EquiparMochila:" .. id) end)
+			function() powerEvent:FireServer("EquiparMochila:" .. id) end, id)
 	end
 	local hasPack = false
 	if unlocked("MochilaCameraDesbloqueada") then
@@ -1055,6 +1412,7 @@ for _, attributeName in ipairs({
 	"SkinVitima", "SkinMonstro", "MochilaEquipada", "Testador",
 	"RodadasJogadasTotal", "ResgatesTotal",
 	"SkinEspantalhoDesbloqueada", "SkinVampiraDesbloqueada",
+	"SkinPalhacoDaNeblinaDesbloqueada", "SkinOgroSombrioDesbloqueada",
 	"SkinVerdeDesbloqueada", "SkinHackerX1Desbloqueada",
 	"SkinSkatistaNeonDesbloqueada", "SkinAnjoDesbloqueada",
 	"SkinPirataDesbloqueada", "SkinAstronautaDesbloqueada",
@@ -1068,24 +1426,28 @@ for _, attributeName in ipairs({
 end
 
 inventoryClose.MouseButton1Click:Connect(function()
+	somLocal("Clique")
 	inventoryPanel.Visible = false
 end)
 inventoryButton.MouseButton1Click:Connect(function()
 	if not inLobby() then return end
 	inventoryPanel.Visible = not inventoryPanel.Visible
 	if inventoryPanel.Visible then
+		somLocal("AbrirLoja")
 		classesPanel.Visible = false
 		buildInventory()
 	end
 end)
 
 closeButton.MouseButton1Click:Connect(function()
+	somLocal("Clique")
 	classesPanel.Visible = false
 end)
 classesButton.MouseButton1Click:Connect(function()
 	if not inLobby() then return end
 	classesPanel.Visible = not classesPanel.Visible
 	if classesPanel.Visible then
+		somLocal("AbrirLoja")
 		inventoryPanel.Visible = false
 		buildList()
 	end
@@ -1108,6 +1470,12 @@ player:GetAttributeChangedSignal("SkinVerdeDesbloqueada"):Connect(function()
 	if classesPanel.Visible then buildList() end
 end)
 player:GetAttributeChangedSignal("SkinHackerX1Desbloqueada"):Connect(function()
+	if classesPanel.Visible then buildList() end
+end)
+player:GetAttributeChangedSignal("SkinPalhacoDaNeblinaDesbloqueada"):Connect(function()
+	if classesPanel.Visible then buildList() end
+end)
+player:GetAttributeChangedSignal("SkinOgroSombrioDesbloqueada"):Connect(function()
 	if classesPanel.Visible then buildList() end
 end)
 player:GetAttributeChangedSignal("MirrorDesbloqueada"):Connect(function()
@@ -1375,9 +1743,15 @@ player:GetAttributeChangedSignal("MochilaCameraDesbloqueada"):Connect(refreshLog
 -- ==========================================
 local function refreshLobbyButtons()
 	local lobby = inLobby()
-	watchButton.Visible = lobby and not spectating
-	classesButton.Visible = lobby
-	inventoryButton.Visible = lobby
+	local testando = player:GetAttribute("EmTeste") == true
+	watchButton.Visible = lobby and not spectating and not testando
+	classesButton.Visible = lobby and not testando
+	inventoryButton.Visible = lobby and not testando
+	exitTestButton.Visible = testando
+	if testando then
+		classesPanel.Visible = false
+		inventoryPanel.Visible = false
+	end
 	if not lobby then
 		classesPanel.Visible = false
 		inventoryPanel.Visible = false
@@ -1389,4 +1763,5 @@ local function refreshLobbyButtons()
 end
 
 player:GetAttributeChangedSignal("Papel"):Connect(refreshLobbyButtons)
+player:GetAttributeChangedSignal("EmTeste"):Connect(refreshLobbyButtons)
 refreshLobbyButtons()
