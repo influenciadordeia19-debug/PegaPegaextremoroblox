@@ -13,7 +13,7 @@ Total enxuto para lançar sem travar a produção: **21 itens de catálogo**
 - 9 skins de vítima (3 grátis, 3 de moedinhas, 3 premium)
 - 6 itens/mochilas (2 grátis, 2 de moedinhas, 2 premium)
 
-### Monstros (6)
+### Monstros (7)
 | Categoria | Personagem | Como desbloqueia |
 |---|---|---|
 | Grátis | Mascarado do Lago | Já vem liberado |
@@ -22,6 +22,7 @@ Total enxuto para lançar sem travar a produção: **21 itens de catálogo**
 | Moedinhas | Palhaço da Neblina | 4.000 moedas |
 | Premium | Green | Robux (preço a definir) |
 | Premium | Ogro Sombrio | Robux (preço a definir) |
+| Premium raro | Hacker X1 | **499 Robux** (visual pronto na 0.9.1: corpo preto, tronco verde neon com glitch em pixels, núcleo vermelho no peito, olhos vermelhos e cubinhos de glitch; criação ORIGINAL inspirada no arquétipo hacker, sem nome nem visual de personagem existente; NÃO vende por moedinhas — cadeado premium no painel Classes até a loja Robux abrir) |
 
 ### Skins de vítima (9)
 | Categoria | Skin | Como desbloqueia |

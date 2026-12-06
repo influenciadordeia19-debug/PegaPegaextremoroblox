@@ -12,7 +12,7 @@ Projeto de Junior e do filho no Roblox Studio. Repositório: `influenciadordeia1
 Jogadores entram no lobby, o jogo sorteia um monstro, o monstro persegue e derruba fugitivos, companheiros podem resgatar feridos, quem não é salvo a tempo é eliminado e sobreviventes recebem recompensas.
 
 ## Fluxo da partida
-1. Lobby com contagem de 15 segundos.
+1. Lobby com contagem de 30 segundos (0.9.1: era 15; aumentada para dar tempo de equipar skins e mochilas e mexer no painel Classes antes da partida).
 2. Sorteio aleatório do monstro; demais são fugitivos.
 3. Teletransporte para a arena; partida planejada de 180 segundos.
 4. Monstro ataca e derruba fugitivos.
@@ -203,3 +203,31 @@ Em 05/12/2026 Junior enviou `PegaPegaExtremo.rbxl`. O script integral `pegapegae
 - **Som contido, com fallback visual garantido:** dois loops opcionais — coração (volume máximo **0,35**, acelera de 0,85x para 1,6x conforme a proximidade) e fundo de tensão (máximo **0,23**) — nada alto nem estridente, pensando no público infantil e em ouvido sensível. Como o projeto não tem áudios próprios, a tabela **`CONFIG_SONS` no topo de `src/client/Poderes.client.luau`** está com os IDs **vazios**: sem ID, nenhum som toca (ID inventado poderia não tocar ou tocar coisa errada). Para ligar depois: pegar áudios gratuitos de "heartbeat" e "horror tension" no Marketplace de Criadores do Roblox, copiar o número do endereço da página e colar entre as aspas da `CONFIG_SONS` (o código aceita o número puro ou o endereço `rbxassetid://...` inteiro; ID que não carrega é ignorado sozinho).
 - **Vinheta vermelha pulsante (funciona SEMPRE, mesmo sem áudio):** quatro faixas vermelhas nas bordas da tela que aparecem e pulsam no "ritmo do coração" — quanto mais perto o assassino, mais fortes e mais rápidas (transparência mínima limitada, sem tapar o jogo). É ela que garante o aviso de aproximação enquanto os sons não são configurados.
 - Sintaxe conferida com `luau-compile --only-parse` nos arquivos .luau. Não executado no Studio nesta etapa; conferir: trava de primeira pessoa ao entrar/sair da partida, ESPELHO e Assistir depois da trava, e a vinheta apertando com o assassino perto (testar com 2 jogadores).
+
+## Versão 0.9.1 construída localmente em 05/12/2026 (correção do ataque + pedidos do teste)
+
+### Correção urgente: o ataque por botão agora existe de verdade
+- **O erro da 0.9, registrado sem rodeio:** a versão 0.9 anunciou nos comentários e nas constantes (`ATTACK_RANGE`/`ATTACK_COOLDOWN`) que a captura era por botão, mas **nunca implementou** botão, handler nem golpe — e a captura por toque (`connectMonsterTouch`: `Touched` no corpo do monstro + loop de proximidade de 4,5 studs chamando `capture()`) continuou ativa. O filho de Junior testou e confirmou: continuava "encostou, morreu".
+- **A 0.9.1 remove a captura por toque:** a função `connectMonsterTouch` e sua chamada no loop da rodada foram apagadas. Conferência por busca no código: `capture()` tem **um único chamador** restante, o golpe `monsterAttack`; não resta nenhuma conexão `.Touched` de captura no servidor.
+- **Como o ataque funciona agora:** o monstro tem o botão **ATACAR** na tela (junto dos poderes, com barrinha de recarga), a tecla **F** e o **clique do mouse**, todos mandando o evento `"Atacar"` pelo `PoderesEvento`. O servidor valida: quem pede é o monstro da rodada, rodada ativa, sem tontura, recarga de **1,2s** (`attackReadyAt`). O golpe balança a arma da skin com brilho/faísca nas peças (motosserra; foice no Espantalho) e som opcional via `ATTACK_SOUND_ID` (vazio por enquanto, mesma regra dos outros sons do projeto). Só derruba a **vítima válida mais próxima** dentro de **6,5 studs** e no **cone de frente** (`ATTACK_CONE_DOT = 0.25`, ~75° no total), chamando o `capture()` de sempre — que mantém as proteções existentes (tontura do assassino, rasteira e graça pós-rasteira). Sem vítima no alcance: golpe no vazio, só efeito e recarga. O cliente pinta a recarga de 1,2s no botão quando o servidor confirma (`"AtaqueAceito"`).
+
+### Lobby de 30 segundos
+- A intermissão do lobby passou de **15s para 30s** (`INTERMISSION = 30`), para dar tempo de equipar skins e mochilas e mexer no painel Classes. A contagem na tela usa a própria constante, então já mostra 30.
+
+### Doces de Natal decorativos
+- **Bengalas de doce (candy cane)** gigantes (cantos) e médias (paredes, árvore, barracas) com listras vermelhas gastas e brancas osso, neve no pé e uma luzinha falhando no gancho, no lobby e na arena; **biscoitos de gengibre** com olhos de glacê e botões de bala perto da árvore e das barracas (lobby) e das paredes (arena).
+- **Só decoração:** todas as peças com `CanCollide` e `CanTouch` desligados e fora dos caminhos em cruz, dos spawns e das rotas principais — enfeite não trava ninguém nem muda rota de fuga.
+
+### Armários para se esconder (arena)
+- **Seis armários altos** de metal escuro com porta vermelha gasta e neve no teto, encostados nas paredes oeste/leste (±98) e nos fundos norte/sul, sempre com a frente livre como rota de fuga.
+- **Entrar:** inocente **NORMAL ou FERIDO** usa o prompt **"Esconder/Sair"** do armário (um por armário; distância conferida no servidor). Assassino **não entra** (o prompt nem aparece para ele e o servidor recusa), caído e eliminado **não entram**.
+- **Escondido:** o personagem é teletransportado para dentro do armário, fica **invisível e sem nome/barra de vida** para os outros (transparência total + `DisplayDistanceType.None`), **travado** (ancorado, velocidade 0, sem poderes — o servidor ignora qualquer pedido de poder de quem está escondido) e **protegido**: o golpe do assassino ignora escondidos, e o poder de **visão do assassino não revela** quem está no armário (o cliente pula quem tem o atributo `Escondido`). A porta abre e fecha com um giro rápido ao entrar/sair (efeito visual simples; sem som próprio por enquanto).
+- **Sair:** o mesmo prompt devolve o jogador para a frente do armário, visível e livre. Se a rodada acabar, o jogador for eliminado ou sair do jogo, o reset restaura visual, nome, movimento e libera o armário.
+- **Limitações:** escondido **não resgata** companheiro e **não conserta gerador** (precisa sair antes); o texto do prompt é único ("Esconder/Sair") porque o Roblox não muda o texto por jogador; a tensão por proximidade continua valendo para o escondido (ele ouve o coração, mas o assassino não o vê).
+
+### Hacker X1 — assassino novo (premium raro)
+- Pedido do filho de Junior a partir de uma foto de referência (hacker sombrio de lenda do Roblox). **Criação ORIGINAL nossa, inspirada só no arquétipo "hacker sombrio"**: não usa o nome nem copia o visual do personagem da foto.
+- **Visual:** corpo preto, tronco verde-escuro com casca e **padrão de glitch em quadradinhos de pixel** verdes neon e pretos (distribuição própria, assimétrica), **núcleo vermelho neon no peito**, **olhos vermelhos simples**, faixa de glitch na testa e **cubinhos de glitch flutuando** ao redor do tronco/ombros. Arma: **motosserra**, como o padrão.
+- **Categoria (decisão de Junior): PREMIUM RARO em Robux — 499 Robux** de referência (CATALOGO.md e PLANO-NEGOCIOS.md). **Não vende por moedinhas**: no painel Classes ele aparece com **cadeado premium** (como Green/Ogro) até a loja de Robux abrir; o servidor só equipa com o desbloqueio `SkinHackerX1Desbloqueada` (salvo na DataStore) e o `applyMonsterSkin` tem a mesma trava (sem desbloqueio, cai para o Mascarado do Lago).
+
+- Sintaxe conferida com `luau-compile --only-parse` em todos os arquivos .luau. Não executado no Studio nesta etapa; conferir no teste: golpe ATACAR acertando/errando, armário escondendo de verdade (segundo jogador não vê nome nem corpo), Hacker X1 bloqueado no painel Classes.

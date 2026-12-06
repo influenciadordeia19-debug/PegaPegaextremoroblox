@@ -1,7 +1,7 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO
 -- EXTREMO GAME BR SP
--- VERSAO 0.9
+-- VERSAO 0.9.1
 -- ServerScriptService
 -- ==========================================
 -- O que mudou na 0.3:
@@ -137,6 +137,29 @@
 --   Guardiao Branco nos sobreviventes, cada um com seu
 --   desbloqueio de verdade (progresso, moedas ou premium),
 --   tudo validado no servidor e salvo na DataStore.
+-- CORRECAO 0.9.1 (teste do filho de Junior):
+-- * A 0.9 saiu com um ERRO nosso: o ataque por botao foi
+--   ANUNCIADO nos comentarios e nas constantes, mas o botao
+--   e o golpe NUNCA foram ligados, e a captura por toque
+--   (connectMonsterTouch: Touched + conferencia de
+--   distancia de 4,5 studs) continuou ativa. Resultado no
+--   teste: "encostou, morreu", igual a antes.
+-- * A 0.9.1 CORRIGE de verdade: connectMonsterTouch foi
+--   REMOVIDA (funcao e chamada), nenhum caminho chama
+--   capture() por contato nem por proximidade, e o golpe
+--   existe de verdade: botao ATACAR no cliente (tela,
+--   tecla F ou clique do mouse) manda o evento "Atacar"
+--   e o servidor valida (monstro da rodada, rodada ativa,
+--   sem tontura, recarga de 1,2s), balanca a arma com
+--   brilho/faisca e so derruba a vitima valida MAIS PERTO
+--   dentro do alcance (6,5) e do cone de frente (~75 graus
+--   no total, ATTACK_CONE_DOT). Golpe no vazio: so efeito
+--   e recarga, ninguem cai.
+-- * Ainda na 0.9.1: lobby de 30s (era 15), doces de Natal
+--   decorativos sem colisao (bengalas e biscoitos de
+--   gengibre), 6 ARMARIOS para o inocente se esconder e o
+--   assassino novo Hacker X1 (premium raro, 499 Robux).
+--   Detalhes no PROJETO.md, secao 0.9.1.
 
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
@@ -148,7 +171,7 @@ local DataStoreService = game:GetService("DataStoreService")
 -- ==========================================
 -- CONFIGURACOES DO JOGO (mexa aqui para equilibrar)
 -- ==========================================
-local INTERMISSION = 15 -- segundos de espera no lobby
+local INTERMISSION = 30 -- segundos de espera no lobby (0.9.1: era 15; 30 da tempo de equipar skins/mochilas e mexer nas Classes)
 local ROUND_TIME = 180 -- segundos de partida
 local MIN_PLAYERS = 2 -- minimo para comecar (a partida ideal e com 8)
 
@@ -180,6 +203,13 @@ local ATTACK_COOLDOWN = 1.2 -- segundos entre um golpe e outro
 local ATTACK_RANGE = 6.5 -- alcance do golpe (a arma alcanca longe)
 local ATTACK_CONE_DOT = 0.25 -- 1 = so na frente exata; 0.25 = cone aberto (~75 graus)
 local ATTACK_SPAWN_PROTECT = 2.5 -- protecao do fugitivo ao nascer na arena
+-- Som do balanco da arma (0.9.1): o projeto ainda nao tem
+-- audio proprio, entao o ID fica VAZIO de proposito (mesma
+-- regra da CONFIG_SONS do cliente: ID inventado pode tocar
+-- coisa errada). Para ligar: pegue um som gratis de
+-- "chainsaw swing"/"whoosh" no Marketplace de Criadores e
+-- cole o numero aqui, ex. "rbxassetid://123456789".
+local ATTACK_SOUND_ID = ""
 local RESCUE_GRACE = 1.5 -- protecao curtinha de quem acabou de ser resgatado
 
 -- ANTI-CAMPER (0.9): bolha em volta do caido que empurra
@@ -464,6 +494,131 @@ local function stringLights(from, to, count, sag)
 	end
 end
 
+-- ==========================================
+-- DOCES DE NATAL DECORATIVOS (0.9.1, pedido de Junior)
+-- Bengalas de doce (candy cane) gigantes e medias e
+-- biscoitos de gengibre enfeitando a vila e a arena.
+-- SO decoracao: TODAS as pecas nascem com CanCollide e
+-- CanTouch desligados (ninguem trava, ninguem sobe e
+-- nada captura ninguem) e ficam nas bordas e cantos,
+-- FORA dos caminhos em cruz e das rotas principais de
+-- fuga. O clima continua de terror natalino: vermelho
+-- gasto, branco osso, neve no pe e uma luzinha falhando
+-- pendurada em cada bengala.
+-- ==========================================
+local CANDY_RED = Color3.fromRGB(168, 44, 52) -- vermelho gasto
+local CANDY_WHITE = Color3.fromRGB(230, 224, 214) -- branco osso
+local GINGER_BROWN = Color3.fromRGB(146, 96, 54) -- massa de gengibre
+local ICING_WHITE = Color3.fromRGB(238, 232, 222) -- glace
+
+local function candyCane(x, z, height, yaw)
+	local radius = math.max(0.5, height * 0.07)
+	local segmentHeight = 1.1
+	local segments = math.max(3, math.floor(height / segmentHeight))
+	local cf = CFrame.new(x, 0, z) * CFrame.Angles(0, math.rad(yaw or 0), 0)
+
+	-- Poste: cilindros empilhados com listras alternadas.
+	-- (No cilindro do Roblox a altura e o eixo X; girar
+	-- 90 graus no Z deixa ele em pe.)
+	for i = 0, segments - 1 do
+		local color = (i % 2 == 0) and CANDY_WHITE or CANDY_RED
+		local piece = part("BengalaDoce",
+			Vector3.new(segmentHeight + 0.06, radius * 2, radius * 2),
+			Vector3.new(x, segmentHeight * (i + 0.5), z), color,
+			Enum.Material.SmoothPlastic, Enum.PartType.Cylinder)
+		piece.CFrame = cf * CFrame.new(0, segmentHeight * (i + 0.5), 0)
+			* CFrame.Angles(0, 0, math.rad(90))
+		piece.CanCollide = false
+		piece.CanTouch = false
+	end
+
+	-- Gancho da ponta: bolinhas seguindo um arco para a
+	-- frente (-Z local), como bengala de verdade.
+	local topY = segments * segmentHeight
+	local hookRadius = radius * 2.4
+	for i = 1, 5 do
+		local angle = (i / 5) * math.pi * 0.95
+		local color = ((i + segments) % 2 == 0) and CANDY_WHITE or CANDY_RED
+		local ball = part("BengalaGancho",
+			Vector3.new(radius * 2, radius * 2, radius * 2),
+			Vector3.new(x, topY, z), color,
+			Enum.Material.SmoothPlastic, Enum.PartType.Ball)
+		ball.CFrame = cf * CFrame.new(0,
+			topY + math.sin(angle) * hookRadius,
+			-(1 - math.cos(angle)) * hookRadius)
+		ball.CanCollide = false
+		ball.CanTouch = false
+	end
+
+	-- Neve no pe e uma luzinha falhando no gancho.
+	local base = part("NeveBengala",
+		Vector3.new(radius * 4.6, 0.6, radius * 4.6),
+		Vector3.new(x, 0.3, z), SNOW, Enum.Material.Snow,
+		Enum.PartType.Ball)
+	base.CanCollide = false
+	base.CanTouch = false
+	bulb((cf * CFrame.new(0, topY + hookRadius * 0.5,
+		-hookRadius * 1.9)).Position,
+		Color3.fromRGB(255, 92, 84), true)
+end
+
+local function gingerbread(x, z, scale, yaw)
+	local cf = CFrame.new(x, 0, z) * CFrame.Angles(0, math.rad(yaw or 0), 0)
+	local function cookie(name, size, offset, color, shape)
+		local p = part(name, size, Vector3.new(x, offset.Y, z), color,
+			Enum.Material.SmoothPlastic, shape)
+		p.CFrame = cf * CFrame.new(offset)
+		p.CanCollide = false
+		p.CanTouch = false
+		return p
+	end
+
+	-- Corpo: disco achatado em pe (altura do cilindro e o
+	-- eixo X; girar 90 graus no Y aponta o disco para a
+	-- frente). Cabeca, bracos e pernas sao bolinhas.
+	local body = cookie("BiscoitoCorpo",
+		Vector3.new(0.55 * scale, 3 * scale, 3 * scale),
+		Vector3.new(0, 2.7 * scale, 0), GINGER_BROWN,
+		Enum.PartType.Cylinder)
+	body.CFrame = cf * CFrame.new(0, 2.7 * scale, 0)
+		* CFrame.Angles(0, math.rad(90), 0)
+	cookie("BiscoitoCabeca",
+		Vector3.new(1.7 * scale, 1.7 * scale, 1.7 * scale),
+		Vector3.new(0, 4.7 * scale, 0), GINGER_BROWN, Enum.PartType.Ball)
+	for _, side in ipairs({ -1, 1 }) do
+		cookie("BiscoitoBraco",
+			Vector3.new(0.95 * scale, 0.95 * scale, 0.95 * scale),
+			Vector3.new(side * 1.75 * scale, 3.4 * scale, 0),
+			GINGER_BROWN, Enum.PartType.Ball)
+		cookie("BiscoitoPerna",
+			Vector3.new(1 * scale, 1 * scale, 1 * scale),
+			Vector3.new(side * 0.85 * scale, 0.75 * scale, 0),
+			GINGER_BROWN, Enum.PartType.Ball)
+		-- Olhinho de glace na cabeca (frente = -Z local).
+		cookie("BiscoitoOlho",
+			Vector3.new(0.28 * scale, 0.28 * scale, 0.28 * scale),
+			Vector3.new(side * 0.36 * scale, 4.85 * scale, -0.78 * scale),
+			ICING_WHITE, Enum.PartType.Ball)
+	end
+	-- Botoes de bala no corpo: um vermelho, um verde.
+	cookie("BiscoitoBotao",
+		Vector3.new(0.42 * scale, 0.42 * scale, 0.42 * scale),
+		Vector3.new(0, 3.15 * scale, -0.36 * scale),
+		CANDY_RED, Enum.PartType.Ball)
+	cookie("BiscoitoBotao",
+		Vector3.new(0.42 * scale, 0.42 * scale, 0.42 * scale),
+		Vector3.new(0, 2.35 * scale, -0.36 * scale),
+		Color3.fromRGB(70, 140, 92), Enum.PartType.Ball)
+	-- Nevezinha no pe do biscoito.
+	local base = part("NeveBiscoito",
+		Vector3.new(4.6 * scale, 0.55, 3.4 * scale),
+		Vector3.new(x, 0.28, z), SNOW, Enum.Material.Snow,
+		Enum.PartType.Ball)
+	base.CFrame = cf * CFrame.new(0, 0.28, 0)
+	base.CanCollide = false
+	base.CanTouch = false
+end
+
 -- Caixa de presente estranha: caixa escura + fita cruzada.
 local function giftBox(x, z, size, color, yaw)
 	local y = size / 2
@@ -729,6 +884,22 @@ lampPost(-100, 100, false)
 lampPost(100, -100, false)
 
 snowfall(Vector3.new(0, 55, 0), 210)
+
+-- Doces decorativos da ARENA (0.9.1): bengalas nos cantos
+-- e encostadas nas paredes, longe dos spawns (+-75),
+-- dos presentes gigantes e dos caminhos em cruz (que
+-- passam pelos eixos). Biscoitos perto das paredes.
+-- Tudo sem colisao: enfeite nao muda nenhuma rota.
+candyCane(100, -100, 13, 35)
+candyCane(-100, -100, 13, -35)
+candyCane(100, 100, 13, 145)
+candyCane(-100, 100, 13, -145)
+candyCane(-102, 42, 8, 90)
+candyCane(102, -42, 8, -90)
+candyCane(42, 102, 8, 180)
+candyCane(-42, -102, 8, 0)
+gingerbread(-96, 58, 1, 55)
+gingerbread(96, -58, 1, -125)
 
 -- ==========================================
 -- LOBBY: praca da vila natalina sombria
@@ -1133,6 +1304,27 @@ end)
 
 snowfall(Vector3.new(300, 55, 0), 135)
 
+-- Doces decorativos do LOBBY (0.9.1): bengalas gigantes
+-- nos quatro cantos da praca, medias flanqueando a
+-- arvore gigante e as barracas, e biscoitos de gengibre
+-- perto da arvore e das barracas LOJA e MIRROR BACKPACK.
+-- Fora dos caminhos em cruz (x=300 e z=6), do spawn
+-- (300, 22) e da frente das barracas. Tudo sem colisao.
+candyCane(240, -58, 13, 35)
+candyCane(360, -58, 13, -35)
+candyCane(240, 58, 13, 145)
+candyCane(360, 58, 13, -145)
+candyCane(282, -46, 8, 15)
+candyCane(318, -46, 8, -15)
+candyCane(264, -32, 8, 70)
+candyCane(336, -32, 8, -70)
+candyCane(270, 56, 8, 160)
+candyCane(338, 54, 8, -160)
+gingerbread(290, -29, 1, 18)
+gingerbread(311, -30, 0.85, -22)
+gingerbread(267, -27, 0.9, -60)
+gingerbread(333, 35, 0.9, 60)
+
 -- Lua cheia atras da vila.
 local moon = part("Lua", Vector3.new(40, 40, 40), Vector3.new(40, 200, -340),
 	Color3.fromRGB(238, 240, 228), Enum.Material.Neon, Enum.PartType.Ball)
@@ -1259,6 +1451,8 @@ local stunnedUntil = {} -- [player] = tempo em que acaba a tontura
 local tacklingUntil = {} -- [player] = tempo em que acaba a rasteira
 local tackleGraceUntil = {} -- protecao curtinha apos acertar, para fugir
 local attackReadyAt = {} -- [player] = tempo do proximo golpe do assassino (0.9)
+local hiddenIn = {} -- [player] = armario onde o inocente esta escondido (0.9.1)
+local forceUnhide -- definido na secao dos armarios; resetPlayer usa
 local spawnProtectUntil = {} -- [player] = protecao ao nascer na arena (0.9)
 local monsterDefeated = false -- vida do assassino zerou: inocentes vencem
 local originalColors = {} -- [player] = cores originais do corpo (para restaurar)
@@ -1464,6 +1658,13 @@ local function applySpeed(player)
 	if not humanoid then return end
 
 	local state = states[player]
+	if hiddenIn[player] then
+		-- Escondido no armario: travado, nao anda nem pula.
+		humanoid.WalkSpeed = 0
+		humanoid.JumpPower = 0
+		humanoid.JumpHeight = 0
+		return
+	end
 	if state == "CAIDO" or isStunned(player) then
 		-- Caido nao anda; assassino tonto fica parado sem pular.
 		humanoid.WalkSpeed = 0
@@ -2141,6 +2342,12 @@ local function applyMonsterSkin(player)
 		and player:GetAttribute("SkinEspantalhoDesbloqueada") ~= true then
 		skin = "MascaradoDoLago"
 	end
+	-- Trava extra: Hacker X1 e PREMIUM (Robux). Sem o
+	-- desbloqueio premium, cai no gratis.
+	if skin == "HackerX1"
+		and player:GetAttribute("SkinHackerX1Desbloqueada") ~= true then
+		skin = "MascaradoDoLago"
+	end
 
 	if skin == "VerdeNatalino" then
 		paintBody(player, Color3.fromRGB(38, 92, 48))
@@ -2323,6 +2530,92 @@ local function applyMonsterSkin(player)
 				end
 			end
 		end
+	elseif skin == "HackerX1" then
+		-- Hacker X1 (PREMIUM raro, 499 Robux — ver
+		-- CATALOGO.md): criacao ORIGINAL nossa, inspirada
+		-- no ARQUETIPO do hacker sombrio de lendas de
+		-- internet. NAO copia nome nem visual de nenhum
+		-- personagem existente: o nosso e corpo preto,
+		-- tronco verde neon com falhas de glitch em
+		-- pixel, nucleo vermelho no peito e olhos
+		-- vermelhos simples. Clima digital sombrio.
+		local glitchGreen = Color3.fromRGB(46, 230, 110)
+		local darkGreen = Color3.fromRGB(16, 90, 44)
+		paintBody(player, Color3.fromRGB(10, 10, 14)) -- corpo preto
+		setHighlight(player, Color3.fromRGB(70, 220, 130)) -- verde fraquinho
+		local torsoH = character:FindFirstChild("UpperTorso")
+			or character:FindFirstChild("Torso")
+		if torsoH then
+			-- Tronco verde neon: casca fina sobre o tronco.
+			local shell = skinPart(folder, "HackerTronco",
+				Vector3.new(torsoH.Size.X + 0.16, torsoH.Size.Y + 0.1,
+					torsoH.Size.Z + 0.16), darkGreen)
+			weldTo(shell, torsoH, CFrame.new(0, 0, 0))
+			local frontZ = -(torsoH.Size.Z / 2 + 0.14)
+			-- Padrao de GLITCH: quadradinhos de pixel em
+			-- verde neon e preto, espalhados sem simetria
+			-- (falha digital, diferente de qualquer desenho
+			-- conhecido).
+			local pixels = {
+				{ -0.55, 0.62, 0.34, glitchGreen }, { -0.18, 0.66, 0.22, glitchGreen },
+				{ 0.42, 0.7, 0.28, glitchGreen }, { 0.68, 0.4, 0.2, glitchGreen },
+				{ -0.66, 0.18, 0.24, glitchGreen }, { 0.6, -0.05, 0.3, glitchGreen },
+				{ -0.4, -0.42, 0.26, glitchGreen }, { 0.3, -0.55, 0.22, glitchGreen },
+				{ -0.05, 0.3, 0.18, Color3.fromRGB(8, 8, 10) },
+				{ 0.15, -0.25, 0.16, Color3.fromRGB(8, 8, 10) },
+				{ -0.62, -0.62, 0.18, Color3.fromRGB(8, 8, 10) },
+			}
+			for _, px in ipairs(pixels) do
+				local pixel = skinPart(folder, "HackerPixel",
+					Vector3.new(px[3], px[3], 0.1), px[4])
+				if px[4] == glitchGreen then
+					pixel.Material = Enum.Material.Neon
+				end
+				weldTo(pixel, torsoH, CFrame.new(px[1], px[2], frontZ))
+			end
+			-- NUCLEO vermelho no centro do peito.
+			local core = skinPart(folder, "HackerNucleo",
+				Vector3.new(0.52, 0.52, 0.52),
+				Color3.fromRGB(255, 52, 60), Enum.PartType.Ball)
+			core.Material = Enum.Material.Neon
+			weldTo(core, torsoH, CFrame.new(0, 0.05, frontZ - 0.12))
+			-- Cubinhos de glitch "flutuando" ao redor do
+			-- tronco e dos ombros (soldados com folga: vao
+			-- junto com o corpo, como pedacos de falha
+			-- digital orbitando o assassino).
+			local cubes = {
+				{ -1.45, 0.75, -0.3, 0.3 }, { 1.5, 0.35, 0.25, 0.24 },
+				{ -1.35, -0.3, 0.45, 0.2 }, { 1.4, -0.65, -0.4, 0.34 },
+				{ 0.9, 1.05, -0.5, 0.18 }, { -0.95, 1.1, 0.35, 0.22 },
+			}
+			for i, cb in ipairs(cubes) do
+				local cube = skinPart(folder, "HackerCuboGlitch",
+					Vector3.new(cb[4], cb[4], cb[4]),
+					(i % 2 == 0) and glitchGreen or Color3.fromRGB(10, 30, 18))
+				if i % 2 == 0 then cube.Material = Enum.Material.Neon end
+				weldTo(cube, torsoH, CFrame.new(cb[1], cb[2], cb[3])
+					* CFrame.Angles(math.rad(i * 23), math.rad(i * 37), 0))
+			end
+		end
+		if head then
+			-- Olhos vermelhos simples (dois quadradinhos
+			-- neon) e uma faixa de glitch na testa.
+			local frontZ = -(head.Size.Z / 2 + 0.1)
+			for _, x in ipairs({ -0.3, 0.3 }) do
+				local eye = skinPart(folder, "HackerOlho",
+					Vector3.new(0.3, 0.16, 0.08),
+					Color3.fromRGB(255, 52, 60))
+				eye.Material = Enum.Material.Neon
+				weldTo(eye, head, CFrame.new(x, 0.18, frontZ))
+			end
+			for i, x in ipairs({ -0.45, 0.05, 0.5 }) do
+				local strip = skinPart(folder, "HackerGlitchTesta",
+					Vector3.new(0.34 - i * 0.06, 0.13, 0.08),
+					(i % 2 == 0) and glitchGreen or darkGreen)
+				if i % 2 == 0 then strip.Material = Enum.Material.Neon end
+				weldTo(strip, head, CFrame.new(x, 0.52, frontZ))
+			end
+		end
 	else
 		paintBody(player, DARK)
 		-- Vermelho bem fraquinho, so um toque (pedido do filho).
@@ -2429,6 +2722,8 @@ local function clearDownEffects(player)
 end
 
 local function resetPlayer(player)
+	-- Escondido no armario? Sai e restaura tudo antes do reset.
+	if forceUnhide then forceUnhide(player) end
 	downTokens[player] = (downTokens[player] or 0) + 1
 	rescuedOnce[player] = nil
 	speedBoosts[player] = nil
@@ -2502,6 +2797,7 @@ local function savePlayerData(player)
 		SkinVerdeDesbloqueada = player:GetAttribute("SkinVerdeDesbloqueada") == true,
 		SkinVampiraDesbloqueada = player:GetAttribute("SkinVampiraDesbloqueada") == true,
 		SkinEspantalhoDesbloqueada = player:GetAttribute("SkinEspantalhoDesbloqueada") == true,
+		SkinHackerX1Desbloqueada = player:GetAttribute("SkinHackerX1Desbloqueada") == true,
 		MissoesConcluidasTotal = player:GetAttribute("MissoesConcluidasTotal") or 0,
 		MirrorDesbloqueada = player:GetAttribute("MirrorDesbloqueada") == true,
 		MochilaEquipada = player:GetAttribute("MochilaEquipada") or "NENHUMA",
@@ -2640,6 +2936,7 @@ local function setupPlayer(player)
 	player:SetAttribute("SkinVerdeDesbloqueada", false)
 	player:SetAttribute("SkinVampiraDesbloqueada", false)
 	player:SetAttribute("SkinEspantalhoDesbloqueada", false)
+	player:SetAttribute("SkinHackerX1Desbloqueada", false)
 	player:SetAttribute("MissoesConcluidasTotal", 0)
 	player:SetAttribute("MirrorDesbloqueada", false)
 	player:SetAttribute("SkinVitima", "NENHUMA")
@@ -2685,6 +2982,8 @@ local function setupPlayer(player)
 				saved.SkinVerdeDesbloqueada == true)
 			player:SetAttribute("SkinVampiraDesbloqueada",
 				saved.SkinVampiraDesbloqueada == true)
+			player:SetAttribute("SkinHackerX1Desbloqueada",
+				saved.SkinHackerX1Desbloqueada == true)
 			-- Espantalho: contador total de missoes salvo.
 			-- Quem ja completou 5+ entra com ele desbloqueado.
 			if type(saved.MissoesConcluidasTotal) == "number" then
@@ -2779,6 +3078,9 @@ for _, player in ipairs(Players:GetPlayers()) do
 end
 
 Players.PlayerRemoving:Connect(function(player)
+	-- Escondido que saiu do jogo libera o armario.
+	if forceUnhide then forceUnhide(player) end
+	hiddenIn[player] = nil
 	dataDirty[player] = true
 	savePlayerData(player)
 	participants[player] = nil
@@ -2829,6 +3131,8 @@ end
 local function eliminate(player, message)
 	if states[player] == "ELIMINADO" then return end
 
+	-- Eliminado nao fica escondido: sai do armario antes.
+	if forceUnhide then forceUnhide(player) end
 	downTokens[player] = (downTokens[player] or 0) + 1
 	setState(player, "ELIMINADO")
 	speedBoosts[player] = nil
@@ -2865,7 +3169,9 @@ local function tryRescue(rescuer, target)
 	if not roundActive then return end
 	if not participants[rescuer] or not participants[target] then return end
 	-- So fugitivo NORMAL salva: monstro nao, ferido nao, caido nao.
+	-- Escondido no armario tambem nao salva: precisa sair antes.
 	if roles[rescuer] ~= "FUGITIVO" or states[rescuer] ~= "NORMAL" then return end
+	if hiddenIn[rescuer] then return end
 	if roles[target] ~= "FUGITIVO" or states[target] ~= "CAIDO" then return end
 	if rescuedOnce[target] then return end
 
@@ -3056,6 +3362,121 @@ local function capture(target)
 	end
 end
 
+-- ==========================================
+-- GOLPE DO ASSASSINO (0.9.1, implementado de verdade)
+-- O cliente manda o evento "Atacar" (botao ATACAR na
+-- tela, tecla F ou clique do mouse) e o servidor decide:
+-- so vale para o MONSTRO da rodada, com a rodada ativa,
+-- sem tontura e com a recarga de 1,2s vencida. O golpe
+-- balanca a arma da skin (brilho/faisca + som opcional) e
+-- procura a vitima valida MAIS PERTO dentro do alcance
+-- (ATTACK_RANGE) e do cone de frente (ATTACK_CONE_DOT).
+-- Acerta NO MAXIMO uma vitima por golpe, chamando
+-- capture() nela (que mantem as protecoes de sempre:
+-- tontura, rasteira e graca pos-rasteira). Sem vitima no
+-- alcance, e golpe no vazio: so efeito e recarga.
+-- NENHUM outro caminho derruba por contato: a antiga
+-- connectMonsterTouch foi removida na 0.9.1.
+-- ==========================================
+local function playAttackSwingEffect(attacker)
+	local character = attacker.Character
+	if not character then return end
+
+	-- Brilho/faisca rapida nas pecas da arma da skin
+	-- (motosserra ou foice, conforme o nome da peca).
+	local folder = character:FindFirstChild("SkinMonstroVisual")
+	if folder then
+		local flashed = {}
+		for _, piece in ipairs(folder:GetDescendants()) do
+			if piece:IsA("BasePart")
+				and (piece.Name:sub(1, 10) == "Motosserra"
+					or piece.Name:sub(1, 5) == "Foice") then
+				table.insert(flashed, { Part = piece, Material = piece.Material })
+				piece.Material = Enum.Material.Neon
+			end
+		end
+		if #flashed > 0 then
+			task.delay(0.15, function()
+				for _, entry in ipairs(flashed) do
+					if entry.Part.Parent then
+						entry.Part.Material = entry.Material
+					end
+				end
+			end)
+		end
+	end
+
+	-- Som do balanco: so toca se um ID for configurado em
+	-- ATTACK_SOUND_ID (vazio por enquanto, de proposito).
+	if ATTACK_SOUND_ID ~= "" then
+		local _, root = getHumanoid(attacker)
+		if root then
+			local sound = Instance.new("Sound")
+			sound.Name = "SomGolpe"
+			sound.SoundId = ATTACK_SOUND_ID
+			sound.Volume = 0.5
+			sound.Parent = root
+			sound:Play()
+			task.delay(1, function()
+				if sound.Parent then sound:Destroy() end
+			end)
+		end
+	end
+end
+
+local function monsterAttack(attacker)
+	if not roundActive or monsterDefeated then return end
+	if not monster or attacker ~= monster then return end
+	if not participants[attacker] or roles[attacker] ~= "MONSTRO" then return end
+	if states[attacker] == "CAIDO" or states[attacker] == "ELIMINADO" then return end
+	if isStunned(attacker) then return end
+
+	-- Recarga de 1,2s entre um golpe e outro.
+	local now = os.clock()
+	if (attackReadyAt[attacker] or 0) > now then return end
+	attackReadyAt[attacker] = now + ATTACK_COOLDOWN
+
+	local _, attackerRoot = getHumanoid(attacker)
+	if not attackerRoot then return end
+
+	playAttackSwingEffect(attacker)
+	-- Avisa o cliente do assassino para pintar a recarga
+	-- de 1,2s no botao ATACAR.
+	powerEvent:FireClient(attacker, "AtaqueAceito")
+
+	-- Vitima valida mais perto: FUGITIVO NORMAL ou FERIDO,
+	-- dentro do alcance e na frente do assassino (cone).
+	local lookFlat = Vector3.new(attackerRoot.CFrame.LookVector.X, 0,
+		attackerRoot.CFrame.LookVector.Z)
+	if lookFlat.Magnitude < 0.1 then return end
+	lookFlat = lookFlat.Unit
+
+	local bestTarget = nil
+	local bestDistance = math.huge
+	for player in pairs(participants) do
+		if roles[player] == "FUGITIVO" and not hiddenIn[player]
+			and (states[player] == "NORMAL" or states[player] == "FERIDO") then
+			local _, targetRoot = getHumanoid(player)
+			if targetRoot then
+				local offset = targetRoot.Position - attackerRoot.Position
+				local distance = offset.Magnitude
+				if distance <= ATTACK_RANGE and distance < bestDistance then
+					local flat = Vector3.new(offset.X, 0, offset.Z)
+					if flat.Magnitude > 0.1
+						and lookFlat:Dot(flat.Unit) >= ATTACK_CONE_DOT then
+						bestTarget = player
+						bestDistance = distance
+					end
+				end
+			end
+		end
+	end
+
+	if bestTarget then
+		capture(bestTarget)
+	end
+end
+
 local function clearRoundConnections()
 	for _, connection in ipairs(roundConnections) do
 		connection:Disconnect()
@@ -3063,51 +3484,12 @@ local function clearRoundConnections()
 	table.clear(roundConnections)
 end
 
--- Toque do corpo do monstro + conferencia de distancia.
--- A conferencia de distancia ajuda quando o monstro esta
--- correndo com o poder de velocidade e passa raspando.
-local function connectMonsterTouch()
-	if not monster or not monster.Character then return end
-
-	local function onTouch(hit)
-		if not roundActive or not monster then return end
-		local targetCharacter = hit:FindFirstAncestorOfClass("Model")
-		if not targetCharacter then return end
-		local target = Players:GetPlayerFromCharacter(targetCharacter)
-		if target and target ~= monster then
-			capture(target)
-		end
-	end
-
-	local skinFolder = monster.Character:FindFirstChild("SkinMonstroVisual")
-	for _, object in ipairs(monster.Character:GetDescendants()) do
-		-- Peca visual (mascara/motosserra) nao captura: so o corpo.
-		if object:IsA("BasePart")
-			and not (skinFolder and object:IsDescendantOf(skinFolder)) then
-			table.insert(roundConnections, object.Touched:Connect(onTouch))
-		end
-	end
-
-	-- Esta conferencia roda sozinha e para quando a rodada acaba.
-	task.spawn(function()
-		while roundActive and monster and monster.Parent == Players do
-			local _, monsterRoot = getHumanoid(monster)
-			if monsterRoot then
-				for player in pairs(participants) do
-					if roles[player] == "FUGITIVO"
-						and (states[player] == "NORMAL" or states[player] == "FERIDO") then
-						local _, targetRoot = getHumanoid(player)
-						if targetRoot
-							and (monsterRoot.Position - targetRoot.Position).Magnitude <= 4.5 then
-							capture(player)
-						end
-					end
-				end
-			end
-			task.wait(0.1)
-		end
-	end)
-end
+-- (0.9.1) A antiga captura por toque morava aqui
+-- (connectMonsterTouch: Touched no corpo do monstro +
+-- conferencia de distancia de 4,5 studs chamando
+-- capture()). Foi REMOVIDA de proposito: encostar nao
+-- derruba mais ninguem. Quem derruba e o golpe do botao
+-- ATACAR, na funcao monsterAttack, logo acima.
 
 -- ==========================================
 -- GERADORES (objetivo bonus do inocente)
@@ -3126,7 +3508,7 @@ local generators = {}
 
 local function generatorEligible(player)
 	return roundActive and participants[player]
-		and roles[player] == "FUGITIVO"
+		and roles[player] == "FUGITIVO" and not hiddenIn[player]
 		and (states[player] == "NORMAL" or states[player] == "FERIDO")
 end
 
@@ -3377,6 +3759,228 @@ end
 createGenerator(1, Vector3.new(-78, 0, 18))
 createGenerator(2, Vector3.new(78, 0, -18))
 createGenerator(3, Vector3.new(20, 0, 82))
+
+-- ==========================================
+-- ARMARIOS PARA SE ESCONDER (0.9.1, Junior e o filho)
+-- Seis armarios altos encostados nas paredes da arena,
+-- sempre com espaco livre na frente (rota de fuga).
+-- Regras (validadas no servidor):
+-- * So inocente NORMAL ou FERIDO entra, pelo prompt
+--   "Esconder". Assassino NAO entra; caido NAO entra.
+-- * Dentro do armario: o personagem fica invisivel e
+--   sem nome para os outros, travado (ancorado, sem
+--   andar e sem usar poderes), NAO pode ser capturado
+--   (o golpe do assassino ignora escondido) e NAO
+--   aparece no poder de VISAO do assassino.
+-- * Prompt "Sair" devolve o jogador para a frente do
+--   armario, visivel de novo. Um jogador por armario.
+-- * Se a rodada acabar (ou o jogador sair do jogo),
+--   forceUnhide/resetPlayer restaura tudo.
+-- * Limitacao: escondido tambem nao resgata, nao
+--   conserta gerador e continua ouvindo a tensao — o
+--   armario protege, mas nao joga por ele.
+-- A porta abre/fecha com um giro rapido (efeito visual
+-- simples, sem som proprio por enquanto).
+-- ==========================================
+local lockers = {}
+local toggleLocker -- declarado aqui, definido mais abaixo
+
+local function setLockerDoor(locker, open)
+	local target = open and math.rad(-105) or 0
+	task.spawn(function()
+		local steps = 6
+		for i = 1, steps do
+			if not locker.Door.Parent then return end
+			local angle = target * (i / steps)
+			locker.Door.CFrame = locker.Hinge
+				* CFrame.Angles(0, angle, 0)
+				* CFrame.new(locker.Width / 2 - 0.2, 0, 0)
+			if locker.Knob and locker.Knob.Parent then
+				locker.Knob.CFrame = locker.Hinge
+					* CFrame.Angles(0, angle, 0)
+					* CFrame.new(locker.Width - 0.9, 0, -0.45)
+			end
+			task.wait(0.03)
+		end
+	end)
+end
+
+local function buildLocker(x, z, yaw)
+	local width, height, depth = 4.4, 9.5, 3.4
+	local cf = CFrame.new(x, 0, z) * CFrame.Angles(0, math.rad(yaw), 0)
+	local function lockerPart(name, size, offset, color, material)
+		local p = part(name, size, Vector3.new(x, offset.Y, z), color, material)
+		p.CFrame = cf * CFrame.new(offset)
+		return p
+	end
+
+	-- Caixa: fundo, laterais, teto e chão (a frente e a porta).
+	lockerPart("ArmarioFundo", Vector3.new(width, height, 0.5),
+		Vector3.new(0, height / 2, depth / 2 - 0.25),
+		Color3.fromRGB(44, 40, 50), Enum.Material.Metal)
+	for _, side in ipairs({ -1, 1 }) do
+		lockerPart("ArmarioLateral", Vector3.new(0.5, height, depth),
+			Vector3.new(side * (width / 2 - 0.25), height / 2, 0),
+			Color3.fromRGB(50, 46, 58), Enum.Material.Metal)
+	end
+	lockerPart("ArmarioTeto", Vector3.new(width, 0.5, depth),
+		Vector3.new(0, height - 0.25, 0),
+		Color3.fromRGB(38, 35, 46), Enum.Material.Metal)
+	local snow = lockerPart("NeveArmario", Vector3.new(width * 0.92, 0.5, depth * 0.9),
+		Vector3.new(0, height + 0.2, 0), SNOW, Enum.Material.Snow)
+	snow.CanCollide = false
+	-- Frisos de ventilacao escuros na parte de cima da porta
+	-- e um aviso discreto: e armario de se esconder mesmo.
+	local locker = { CF = cf, Width = width, Occupant = nil }
+
+	-- Porta: gira na dobradica da esquerda (Hinge guarda o
+	-- CFrame do eixo; a porta nasce fechada).
+	locker.Hinge = cf * CFrame.new(-width / 2 + 0.25, height / 2, -depth / 2)
+	local door = part("ArmarioPorta", Vector3.new(width - 0.4, height - 0.4, 0.35),
+		Vector3.new(x, height / 2, z), Color3.fromRGB(96, 44, 52),
+		Enum.Material.Metal)
+	door.CFrame = locker.Hinge * CFrame.new(width / 2 - 0.2, 0, 0)
+	locker.Door = door
+	local knob = part("ArmarioMacaneta", Vector3.new(0.42, 0.42, 0.42),
+		Vector3.new(x, height / 2, z), GOLD_DULL, Enum.Material.Metal,
+		Enum.PartType.Ball)
+	knob.CFrame = locker.Hinge * CFrame.new(width - 0.9, 0, -0.45)
+	knob.CanCollide = false
+	locker.Knob = knob
+
+	-- Prompt na porta: o texto muda (Esconder/Sair) conforme
+	-- quem aperta; o servidor decide tudo no Triggered.
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "ArmarioPrompt"
+	-- O MESMO prompt serve para entrar e sair (o texto e
+	-- unico para todos: limitacao documentada no PROJETO).
+	prompt.ActionText = "Esconder/Sair"
+	prompt.ObjectText = "Armário"
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 8
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = door
+	locker.Prompt = prompt
+
+	prompt.Triggered:Connect(function(player)
+		toggleLocker(locker, player)
+	end)
+
+	table.insert(lockers, locker)
+	return locker
+end
+
+local function setPlayerHiddenVisual(player, hidden)
+	local character = player.Character
+	if not character then return end
+	for _, object in ipairs(character:GetDescendants()) do
+		if object:IsA("BasePart") then
+			object.Transparency = hidden and 1 or 0
+			-- Escondido nao encosta em nada (nem no assassino).
+			object.CanTouch = not hidden
+		elseif object:IsA("Decal") then
+			object.Transparency = hidden and 1 or 0
+		end
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		-- Sem nome nem barra de vida sobre a cabeca.
+		humanoid.DisplayDistanceType = hidden
+			and Enum.HumanoidDisplayDistanceType.None
+			or Enum.HumanoidDisplayDistanceType.Viewer
+	end
+	player:SetAttribute("Escondido", hidden)
+end
+
+local function exitLocker(player, toFront)
+	local locker = hiddenIn[player]
+	if not locker then return end
+	hiddenIn[player] = nil
+	if locker.Occupant == player then locker.Occupant = nil end
+	sprintHeld[player] = false
+	setPlayerHiddenVisual(player, false)
+	setLockerDoor(locker, true)
+	task.delay(0.45, function() setLockerDoor(locker, false) end)
+
+	local _, root = getHumanoid(player)
+	if root then
+		root.Anchored = false
+		if toFront and player.Character then
+			local front = (locker.CF * CFrame.new(0, 0, -5)).Position
+			player.Character:PivotTo(CFrame.new(
+				Vector3.new(front.X, 3.2, front.Z),
+				Vector3.new(locker.CF.Position.X, 3.2, locker.CF.Position.Z)))
+			root.AssemblyLinearVelocity = Vector3.zero
+		end
+	end
+	applySpeed(player)
+end
+
+-- Sai do armario sem teleporte (fim de rodada/reset):
+-- so restaura visual, trava e ocupacao.
+forceUnhide = function(player)
+	if not hiddenIn[player] then return end
+	exitLocker(player, false)
+end
+
+local function enterLocker(locker, player)
+	hiddenIn[player] = locker
+	locker.Occupant = player
+	sprintHeld[player] = false
+	sprintActive[player] = false
+	setLockerDoor(locker, true)
+	task.delay(0.45, function() setLockerDoor(locker, false) end)
+
+	local _, root = getHumanoid(player)
+	if root and player.Character then
+		-- Dentro do armario, de frente para a porta.
+		local inside = (locker.CF * CFrame.new(0, 0, 0.4)).Position
+		player.Character:PivotTo(CFrame.new(
+			Vector3.new(inside.X, 3.2, inside.Z),
+			(locker.CF * CFrame.new(0, 0, -5)).Position))
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.Anchored = true -- travado: nao anda nem cai
+	end
+	setPlayerHiddenVisual(player, true)
+	applySpeed(player)
+	showStatus(player, "Escondido! O assassino nao te ve. Use o armario para sair.")
+end
+
+toggleLocker = function(locker, player)
+	if hiddenIn[player] == locker then
+		exitLocker(player, true)
+		return
+	end
+	if hiddenIn[player] then return end -- ja escondido em outro
+	if not roundActive or not participants[player] then return end
+	if roles[player] ~= "FUGITIVO" then
+		if roles[player] == "MONSTRO" then
+			showStatus(player, "O assassino nao cabe no armario!")
+		end
+		return
+	end
+	if states[player] ~= "NORMAL" and states[player] ~= "FERIDO" then
+		return -- caido e eliminado nao entram
+	end
+	if locker.Occupant then
+		showStatus(player, "Armario ocupado!")
+		return
+	end
+	-- Distancia conferida no servidor (nao confia no cliente).
+	local _, root = getHumanoid(player)
+	if not root then return end
+	if (root.Position - locker.CF.Position).Magnitude > 10 then return end
+	enterLocker(locker, player)
+end
+
+-- Seis armarios: paredes oeste/leste e fundos norte/sul,
+-- sempre com a frente livre para fugir ao sair.
+buildLocker(-98, -28, -90)
+buildLocker(98, -28, 90)
+buildLocker(-98, 34, -90)
+buildLocker(98, 34, 90)
+buildLocker(-24, 100, 0)
+buildLocker(24, -100, 180)
 
 -- ==========================================
 -- PODERES (validados no servidor) - revisao do filho
@@ -3764,9 +4368,29 @@ powerEvent.OnServerEvent:Connect(function(player, powerName, extra)
 			showStatus(player, "Green e PREMIUM: desbloqueia na loja (em breve)!")
 		end
 		return
+	elseif powerName == "Skin:HackerX1" then
+		-- Hacker X1: PREMIUM raro em Robux (499, ver
+		-- CATALOGO.md). NAO vende por moedinhas: sem o
+		-- desbloqueio premium, o servidor nao equipa.
+		if player:GetAttribute("SkinHackerX1Desbloqueada") == true then
+			player:SetAttribute("SkinMonstro", "HackerX1")
+			dataDirty[player] = true
+			showStatus(player, "Skin escolhida: Hacker X1")
+		else
+			showStatus(player, "Hacker X1 e PREMIUM RARO: desbloqueia na loja (em breve)!")
+		end
+		return
 	end
 
 	if not roundActive or not participants[player] then return end
+
+	-- Escondido no armario nao usa poder nenhum (0.9.1):
+	-- nem correr, nem pulo, nem rasteira. Para jogar,
+	-- primeiro sai pelo prompt do armario.
+	if hiddenIn[player] then
+		sprintHeld[player] = false
+		return
+	end
 
 	-- Segurar Shift/botao de correr: o cliente so avisa, o
 	-- servidor gasta a estamina e decide a velocidade.
@@ -3790,6 +4414,12 @@ powerEvent.OnServerEvent:Connect(function(player, powerName, extra)
 		victimHighJump(player)
 	elseif powerName == "Rasteira" then
 		victimTackle(player)
+	elseif powerName == "Atacar" then
+		-- Golpe do assassino (0.9.1): botao ATACAR, tecla F
+		-- ou clique do mouse no cliente. TODA a validacao
+		-- (monstro da rodada, recarga de 1,2s, alcance e
+		-- cone de frente) acontece em monsterAttack.
+		monsterAttack(player)
 	end
 end)
 
@@ -3811,6 +4441,7 @@ while true do
 	table.clear(stunnedUntil)
 	table.clear(tacklingUntil)
 	table.clear(tackleGraceUntil)
+	table.clear(attackReadyAt)
 	table.clear(sprintHeld)
 	table.clear(sprintActive)
 
@@ -3913,7 +4544,9 @@ while true do
 		end
 
 		task.wait(2)
-		connectMonsterTouch()
+		-- (0.9.1) Sem connectMonsterTouch: encostar nao
+		-- captura mais. O monstro derruba so com o golpe
+		-- do botao ATACAR (evento "Atacar" -> monsterAttack).
 		broadcast(monster.Name .. " E O MONSTRO! FUJAM!", true)
 
 		local winner = nil

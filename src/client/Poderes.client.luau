@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - PODERES (cliente)
--- VERSAO 0.9
+-- VERSAO 0.9.1
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Direcao de arte: TERROR de verdade, interface limpa e
@@ -39,6 +39,16 @@
 --   conforme ele se aproxima. A vinheta funciona SEMPRE,
 --   mesmo sem nenhum audio configurado. Volume contido,
 --   nada de som alto nem estridente.
+--
+-- Correcao 0.9.1 (teste do filho de Junior):
+-- * BOTAO ATACAR do assassino, DE VERDADE desta vez: a
+--   0.9 anunciou o golpe nos comentarios, mas o botao
+--   nunca existiu e o servidor ainda capturava por toque
+--   ("encostou, morreu"). Agora o botao ATACAR aparece
+--   junto dos poderes do monstro (tela, tecla F ou clique
+--   do mouse) e manda o evento "Atacar" para o servidor,
+--   que valida alcance, cone de frente e recarga de 1,2s.
+--   A barrinha do botao mostra essa recarga curtinha.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -50,6 +60,7 @@ local player = Players.LocalPlayer
 local powerEvent = ReplicatedStorage:WaitForChild("PoderesEvento")
 
 local POWER_COOLDOWN = 15 -- igual ao servidor, so para pintar o botao
+local ATTACK_COOLDOWN = 1.2 -- recarga do golpe ATACAR, so para pintar o botao
 
 -- ==========================================
 -- CONFIGURACAO DOS SONS DE TENSAO (0.9) - LEIA AQUI
@@ -266,6 +277,11 @@ local jumpButton = makePowerButton("BotaoPuloAlto", 18,
 	Color3.fromRGB(96, 176, 112), "^^", "PULO ALTO\n[E]")
 local tackleButton = makePowerButton("BotaoRasteira", 104,
 	Color3.fromRGB(232, 164, 74), ">>", "RASTEIRA\n[Q]")
+-- Botao ATACAR do assassino (0.9.1): fica no meio, entre
+-- VISAO e CORRER. E o golpe da arma (motosserra/foice):
+-- sem apertar, ninguem cai. Recarga curtinha de 1,2s.
+local attackButton = makePowerButton("BotaoAtacar", 190,
+	Color3.fromRGB(214, 48, 49), "X", "ATACAR\n[F]")
 
 -- ==========================================
 -- BARRAS DE VIDA E ESTAMINA (embaixo, estilo terror)
@@ -421,6 +437,7 @@ local function refreshButtons()
 	local usable = canUsePower() and player:GetAttribute("Tonto") ~= true
 	visionButton.Button.Visible = usable and role == "MONSTRO"
 	runButton.Button.Visible = usable and role == "MONSTRO"
+	attackButton.Button.Visible = usable and role == "MONSTRO"
 	jumpButton.Button.Visible = usable and role == "FUGITIVO"
 	tackleButton.Button.Visible = usable and role == "FUGITIVO"
 	if not usable then setSprintHeld(false) end
@@ -559,22 +576,28 @@ RunService.RenderStepped:Connect(function()
 	end
 end)
 
--- Recarga visual de 15s: botao apagado, numero no icone e
--- barrinha enchendo. Apertar de novo nao reinicia a contagem.
-local function showCooldown(entry)
+-- Recarga visual: botao apagado, numero no icone e
+-- barrinha enchendo. Apertar de novo nao reinicia a
+-- contagem. A duracao padrao e a dos poderes (15s); o
+-- botao ATACAR passa a dele (1,2s, sem numero no icone
+-- porque e rapido demais para ler: so a barrinha anda).
+local function showCooldown(entry, duration)
+	duration = duration or POWER_COOLDOWN
 	entry.Token += 1
 	local token = entry.Token
-	entry.ReadyAt = os.clock() + POWER_COOLDOWN
+	entry.ReadyAt = os.clock() + duration
 	entry.Button.BackgroundTransparency = 0.5
 	entry.Stroke.Color = Color3.fromRGB(105, 100, 112)
 	task.spawn(function()
 		local started = os.clock()
 		while entry.Button.Parent and entry.Token == token do
 			local elapsed = os.clock() - started
-			if elapsed >= POWER_COOLDOWN then break end
-			entry.Icon.Text = tostring(math.ceil(POWER_COOLDOWN - elapsed))
-			entry.BarFill.Size = UDim2.fromScale(elapsed / POWER_COOLDOWN, 1)
-			task.wait(0.1)
+			if elapsed >= duration then break end
+			if duration >= 2 then
+				entry.Icon.Text = tostring(math.ceil(duration - elapsed))
+			end
+			entry.BarFill.Size = UDim2.fromScale(elapsed / duration, 1)
+			task.wait(0.05)
 		end
 		if not entry.Button.Parent or entry.Token ~= token then return end
 		entry.Icon.Text = entry.IconText
@@ -608,6 +631,24 @@ tackleButton.Button.MouseButton1Click:Connect(function()
 	if myRole() == "FUGITIVO" then usePower(tackleButton, "Rasteira") end
 end)
 
+-- ATACAR (0.9.1): golpe do assassino. Diferente dos
+-- poderes, NAO espera confirmacao para travar: a trava
+-- local e a recarga de 1,2s, e o servidor confere tudo
+-- (papel, tontura, recarga, alcance e cone) antes de
+-- derrubar alguem. A barrinha so pinta quando o servidor
+-- aceita o golpe ("AtaqueAceito"), igual aos poderes.
+local attackReadyAtLocal = 0
+local function tryAttack()
+	if myRole() ~= "MONSTRO" then return end
+	if not canUsePower() then return end
+	if player:GetAttribute("Tonto") == true then return end
+	if os.clock() < attackReadyAtLocal then return end
+	attackReadyAtLocal = os.clock() + ATTACK_COOLDOWN
+	powerEvent:FireServer("Atacar")
+end
+
+attackButton.Button.MouseButton1Click:Connect(tryAttack)
+
 -- Teclas: assassino Q = visao, E = correr. Inocente
 -- Q = rasteira, E = pulo alto. Shift segurado = correr
 -- gastando estamina (vale para os dois).
@@ -618,11 +659,20 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 		setSprintHeld(true)
 		return
 	end
+	-- Clique do mouse tambem ataca (so o assassino, e so
+	-- fora dos botoes: clique em botao da tela chega aqui
+	-- como gameProcessed e nao duplica o golpe).
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		tryAttack()
+		return
+	end
 	if myRole() == "MONSTRO" then
 		if input.KeyCode == Enum.KeyCode.Q then
 			usePower(visionButton, "Visao")
 		elseif input.KeyCode == Enum.KeyCode.E then
 			usePower(runButton, "Correr")
+		elseif input.KeyCode == Enum.KeyCode.F then
+			tryAttack()
 		end
 	elseif myRole() == "FUGITIVO" then
 		if input.KeyCode == Enum.KeyCode.Q then
@@ -670,6 +720,12 @@ local function showThroughWalls(target, duration, color, highlightName)
 end
 
 powerEvent.OnClientEvent:Connect(function(action, duration)
+	if action == "AtaqueAceito" then
+		-- O servidor aceitou o golpe: pinta a recarga de
+		-- 1,2s no botao ATACAR (golpe no vazio tambem conta).
+		showCooldown(attackButton, ATTACK_COOLDOWN)
+		return
+	end
 	if action == "PoderAceito" then
 		if duration == "Correr" then
 			showCooldown(runButton)
@@ -690,6 +746,7 @@ powerEvent.OnClientEvent:Connect(function(action, duration)
 			local state = other:GetAttribute("Estado")
 			if other ~= player
 				and other:GetAttribute("Papel") == "FUGITIVO"
+				and other:GetAttribute("Escondido") ~= true
 				and state ~= "ELIMINADO" then
 				showThroughWalls(other, duration,
 					Color3.fromRGB(214, 92, 96), "VisaoLocalInocente")
@@ -724,6 +781,12 @@ task.spawn(function()
 			if object:IsA("ProximityPrompt") then
 				if object.Name == "ResgatePrompt" then
 					object.Enabled = canRescue
+				elseif object.Name == "ArmarioPrompt" then
+					-- Armario (0.9.1): inocente NORMAL ou
+					-- FERIDO ve o prompt — inclusive quem ja
+					-- esta escondido, para poder SAIR.
+					-- Assassino nao ve prompt de armario.
+					object.Enabled = canRepair
 				elseif object.Name == "GeradorPrompt" then
 					-- Nao religa gerador ja consertado: o servidor
 					-- marca o modelo e o prompt volta so na rodada

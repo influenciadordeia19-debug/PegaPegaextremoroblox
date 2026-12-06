@@ -268,6 +268,8 @@ local CATALOG = {
 		Categoria = "ROBUX", Pronto = true, Tipo = "Monstro" },
 	{ Id = "OgroSombrio", Aba = "Assassinos", Nome = "Ogro Sombrio",
 		Categoria = "ROBUX", Pronto = false, Tipo = "Monstro" },
+	{ Id = "HackerX1", Aba = "Assassinos", Nome = "Hacker X1",
+		Categoria = "ROBUX", Detalhe = "raro - 499 Robux", Pronto = true, Tipo = "Monstro" },
 	-- SOBREVIVENTES (a maioria das skins ainda nao tem
 	-- visual modelado: fica EM BREVE de verdade, sem
 	-- prometer o que nao tem. Excecao: o Inclusao TEA,
@@ -446,8 +448,9 @@ local function entryState(entry)
 			end
 			return entry.Preco .. " MOEDAS", false
 		else -- ROBUX
-			local unlocked = entry.Id == "VerdeNatalino"
-				and player:GetAttribute("SkinVerdeDesbloqueada") == true
+			local unlocked = player:GetAttribute("Skin" .. entry.Id .. "Desbloqueada") == true
+				or (entry.Id == "VerdeNatalino"
+					and player:GetAttribute("SkinVerdeDesbloqueada") == true)
 			if unlocked then
 				if equippedSkin == entry.Id then return "✓ EQUIPADO", false end
 				return "EQUIPAR", true
@@ -489,8 +492,10 @@ end
 
 local function entryAction(entry)
 	if entry.Tipo == "Monstro" then
-		if entry.Categoria == "MOEDAS"
-			and player:GetAttribute("SkinVampiraDesbloqueada") ~= true then
+		local unlocked = player:GetAttribute("Skin" .. entry.Id .. "Desbloqueada") == true
+			or (entry.Id == "VampiraDaLua"
+				and player:GetAttribute("SkinVampiraDesbloqueada") == true)
+		if entry.Categoria == "MOEDAS" and not unlocked then
 			powerEvent:FireServer("Comprar:" .. entry.Id)
 		else
 			powerEvent:FireServer("Skin:" .. entry.Id)
@@ -635,6 +640,9 @@ player:GetAttributeChangedSignal("MissoesConcluidasTotal"):Connect(function()
 	if classesPanel.Visible then buildList() end
 end)
 player:GetAttributeChangedSignal("SkinVerdeDesbloqueada"):Connect(function()
+	if classesPanel.Visible then buildList() end
+end)
+player:GetAttributeChangedSignal("SkinHackerX1Desbloqueada"):Connect(function()
 	if classesPanel.Visible then buildList() end
 end)
 player:GetAttributeChangedSignal("MirrorDesbloqueada"):Connect(function()
