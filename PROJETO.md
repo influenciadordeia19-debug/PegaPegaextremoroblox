@@ -574,3 +574,73 @@ Duas correções pedidas pela família ao aprovar a 1.0: o pôster do Atleta XR7
 - A bola fica ao lado do pé também andando/correndo (é peça da skin, como o skate do Skatista); o quique é só na Disparada.
 - Os dígitos Matrix são de um caractere por pecinha (colunas de verdade pediriam peças empilhadas); na tela da vítima, as coluninhas têm 4 dígitos, que é onde a chuva aparece maior.
 - Sintaxe conferida com `luau-compile --only-parse` em TODOS os arquivos .luau (servidor, 7 clientes e os 2 compartilhados); cabeçalhos em **VERSAO 1.0.1** (o `src/shared/Missoes.luau` segue com o cabeçalho histórico dele). Nada subiu ao GitHub nesta etapa.
+
+## Versão 1.0.2 construída localmente em 06/12/2026 (CORREÇÃO URGENTE: as regressões da 1.0/1.0.1 que o Theo encontrou testando)
+
+O Theo testou a 1.0/1.0.1 e relatou: "sumiu o tempo do lobby, você removeu a partida, tá tudo duro, travado e pisando, dá pra cair do lobby — bagunçou tudo". Ele estava certo. Investigação no código encontrou as causas reais, uma a uma:
+
+### Regressão 1 (A GRAVE): o script do servidor MORRIA na inicialização — sem contagem, sem partida, botões mortos
+- **Causa:** a construção da ÁREA DE TESTE (1.0) chamava um helper `block(nome, tamanho, CFrame, cor, material, pai)` que **nunca foi definido** (o helper que existe é `part`, com outra assinatura). Esse trecho roda em nível superior: a chamada de função nil **estoura o script do servidor** naquele ponto. Tudo o que é definido DEPOIS no arquivo nunca executava: os bonecos do teste, `entrarTeste`/`sairTeste`, a roleta de prêmios, o handler do `powerEvent` (poderes, loja, skins, teste — tudo passa por ele) e o **LOOP PRINCIPAL DE RODADAS**.
+- **Por que parecia "quase funcionando":** o mapa (construído antes do erro) e o `PlayerAdded` (também antes) sobreviviam — o jogador nascia no lobby, andava e caía para fora, mas não havia contagem de 30s, não havia partida e os botões não respondiam. Exatamente o relato do Theo.
+- **Correção:** o helper `block` foi definido, com a assinatura que os usos esperam, logo antes da seção da área de teste. Verificação depois da correção: `luau-analyze` no servidor **não aponta mais nenhum global indefinido** fora da API do Roblox.
+
+### Regressão 2: `resetCharacterVisual` não existia
+- **Causa:** `entrarTeste`/`sairTeste` chamavam `resetCharacterVisual(player)`, função **nunca definida** na 1.0. Mesmo com a Regressão 1 corrigida, entrar/sair do teste estouraria erro, o jogador ficaria preso com `EmTeste = true` e o loop de rodadas chamaria `sairTeste` no início da rodada e morreria no mesmo erro.
+- **Correção:** a função foi criada (limpa o visual atual e reaplica o certo: skin de monstro para quem está testando assassino; skin de sobrevivente equipada nos demais casos, o mesmo caminho do `resetPlayer`).
+
+### Regressão 3: constante inexistente em `sairTeste`
+- **Causa:** `teleport(player, LOBBY_SPAWN_POSITION)` — essa constante não existe; o spawn do lobby é `lobbyPosition`. Nil dentro do teleport = erro.
+- **Correção:** trocado para `lobbyPosition`.
+
+### Regressão 4: personagens DUROS ("travado e pisando")
+- **Causa:** o `Animacoes.client.luau` da 1.0 **desligava o script Animate padrão do Roblox** e tentava animar a locomoção inteira por matemática nas juntas. As amplitudes/fases procedurais não batem com a rig de cada avatar (o próprio código admitia que o sinal do joelho podia sair invertido — o "pisando"), e com o Animate desligado qualquer atrito deixava o corpo sem animação.
+- **Correção:** o arquivo foi reescrito. A locomoção volta a ser **100% o Animate padrão do Roblox** (fluida, como até a 0.9.9). O procedural fica só para os **gestos curtos** (golpe da foice, gesto de cada poder/especial, glitch) e para a **inclinação ninja** do Ninja Neon, escritos via `BindToRenderStep` em prioridade `Last`, só durante o gesto e com envelope senoidal (começa e termina em zero). Fora de gesto, o script **não escreve nada** — por construção, ele não pode mais travar a locomoção.
+
+### Regressão 5 (cliente de Lobby): inventário quebrava ao clicar
+- **Causa:** `buildInventory` era referenciado (no `task.delay` do botão de ação das linhas) **antes** da declaração local no arquivo — resolvia para um global nil e o clique estourava erro; o inventário não atualizava depois de equipar/comprar por ele.
+- **Correção:** declaração antecipada (`local buildInventory`) e a definição virou atribuição.
+
+### Ninguém cai do mapa em lugar nenhum (ordem do Junior)
+- **Lobby:** 4 paredes invisíveis (30 de altura) no perímetro do piso (x 230..370, z −70..70). A cerca de madeira é decorativa e vazada no portão; a entrada na arena é por teleporte, então fechar o portão com parede invisível não bloqueia nada.
+- **Arena:** 4 paredes invisíveis (44 de altura) justo dentro das paredes de madeira (±109,5), fechando inclusive a saída por cima do **terraço**.
+- **Área de teste:** 4 paredes invisíveis (24 de altura) — as visíveis têm só 3 e dava para pular.
+- **Rede de segurança (último recurso):** loop do servidor a cada 0,5s; quem estiver abaixo de y = −25 (todos os pisos jogáveis têm topo em y = 0) é devolvido a um spawn válido, sem morrer: participante → spawn da arena (monstro → meio do terraço; caído **não** é movido, a contagem do resgate manda nele); quem está no teste → plataforma de chegada; os demais → lobby. O `teleport` já zera a velocidade, então não há loop de queda.
+
+### Conferência do LOBBY (pedido do Theo: o lobby tem que ser o dele)
+Conferido item a item no código de construção — **a 1.0 não descaracterizou o lobby**; o que ela mexeu lá foi para melhor:
+- Tema Natal de terror da 0.6/0.9.x: praça de pedra, cerca com portão e letreiros, casinhas da vila, neve, luzinhas falhando, lua — tudo presente.
+- Barracas **LOJA, MISSOES, MONSTROS e MIRROR BACKPACK** construídas e sinalizadas (função `booth`, nas posições de sempre).
+- Placa de respeito do TEA ("RESPEITE TODOS OS AMIGUINHOS. AQUI TODO MUNDO JOGA.") perto do portão — presente.
+- Placa de **RANKING** com atualização ao vivo a cada 5s (top 5 por moedas reais do servidor) — presente e funcionando no código.
+- **Árvore gigante refeita na 1.0** (tronco com raízes + camadas de galhos em disco, sem a bola verde) — presente, mantida.
+- Spawn do lobby (300, 4, 22) dentro do perímetro fechado pelas paredes novas.
+
+### Conferência dos sistemas das versões anteriores (sem travar)
+- **Armários (0.9.9):** entrar de frente (mira na altura dos olhos + AutoRotate desligado), porta em painéis com **fresta de veneziana** para espiar, prompt próprio **"Abrir" do assassino** (`monsterOpenLocker`) — tudo presente no código.
+- **Geradores + minigame de fios (1.0):** o prompt abre o minigame, o servidor valida a conclusão (`GENERATOR_MIN_TIME = 2,5s`, distância, elegibilidade) e o cancelamento fecha o minigame na tela (`GeradorMinigameFecha`) — protocolo cliente/servidor conferido dos dois lados.
+- **Pisca-pisca de tensão (0.9.9):** a GUI `PiscaPiscaTensao` está no cliente de Poderes; a vinheta vermelha continua removida.
+- **Terceira pessoa (0.9.4):** `CameraMode = Classic` com zoom liberado em lobby e partida; nenhum `LockFirstPerson` restou no caminho ativo.
+- **Nomes e barra de vida ocultos (0.9.9):** `hideNameAndHealthBar` (`DisplayDistanceType.None` + `HealthDisplayType.AlwaysOff`) chamada no `CharacterAdded` e no personagem já existente — a única barra de vida é a da HUD.
+
+### Revisão estática do fluxo inteiro (item a item)
+1. **Entrar:** `PlayerAdded`/`setupPlayer` cria leaderstats, carrega dados (pcall em tudo de DataStore), conecta `CharacterAdded` (que chama `hideNameAndHealthBar`), posiciona no lobby — definido ANTES do antigo ponto do erro e agora sem nada quebrado depois dele. ✔
+2. **Lobby 30s:** o loop principal (agora alcançável) limpa o estado da rodada, expulsa quem estava no teste **em silêncio** (`sairTeste` corrigido), reseta e teleporta todos ao lobby, aguarda o mínimo de jogadores e roda `INTERMISSION = 30` com broadcast "PROXIMA RODADA EM Xs" a cada segundo (HUD grande no lobby). ✔
+3. **Roleta:** sorteio no servidor, nomes + índice + tempo via `RoletaEvento`, participantes congelados (`setFrozen` + `rouletteActive`), giro e revelação com o tempo de espera correspondente no servidor. ✔
+4. **Abertura:** `AberturaEvento` para todos, espera `OPENING_TIME` com todos ainda congelados, descongela junto e anuncia o assassino. ✔
+5. **Partida 180s:** papéis, vida (900/100), estamina (120/100) e spawns aplicados (monstro no terraço, fugitivos nos spawns do chão); loop de `ROUND_TIME` com broadcast de tempo/vivos/caídos, checagem de vitória por segundo (assassino derrotado, monstro saiu, fugitivos acabaram) e missões de sobrevivência. ✔
+6. **Resultado:** vencedor definido (tempo esgotado = fugitivos), recompensas e som de vitória/derrota por jogador, missões de fim de rodada. ✔
+7. **Volta ao lobby:** espera de 5s, `resetPlayer` + teleporte ao lobby para todos, e o loop recomeça do item 2. ✔
+8. **Sistemas paralelos:** roleta de prêmios (cooldown salvo, servidor sorteia), loja/inventário (handler do `powerEvent` agora conectado de verdade), área de teste (regras do servidor intactas), sons (tabela `CONFIG_SONS` segue sem IDs — o jogo roda silencioso e sem erros até o preenchimento na publicação). ✔
+
+### Simulação fora do Roblox (Lune) — o que foi e o que não foi
+- **Simulado de verdade** (script Lune com os valores reais copiados do servidor): a **roleta de prêmios** — soma dos pesos = 100; chances 30/25/18/12/8/4/2% de moedas e **Hacker X1 = 1%** (em 100 mil giros simulados, saiu 1,03%); valor esperado ≈ **189 moedas/giro**; cooldown 3600s = 1 giro/hora. Constantes conferidas: `INTERMISSION 30`, `ROUND_TIME 180`, 900 de vida ÷ 50 de dano = 18 rasteiras, estaminas 120/100/60, velocidades base ×1,05 (16,8 / 18,375 / 12,6). Formatação BR de números (1.500, 25.000, 1.234.567) conferida.
+- **NÃO simulado (só confere no Studio):** tudo que depende da API do Roblox — física/colisão das paredes novas, a fluidez do Animate restaurado, os gestos em prioridade Last sobre a rig real, teleporte da rede de segurança, prompts e GUIs. **O jogo não foi executado nesta etapa.**
+
+### Limitações e o que conferir no próximo teste (Studio)
+- Andar/correr/pular **normais e fluidos** (Animate padrão) no lobby e na partida; os gestos (golpe da foice, especiais) aparecendo por cima sem travar.
+- Contagem de **30s do lobby visível**, roleta, abertura e partida de 180s rodando **duas rodadas seguidas** (o loop completo).
+- Tentar **sair do lobby** por todos os lados e por cima da cerca (não pode); idem arena e área de teste.
+- Entrar e sair da **área de teste** pela loja (TESTAR → SAIR DO TESTE) e deixar uma rodada começar com alguém testando (a pessoa deve voltar ao lobby e a rodada deve rodar normal).
+- Comprar/equipar pelo **inventário** e ver a lista atualizar na hora.
+- Desempenho: as paredes invisíveis são 12 peças ancoradas e a rede de segurança é uma leitura de posição a cada 0,5s — impacto desprezível; conferir mesmo assim no celular.
+- Sintaxe: `luau-compile --only-parse` **OK nos 10 arquivos .luau**; cabeçalhos em **VERSAO 1.0.2** (o `src/shared/Missoes.luau` segue com o cabeçalho histórico dele). Nada subiu ao GitHub nesta etapa.

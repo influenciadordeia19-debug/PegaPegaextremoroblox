@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - CONFIGURACAO DE SONS
--- VERSAO 1.0.1
+-- VERSAO 1.0.2
 -- ReplicatedStorage > Shared (src/shared/Sons.luau)
 -- ==========================================
 -- ESTA E A TABELA UNICA DE SONS DO JOGO (CONFIG_SONS).

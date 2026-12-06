@@ -1,7 +1,7 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO
 -- EXTREMO GAME BR SP
--- VERSAO 1.0.1
+-- VERSAO 1.0.2
 -- ServerScriptService
 -- ==========================================
 -- O que mudou na 0.3:
@@ -1149,6 +1149,32 @@ arenaWall("Parede Sul", Vector3.new(220, 20, 4), Vector3.new(0, 10, 112), true)
 arenaWall("Parede Leste", Vector3.new(4, 20, 220), Vector3.new(112, 10, 0), false)
 arenaWall("Parede Oeste", Vector3.new(4, 20, 220), Vector3.new(-112, 10, 0), false)
 
+-- PAREDES INVISIVEIS DA ARENA (1.0.2, ordem do Junior:
+-- ninguem cai do mapa em lugar nenhum). As paredes de
+-- madeira tem 20 de altura; empilhando em presentes e
+-- obstaculos altos perto da borda, um pulo bem dado
+-- poderia passar por cima e cair fora do piso (o chao
+-- vai de -110 a 110, topo em y = 0). Estas quatro pecas
+-- invisiveis ficam JUSTO DENTRO das visiveis, com 44 de
+-- altura: fecham a arena inteira, inclusive a saida por
+-- cima do TERRACO (o deck fica em z -100..-64, encostado
+-- na parede norte). Nada aparece na camera.
+for _, wall in ipairs({
+	part("ParedeInvisivelArenaN", Vector3.new(222, 44, 2),
+		Vector3.new(0, 22, -109.5), Color3.fromRGB(255, 255, 255)),
+	part("ParedeInvisivelArenaS", Vector3.new(222, 44, 2),
+		Vector3.new(0, 22, 109.5), Color3.fromRGB(255, 255, 255)),
+	part("ParedeInvisivelArenaO", Vector3.new(2, 44, 222),
+		Vector3.new(-109.5, 22, 0), Color3.fromRGB(255, 255, 255)),
+	part("ParedeInvisivelArenaL", Vector3.new(2, 44, 222),
+		Vector3.new(109.5, 22, 0), Color3.fromRGB(255, 255, 255)),
+}) do
+	wall.Transparency = 1
+	wall.CanTouch = false
+	wall.CanQuery = false
+	-- CanCollide continua TRUE de proposito: e a parede.
+end
+
 stringLights(Vector3.new(-108, 18.5, -109), Vector3.new(108, 18.5, -109), 26, 2.2)
 stringLights(Vector3.new(-108, 18.5, 109), Vector3.new(108, 18.5, 109), 26, 2.2)
 stringLights(Vector3.new(-109, 18.5, -108), Vector3.new(-109, 18.5, 108), 26, 2.2)
@@ -1696,6 +1722,35 @@ sign("PEGA-PEGA EXTREMO", Vector3.new(300, 13.2, 66.2),
 wreath(Vector3.new(288, 11, 66.2), 0)
 wreath(Vector3.new(312, 11, 66.2), 0)
 stringLights(Vector3.new(288, 18.8, 68), Vector3.new(312, 18.8, 68), 12, 2)
+
+-- ==========================================
+-- PAREDES INVISIVEIS DO LOBBY (1.0.2, pedido do Theo)
+-- A cerca de madeira e decorativa: baixa (topo ~6,6) e
+-- com o vao do portao ao sul. Da para pular por cima
+-- dela, passar pelo portao e CAIR para fora do piso do
+-- lobby (o chao vai de x 230..370 e z -70..70, topo em
+-- y = 0). Estas quatro pecas invisiveis fecham o
+-- perimetro inteiro na borda do piso, com 30 de altura:
+-- ninguem cai, ninguem pula para fora, e nada aparece
+-- na camera. O portao continua la como visual -- a ida
+-- para a arena sempre foi por teleporte do servidor,
+-- ninguem atravessa o portao andando.
+-- ==========================================
+for _, wall in ipairs({
+	part("ParedeInvisivelLobbyN", Vector3.new(144, 30, 2),
+		Vector3.new(300, 15, -70), Color3.fromRGB(255, 255, 255)),
+	part("ParedeInvisivelLobbyS", Vector3.new(144, 30, 2),
+		Vector3.new(300, 15, 70), Color3.fromRGB(255, 255, 255)),
+	part("ParedeInvisivelLobbyO", Vector3.new(2, 30, 144),
+		Vector3.new(230, 15, 0), Color3.fromRGB(255, 255, 255)),
+	part("ParedeInvisivelLobbyL", Vector3.new(2, 30, 144),
+		Vector3.new(370, 15, 0), Color3.fromRGB(255, 255, 255)),
+}) do
+	wall.Transparency = 1
+	wall.CanTouch = false
+	wall.CanQuery = false
+	-- CanCollide continua TRUE de proposito: e a parede.
+end
 
 -- Casinhas escuras da vila atras da cerca (so silhueta e janela).
 local function villageHouse(x, z, yaw)
@@ -6958,6 +7013,34 @@ end
 --    assassino) e um CAIDO com prompt de resgate de 3s
 --    (para resgate comum e para a Bencao do Anjo, que
 --    aqui levanta o boneco a distancia).
+-- 1.0.2 (REGRESSAO DA 1.0, causa do "jogo baguncado"):
+-- a construcao da area de teste chamava um helper
+-- "block(...)" que NUNCA FOI DEFINIDO. Como este trecho
+-- roda em nivel superior na inicializacao do script, a
+-- chamada de funcao nil ESTOURAVA O SCRIPT DO SERVIDOR
+-- neste ponto: tudo o que vem depois neste arquivo
+-- (bonecos, entrarTeste/sairTeste, roleta de premios, o
+-- handler do powerEvent com poderes/loja/skins e o LOOP
+-- PRINCIPAL DE RODADAS) nunca executava. Resultado no
+-- teste: jogador nascia no lobby (o PlayerAdded fica
+-- antes), andava e caia do mapa, mas NAO tinha contagem
+-- de 30s, NAO tinha partida e os botoes nao respondiam.
+-- O helper certo e este, com a assinatura que os usos
+-- esperam: (nome, tamanho, CFrame, cor, material, pai).
+local function block(name, size, cframe, color, material, parent)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = size
+	p.CFrame = cframe
+	p.Anchored = true
+	p.Color = color
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Parent = parent or map
+	return p
+end
+
 local testFolder = Instance.new("Folder")
 testFolder.Name = "AreaDeTeste"
 testFolder.Parent = Workspace
@@ -6975,6 +7058,29 @@ block("TesteParedeL", Vector3.new(1.5, 3, 76), CFrame.new(37.2, 1, 520),
 -- Plataforma de chegada (perto da parede sul).
 block("TesteChegada", Vector3.new(16, 0.4, 16), CFrame.new(0, 0.2, 545),
 	Color3.fromRGB(38, 60, 44), Enum.Material.Slate, testFolder)
+-- 1.0.2: PAREDES INVISIVEIS da area de teste. As paredes
+-- visiveis acima tem so 3 studs de altura (topo em ~2,5):
+-- da para pular por cima e cair no vazio. Estas quatro
+-- pecas invisiveis (24 de altura) fecham a praca inteira
+-- sem aparecer na camera nem mudar o visual.
+for _, wall in ipairs({
+	block("TesteParedeInvisivelN", Vector3.new(76, 24, 2),
+		CFrame.new(0, 12, 482.5), Color3.fromRGB(255, 255, 255),
+		Enum.Material.SmoothPlastic, testFolder),
+	block("TesteParedeInvisivelS", Vector3.new(76, 24, 2),
+		CFrame.new(0, 12, 557.5), Color3.fromRGB(255, 255, 255),
+		Enum.Material.SmoothPlastic, testFolder),
+	block("TesteParedeInvisivelO", Vector3.new(2, 24, 76),
+		CFrame.new(-37.5, 12, 520), Color3.fromRGB(255, 255, 255),
+		Enum.Material.SmoothPlastic, testFolder),
+	block("TesteParedeInvisivelL", Vector3.new(2, 24, 76),
+		CFrame.new(37.5, 12, 520), Color3.fromRGB(255, 255, 255),
+		Enum.Material.SmoothPlastic, testFolder),
+}) do
+	wall.Transparency = 1
+	wall.CanTouch = false
+	wall.CanQuery = false
+end
 -- Letreiro da area.
 do
 	local post = block("TesteLetreiroPoste", Vector3.new(0.5, 6, 0.5),
@@ -7189,6 +7295,29 @@ local TEST_MONSTER_SKINS = {
 	VerdeNatalino = true, OgroSombrio = true, HackerX1 = true,
 }
 
+-- 1.0.2 (REGRESSAO DA 1.0): entrarTeste/sairTeste
+-- chamavam "resetCharacterVisual(player)", que NUNCA FOI
+-- DEFINIDA -- entrar ou sair do teste estourava erro, o
+-- jogador ficava preso com EmTeste = true e, no inicio
+-- da rodada, o loop chamava sairTeste e MORRIA no mesmo
+-- erro (sem contagem, sem partida). A funcao e esta:
+-- limpa o visual atual e reaplica o visual certo para o
+-- momento -- a skin de monstro do teste, se o jogador
+-- esta testando um assassino; senao, a skin de
+-- sobrevivente equipada (o visual normal do lobby, o
+-- mesmo caminho do resetPlayer).
+local function resetCharacterVisual(player)
+	restoreBody(player)
+	removeBackpack(player)
+	removeInclusionSkin(player)
+	if player:GetAttribute("EmTeste") == true
+		and player:GetAttribute("TesteTipo") == "Monstro" then
+		applyMonsterSkin(player)
+	else
+		attachSurvivorSkin(player)
+	end
+end
+
 local function sairTeste(player, silencioso)
 	if player:GetAttribute("EmTeste") ~= true then return end
 	player:SetAttribute("EmTeste", false)
@@ -7201,7 +7330,10 @@ local function sairTeste(player, silencioso)
 	player:SetAttribute("TesteTipo", "")
 	dataDirty[player] = true
 	resetCharacterVisual(player)
-	teleport(player, LOBBY_SPAWN_POSITION)
+	-- 1.0.2: era "LOBBY_SPAWN_POSITION", constante que
+	-- nao existe (nil dentro do teleport = erro). O spawn
+	-- do lobby e a constante lobbyPosition.
+	teleport(player, lobbyPosition)
 	if not silencioso then
 		showStatus(player, "Teste encerrado: sua skin voltou ao normal.")
 	end
@@ -7888,6 +8020,53 @@ powerEvent.OnServerEvent:Connect(function(player, powerName, extra)
 		-- (monstro da rodada, recarga de 1,2s, alcance e
 		-- cone de frente) acontece em monsterAttack.
 		monsterAttack(player)
+	end
+end)
+
+-- ==========================================
+-- REDE DE SEGURANCA CONTRA QUEDA (1.0.2, ordem do
+-- Junior: ninguem cai do mapa em lugar nenhum)
+-- As paredes invisiveis fecham lobby, arena e area de
+-- teste; esta rede e o ULTIMO recurso: se por qualquer
+-- brecha (fisica, empurrao, bug de colisao) alguem cair
+-- abaixo de y = -25 -- todos os pisos jogaveis tem topo
+-- em y = 0, nada legitimo existe la embaixo -- o jogador
+-- e DEVOLVIDO a um spawn valido, sem morrer e sem
+-- travar a rodada:
+-- * participante de rodada -> o monstro volta ao meio
+--   do terraco (MONSTER_SPAWN); o fugitivo, a um spawn
+--   da arena. Quem esta CAIDO nao e movido (a contagem
+--   do resgate manda nele; caido nao cai).
+-- * quem esta na area de teste -> a plataforma de
+--   chegada do teste.
+-- * qualquer outro caso -> o lobby.
+-- O teleport ja zera a velocidade, entao nao ha loop de
+-- queda. A checagem roda a cada 0,5s e e so leitura de
+-- posicao: custo desprezivel.
+-- ==========================================
+task.spawn(function()
+	while true do
+		task.wait(0.5)
+		for _, player in ipairs(Players:GetPlayers()) do
+			local character = player.Character
+			local root = character
+				and character:FindFirstChild("HumanoidRootPart")
+			if root and root.Position.Y < -25 then
+				if roundActive and participants[player]
+					and states[player] ~= "CAIDO"
+					and states[player] ~= "ELIMINADO" then
+					if roles[player] == "MONSTRO" then
+						teleport(player, MONSTER_SPAWN)
+					else
+						teleport(player, arenaPositions[5])
+					end
+				elseif player:GetAttribute("EmTeste") == true then
+					teleport(player, Vector3.new(0, 4, 545))
+				else
+					teleport(player, lobbyPosition)
+				end
+			end
+		end
 	end
 end)
 

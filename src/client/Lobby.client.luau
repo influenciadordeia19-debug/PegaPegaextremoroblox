@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - LOBBY (cliente)
--- VERSAO 1.0.1
+-- VERSAO 1.0.2
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Este arquivo cuida destas coisas do lobby/partida:
@@ -1214,6 +1214,15 @@ local invFrames = {}
 local invOrder = 0
 local invHeight = 0
 
+-- 1.0.2 (bug da 1.0): declaracao antecipada. O botao de
+-- acao das linhas do inventario agenda
+-- "task.delay(0,3, buildInventory)" ANTES da definicao
+-- da funcao neste arquivo; sem esta declaracao, a
+-- referencia resolvia para um global nil e o clique
+-- estourava erro (o inventario nao atualizava depois
+-- de equipar/comprar por ele).
+local buildInventory
+
 local function invAddSection(text)
 	invOrder += 1
 	invHeight += 32
@@ -1313,7 +1322,7 @@ local function invAddRow(nome, detalhe, botaoTexto, acao, previewId)
 	table.insert(invFrames, frame)
 end
 
-local function buildInventory()
+buildInventory = function()
 	for _, frame in ipairs(invFrames) do
 		frame:Destroy()
 	end
