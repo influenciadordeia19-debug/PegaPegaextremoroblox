@@ -1,8 +1,16 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - ROLETA DE PREMIOS (cliente)
--- VERSAO 1.0.9
+-- VERSAO 1.0.12
 -- StarterPlayerScripts (src/client)
 -- ==========================================
+-- 1.0.12 (reteste da familia no celular): o painel
+-- ficou MENOR e a escala agora desconta a barra
+-- superior do Roblox -- titulo, roda, chances,
+-- resultado e botoes (GIRAR e o novo RECOLHER)
+-- cabem juntos em qualquer celular, sem corte. Os
+-- rotulos dos segmentos ganharam largura pela
+-- largura do proprio arco (nome e % sem colar no
+-- vizinho). A tabela de premios NAO mudou.
 -- A ROLETA DE PREMIOS do LOBBY (nao confundir com a
 -- ROLETA DO ASSASSINO, que e da partida): o jogador
 -- gira DE GRACA 1 vez a cada 1 HORA e ganha moedas --
@@ -119,9 +127,11 @@ end
 -- ==========================================
 -- PAINEL DA ROLETA
 -- ==========================================
+local PANEL_W, PANEL_H = 420, 500 -- 1.0.12: painel compacto (era 440x540)
+
 local panel = Instance.new("Frame")
 panel.Name = "PainelRoletaPremios"
-panel.Size = UDim2.fromOffset(440, 540)
+panel.Size = UDim2.fromOffset(PANEL_W, PANEL_H)
 panel.AnchorPoint = Vector2.new(0.5, 0.5)
 panel.Position = UDim2.fromScale(0.5, 0.5)
 panel.BackgroundColor3 = Color3.fromRGB(18, 16, 26)
@@ -147,13 +157,24 @@ panelGradient.Color = ColorSequence.new({
 })
 panelGradient.Parent = panel
 
--- 1.0.4: o painel mede 440x540, maior que a tela de um
+-- 1.0.4: o painel media 440x540, maior que a tela de um
 -- celular deitado (~360px de altura logica): no teste
 -- real ele nascia CORTADO em cima e embaixo. Um UIScale
 -- encolhe o painel INTEIRO (roda, textos e botoes
 -- juntos, sem mexer no layout interno) ate caber na
--- tela com folga de 16px, e acompanha a tela se ela
--- mudar (rotacao, outro aparelho).
+-- tela com folga, e acompanha a tela se ela mudar
+-- (rotacao, outro aparelho) -- o mesmo padrao dos
+-- paineis da LOJA (1.0.4, Lobby.client).
+-- 1.0.12: a familia voltou a ver o painel gigante no
+-- celular, com o fim do painel (resultado e botao)
+-- FORA da tela. Alem de o painel ter encolhido para
+-- 420x500, a conta da altura agora DESCONTA 64px: a
+-- ViewportSize conta a tela inteira, mas a ScreenGui
+-- comeca ABAIXO da barra superior do Roblox (menu,
+-- chat, mochila) -- era esse pedaco que empurrava o
+-- fim do painel para fora. Sobra folga de verdade:
+-- titulo, roda, chances, resultado e botao, tudo
+-- visivel ao mesmo tempo, sem rolagem.
 local panelScale = Instance.new("UIScale")
 panelScale.Parent = panel
 local function ajustarPainel()
@@ -161,7 +182,7 @@ local function ajustarPainel()
 	if not camera then return end
 	local vp = camera.ViewportSize
 	panelScale.Scale = math.min(1,
-		(vp.X - 16) / 440, (vp.Y - 16) / 540)
+		(vp.X - 24) / PANEL_W, (vp.Y - 64) / PANEL_H)
 end
 local function ligarAjustePainel()
 	local camera = Workspace.CurrentCamera
@@ -191,26 +212,26 @@ local function setFundoHUD(visivel)
 end
 
 local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, -70, 0, 36)
-title.Position = UDim2.fromOffset(16, 10)
+title.Size = UDim2.new(1, -70, 0, 32)
+title.Position = UDim2.fromOffset(16, 8)
 title.BackgroundTransparency = 1
 title.Text = "🎡 ROLETA DE PRÊMIOS"
 title.TextColor3 = GOLD
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.Font = Enum.Font.GothamBlack
-title.TextSize = 21
+title.TextSize = 20
 title.ZIndex = 11
 title.Parent = panel
 
 local subtitle = Instance.new("TextLabel")
-subtitle.Size = UDim2.new(1, -32, 0, 22)
-subtitle.Position = UDim2.fromOffset(16, 46)
+subtitle.Size = UDim2.new(1, -32, 0, 20)
+subtitle.Position = UDim2.fromOffset(16, 42)
 subtitle.BackgroundTransparency = 1
 subtitle.Text = "1 giro GRÁTIS a cada 1 hora. Boa sorte!"
 subtitle.TextColor3 = Color3.fromRGB(190, 195, 210)
 subtitle.TextXAlignment = Enum.TextXAlignment.Left
 subtitle.Font = Enum.Font.GothamBold
-subtitle.TextSize = 13
+subtitle.TextSize = 12
 subtitle.ZIndex = 11
 subtitle.Parent = panel
 
@@ -231,9 +252,9 @@ closeCorner.Parent = closeButton
 -- A roda: aro + grupo que gira (placas) + miolo + ponteiro.
 local wheel = Instance.new("Frame")
 wheel.Name = "Roda"
-wheel.Size = UDim2.fromOffset(300, 300)
+wheel.Size = UDim2.fromOffset(280, 280)
 wheel.AnchorPoint = Vector2.new(0.5, 0)
-wheel.Position = UDim2.new(0.5, 0, 0, 74)
+wheel.Position = UDim2.new(0.5, 0, 0, 64)
 wheel.BackgroundTransparency = 1
 wheel.BorderSizePixel = 0
 wheel.ZIndex = 11
@@ -243,7 +264,7 @@ local rim = Instance.new("Frame")
 rim.Name = "Aro"
 rim.AnchorPoint = Vector2.new(0.5, 0.5)
 rim.Position = UDim2.fromScale(0.5, 0.5)
-rim.Size = UDim2.fromOffset(296, 296)
+rim.Size = UDim2.fromOffset(276, 276)
 rim.BackgroundColor3 = Color3.fromRGB(46, 34, 22)
 rim.BorderSizePixel = 0
 rim.ZIndex = 11
@@ -270,7 +291,7 @@ local hub = Instance.new("Frame")
 hub.Name = "Miolo"
 hub.AnchorPoint = Vector2.new(0.5, 0.5)
 hub.Position = UDim2.fromScale(0.5, 0.5)
-hub.Size = UDim2.fromOffset(64, 64)
+hub.Size = UDim2.fromOffset(60, 60)
 hub.BackgroundColor3 = Color3.fromRGB(30, 26, 38)
 hub.BorderSizePixel = 0
 hub.ZIndex = 14
@@ -358,8 +379,8 @@ end
 
 local chancesLabel = Instance.new("TextLabel")
 chancesLabel.Name = "Chances"
-chancesLabel.Size = UDim2.new(1, -32, 0, 66)
-chancesLabel.Position = UDim2.fromOffset(16, 384)
+chancesLabel.Size = UDim2.new(1, -32, 0, 60)
+chancesLabel.Position = UDim2.fromOffset(16, 352)
 chancesLabel.BackgroundTransparency = 1
 chancesLabel.Text = ""
 chancesLabel.TextColor3 = Color3.fromRGB(200, 205, 220)
@@ -367,26 +388,27 @@ chancesLabel.TextXAlignment = Enum.TextXAlignment.Left
 chancesLabel.TextYAlignment = Enum.TextYAlignment.Top
 chancesLabel.Font = Enum.Font.GothamBold
 chancesLabel.TextSize = 12
+chancesLabel.LineHeight = 1.15 -- 1.0.12: respiro entre as linhas
 chancesLabel.ZIndex = 11
 chancesLabel.Parent = panel
 
 local resultLabel = Instance.new("TextLabel")
 resultLabel.Name = "Resultado"
-resultLabel.Size = UDim2.new(1, -32, 0, 30)
-resultLabel.Position = UDim2.fromOffset(16, 452)
+resultLabel.Size = UDim2.new(1, -32, 0, 28)
+resultLabel.Position = UDim2.fromOffset(16, 416)
 resultLabel.BackgroundTransparency = 1
 resultLabel.Text = ""
 resultLabel.TextColor3 = GOLD
 resultLabel.Font = Enum.Font.GothamBlack
-resultLabel.TextSize = 17
+resultLabel.TextSize = 16
 resultLabel.ZIndex = 11
 resultLabel.Parent = panel
 
 local spinButton = Instance.new("TextButton")
 spinButton.Name = "Girar"
-spinButton.Size = UDim2.fromOffset(220, 44)
+spinButton.Size = UDim2.fromOffset(210, 42)
 spinButton.AnchorPoint = Vector2.new(0.5, 0)
-spinButton.Position = UDim2.new(0.5, 0, 0, 486)
+spinButton.Position = UDim2.new(0.5, 0, 0, 448)
 spinButton.BackgroundColor3 = Color3.fromRGB(146, 112, 44)
 spinButton.Text = "GIRAR GRÁTIS"
 spinButton.TextColor3 = Color3.fromRGB(255, 246, 220)
@@ -397,6 +419,36 @@ spinButton.Parent = panel
 local spinCorner = Instance.new("UICorner")
 spinCorner.CornerRadius = UDim.new(0, 10)
 spinCorner.Parent = spinButton
+
+-- 1.0.12: o botao RECOLHER que a familia procurou no
+-- print ("ganhei 400 moedas e nao vi o botao de
+-- recolher"). O premio ja cai na conta no mesmo
+-- instante em que o servidor sorteia (nada fica
+-- "preso" esperando clique); o RECOLHER e o gesto de
+-- comemorar e fechar: ele aparece NO LUGAR do GIRAR
+-- quando a roda para, sempre dentro do painel, e um
+-- toque fecha a roleta com o premio ja no bolso.
+local collectButton = Instance.new("TextButton")
+collectButton.Name = "Recolher"
+collectButton.Size = UDim2.fromOffset(210, 42)
+collectButton.AnchorPoint = Vector2.new(0.5, 0)
+collectButton.Position = UDim2.new(0.5, 0, 0, 448)
+collectButton.BackgroundColor3 = Color3.fromRGB(46, 150, 74)
+collectButton.Text = "RECOLHER 🎉"
+collectButton.TextColor3 = Color3.fromRGB(240, 255, 244)
+collectButton.Font = Enum.Font.GothamBlack
+collectButton.TextSize = 17
+collectButton.ZIndex = 11
+collectButton.Visible = false
+collectButton.Parent = panel
+local collectCorner = Instance.new("UICorner")
+collectCorner.CornerRadius = UDim.new(0, 10)
+collectCorner.Parent = collectButton
+
+-- Estado: ha um resultado na tela esperando o
+-- RECOLHER. Enquanto ele dura, o GIRAR fica escondido
+-- (o reloginho da espera continua no selo do lobby).
+local aguardandoRecolher = false
 
 -- ==========================================
 -- MONTAGEM DA RODA
@@ -480,15 +532,27 @@ local function montarRoda(segmentos)
 		end
 		-- O rotulo radial do premio (so se o arco cabe
 		-- uma letra legivel; ver a nota da secao).
+		-- 1.0.12: a LARGURA do rotulo agora sai da
+		-- largura do PROPRIO arco no raio dele (antes
+		-- era 110px fixos para todos: nos arcos medios
+		-- a caixa de um invadia a do vizinho e os
+		-- textos liam COLADOS, a queixa da familia).
+		-- Caixa ~95% do arco = o texto de um segmento
+		-- nunca encosta no do lado; e o raio subiu um
+		-- pouco (0,315 -> 0,35), onde o arco e mais
+		-- largo e a letra respira melhor.
 		if varredura >= 12 then
 			local rad = math.rad(centro)
 			local label = Instance.new("TextLabel")
 			label.Name = "Rotulo" .. i
 			label.AnchorPoint = Vector2.new(0.5, 0.5)
 			label.Position = UDim2.fromScale(
-				0.5 + 0.315 * math.cos(rad),
-				0.5 + 0.315 * math.sin(rad))
-			label.Size = UDim2.fromOffset(110, 38)
+				0.5 + 0.35 * math.cos(rad),
+				0.5 + 0.35 * math.sin(rad))
+			local arcoPx = 2 * math.pi * (0.35 * 280)
+				* (varredura / 360)
+			label.Size = UDim2.fromOffset(
+				math.clamp(arcoPx * 0.95, 46, 122), 42)
 			local rotuloRot = centro % 360
 			if rotuloRot > 90 and rotuloRot < 270 then
 				rotuloRot += 180 -- nunca de cabeca para baixo
@@ -504,6 +568,7 @@ local function montarRoda(segmentos)
 			label.TextStrokeColor3 = Color3.fromRGB(10, 8, 12)
 			label.TextStrokeTransparency = 0.35
 			label.Font = Enum.Font.GothamBlack
+			label.LineHeight = 1.15 -- respiro nome x %
 			label.TextScaled = true
 			label.TextTruncate = Enum.TextTruncate.AtEnd
 			label.TextXAlignment = Enum.TextXAlignment.Center
@@ -512,7 +577,7 @@ local function montarRoda(segmentos)
 			segmentosRotulos[i] = label
 			local size = Instance.new("UITextSizeConstraint")
 			size.MinTextSize = 9
-			size.MaxTextSize = 13
+			size.MaxTextSize = 14
 			size.Parent = label
 		end
 		angulo += varredura
@@ -533,6 +598,11 @@ local function montarRoda(segmentos)
 end
 
 local function atualizarBotaoGirar()
+	-- 1.0.12: com um resultado esperando na tela, quem
+	-- manda no rodape do painel e o RECOLHER; o GIRAR
+	-- volta quando o jogador recolhe (ou reabre).
+	spinButton.Visible = not aguardandoRecolher
+	collectButton.Visible = aguardandoRecolher
 	local falta = segundosRestantes()
 	if girando then
 		spinButton.Text = "GIRANDO..."
@@ -576,7 +646,12 @@ aoClicar(openButton, function()
 	somLocal("AbrirLoja")
 	panel.Visible = true
 	setFundoHUD(false)
-	resultLabel.Text = ""
+	-- 1.0.12: se ha um premio esperando o RECOLHER
+	-- (fechou no X sem recolher), o resultado fica.
+	if not aguardandoRecolher then
+		resultLabel.Text = ""
+	end
+	atualizarBotaoGirar()
 	prizeEvent:FireServer("Dados")
 end)
 aoClicar(closeButton, function()
@@ -588,6 +663,17 @@ aoClicar(spinButton, function()
 	if girando or segundosRestantes() > 0 then return end
 	somLocal("Clique")
 	prizeEvent:FireServer("Girar")
+end)
+-- 1.0.12: RECOLHER = comemorar e fechar. O premio ja
+-- esta na conta (o servidor credita no sorteio); o
+-- clique so encerra a comemoracao e devolve o GIRAR
+-- (que ai mostra a espera do proximo giro gratis).
+aoClicar(collectButton, function()
+	somLocal("Clique")
+	aguardandoRecolher = false
+	panel.Visible = false
+	setFundoHUD(true)
+	atualizarBotaoGirar()
 end)
 
 prizeEvent.OnClientEvent:Connect(function(comando, segmentos, extra1, extra2)
@@ -624,6 +710,9 @@ prizeEvent.OnClientEvent:Connect(function(comando, segmentos, extra1, extra2)
 		tween.Completed:Wait()
 		somLocal("RoletaParou")
 		girando = false
+		-- 1.0.12: a roda parou = entra o RECOLHER no
+		-- lugar do GIRAR, com o resultado na tela.
+		aguardandoRecolher = true
 		resultLabel.Text = resultado or ""
 		local ehHacker = segmentosAtuais[winnerIndex]
 			and segmentosAtuais[winnerIndex].Nome == "HACKER X1"

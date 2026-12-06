@@ -1,7 +1,7 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO
 -- EXTREMO GAME BR SP
--- VERSAO 1.0.11
+-- VERSAO 1.2.0
 -- ServerScriptService
 -- ==========================================
 -- O que mudou na 0.3:
@@ -4517,6 +4517,44 @@ local function attachSurvivorSkin(player)
 			weldTo(earring, head, CFrame.new(
 				head.Size.X / 2 + 0.08, -0.25, 0)
 				* CFrame.Angles(0, 0, math.rad(90)))
+			-- 1.2.0 (auditoria personagens): a BARBA do
+			-- poster -- a previa da loja (1.1.0) tinha e o
+			-- modelo em jogo nao; entrou para os dois
+			-- baterem.
+			local beard = skinPart(folder, "BarbaPirata",
+				Vector3.new(1.05, 0.6, 0.22),
+				Color3.fromRGB(40, 32, 26))
+			beard.Material = Enum.Material.Fabric
+			weldTo(beard, head, CFrame.new(0, -head.Size.Y / 2 + 0.18,
+				-(head.Size.Z / 2 + 0.1)))
+		end
+		-- 1.2.0 (auditoria personagens): o GANCHO de
+		-- metal no lugar da mao ESQUERDA -- a assinatura
+		-- do Pirata. A previa da loja tinha (1.1.0) e o
+		-- modelo em jogo NAO tinha gancho nenhum: quem
+		-- comprava pelo card recebia um pirata sem a
+		-- peca mais famosa dele. Copo + haste + ponta
+		-- curvada, tudo Metal, espelhando a previa.
+		local hookHand = character:FindFirstChild("LeftHand")
+			or character:FindFirstChild("Left Arm")
+			or character:FindFirstChild("LeftLowerArm")
+		if hookHand then
+			local hookBase = skinPart(folder, "GanchoPirataBase",
+				Vector3.new(0.56, 0.3, 0.56),
+				Color3.fromRGB(90, 92, 98))
+			hookBase.Material = Enum.Material.Metal
+			weldTo(hookBase, hookHand, CFrame.new(0, -0.1, 0))
+			local hookStem = skinPart(folder, "GanchoPirata",
+				Vector3.new(0.12, 0.5, 0.12),
+				Color3.fromRGB(170, 174, 180))
+			hookStem.Material = Enum.Material.Metal
+			weldTo(hookStem, hookHand, CFrame.new(0, -0.45, 0))
+			local hookTip = skinPart(folder, "GanchoPirataPonta",
+				Vector3.new(0.12, 0.34, 0.12),
+				Color3.fromRGB(170, 174, 180))
+			hookTip.Material = Enum.Material.Metal
+			weldTo(hookTip, hookHand, CFrame.new(0.14, -0.72, 0)
+				* CFrame.Angles(0, 0, math.rad(40)))
 		end
 	elseif skinId == "Astronauta" then
 		-- Capacete: bolha de vidro sobre a cabeca + anel
@@ -4650,6 +4688,33 @@ local function attachSurvivorSkin(player)
 			Vector3.new(1.85, 0.22, 0.13), Color3.fromRGB(255, 196, 64))
 		capeTrim.Material = Enum.Material.Neon
 		weldTo(capeTrim, torso, CFrame.new(0, -1.55, backZ + 0.14))
+		-- 1.2.0 (auditoria personagens): a ESPADA do
+		-- Guardiao na mao DIREITA -- o personagem e
+		-- ESCUDO + ESPADA (a previa da loja mostra os
+		-- dois desde a 1.1.0), mas o modelo em jogo so
+		-- tinha o escudo: a espada nunca foi montada
+		-- aqui. Mesmo desenho da espada do Anjo, na
+		-- paleta branca/dourada dele. So visual:
+		-- sobrevivente nao ataca com ela.
+		local handG = character:FindFirstChild("RightHand")
+			or character:FindFirstChild("Right Arm")
+			or character:FindFirstChild("RightLowerArm")
+		if handG then
+			local gripG = skinPart(folder, "EspadaGuardiaoCabo",
+				Vector3.new(0.14, 0.8, 0.14), Color3.fromRGB(52, 44, 34))
+			weldTo(gripG, handG, CFrame.new(0, 0.2, -0.2)
+				* CFrame.Angles(math.rad(70), 0, 0))
+			local guardG = skinPart(folder, "EspadaGuardiaoGuarda",
+				Vector3.new(0.7, 0.12, 0.12), Color3.fromRGB(255, 196, 64))
+			guardG.Material = Enum.Material.Metal
+			weldTo(guardG, handG, CFrame.new(0, 0.62, -0.5)
+				* CFrame.Angles(math.rad(70), 0, 0))
+			local bladeG = skinPart(folder, "EspadaGuardiaoLamina",
+				Vector3.new(0.09, 1.9, 0.26), Color3.fromRGB(228, 230, 235))
+			bladeG.Material = Enum.Material.Metal
+			weldTo(bladeG, handG, CFrame.new(0, 1.6, -0.95)
+				* CFrame.Angles(math.rad(70), 0, 0))
+		end
 	end
 end
 
@@ -8432,35 +8497,13 @@ do
 	ceiling.CanCollide = true
 	ceiling.CanQuery = false
 end
-local function dummyLabel(dummy, text, color)
-	local headD = dummy:FindFirstChild("Head")
-		or dummy:FindFirstChild("Torso")
-	if not headD then return end
-	local gui = Instance.new("BillboardGui")
-	gui.Name = "NomeBoneco"
-	gui.Size = UDim2.new(0, 170, 0, 46)
-	gui.StudsOffset = Vector3.new(0, 3.1, 0)
-	gui.AlwaysOnTop = true
-	gui.Parent = headD
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.Text = text
-	label.TextColor3 = color
-	label.TextStrokeTransparency = 0.35
-	label.Font = Enum.Font.Creepster
-	label.TextScaled = true
-	label.Parent = gui
-end
--- 1.0.9 (item 5b, pedido do Theo): placas SIMPLES e
--- diretas nos bonecos -- um para SALVAR (o caido, que
--- ja nasce deitado com o prompt de resgate de 3s) e
--- um para ATACAR (o fugitivo, alvo do golpe do
--- monstro); o de monstro segue "MONSTRO" (alvo da
--- rasteira e dos especiais de empurrao).
-dummyLabel(dummyMonster, "MONSTRO", Color3.fromRGB(255, 120, 120))
-dummyLabel(dummyFugitive, "ATAQUE", Color3.fromRGB(140, 255, 170))
-dummyLabel(dummyFallen, "SALVE ELE", Color3.fromRGB(120, 220, 255))
+-- 1.2.0 (item 1, pedido repetido do dono): os LETREIROS
+-- sobre os bonecos ("MONSTRO", "ATAQUE", "SALVE ELE",
+-- criados na 1.0.9) SAIRAM -- a funcao dummyLabel e as
+-- tres chamadas foram removidas. Os bonecos continuam
+-- os mesmos (caido com prompt de resgate de 3s,
+-- fugitivo atacavel, monstro alvo dos especiais), so
+-- sem placa nenhuma sobre a cabeca.
 
 local TEST_MONSTER_SKINS = {
 	MascaradoDoLago = true, EspantalhoDaColheita = true,

@@ -1,8 +1,18 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - ROLETA DO ASSASSINO (cliente)
--- VERSAO 1.0.9
+-- VERSAO 1.0.12
 -- StarterPlayerScripts (src/client)
 -- ==========================================
+-- 1.0.12 (reteste da familia no celular): os nomes
+-- dos jogadores ficavam COLADOS uns nos outros --
+-- o nome era filho da placa, comecava colado no
+-- miolo e vazava para o segmento vizinho. Agora o
+-- nome e um rotulo SOLTO no grupo giratorio (o
+-- mesmo desenho da roleta de premios): centrado na
+-- linha do proprio segmento, na metade de fora da
+-- placa, com a largura calculada pelo espaco ate o
+-- vizinho e truncamento elegante para nome longo.
+-- Sorteio, parada, faca e anuncio NAO mudaram.
 -- Quando o lobby acaba, o SERVIDOR sorteia o assassino
 -- e manda para cada participante: a lista de nomes (na
 -- ordem dos segmentos), o INDICE do sorteado e o tempo
@@ -28,7 +38,8 @@
 -- claro, miolo metalico e ponteiro dourado. Os nomes
 -- entram EM ORDEM nos segmentos (a ordem que o
 -- servidor mandou, um nome por segmento, sem
--- embaralhar), inteiros e legiveis em cada placa.
+-- embaralhar), centrados e legiveis em cada segmento
+-- (desde a 1.0.12, como rotulos soltos no grupo).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -325,9 +336,10 @@ announceNameSize.Parent = announceName
 
 local spinning = false
 
--- Monta um segmento (placa radial com o nome). A placa
+-- Monta um segmento (a placa radial colorida). A placa
 -- nasce no centro da roda e aponta para o seu angulo;
 -- quando o grupo gira, ela gira junto ao redor do miolo.
+-- O NOME nao mora mais aqui: ver makeNameLabel (1.0.12).
 local function makeSegment(index, name, angle, plateHeight)
 	local plate = Instance.new("Frame")
 	plate.Name = "Segmento" .. index
@@ -355,11 +367,50 @@ local function makeSegment(index, name, angle, plateHeight)
 	plateStroke.Transparency = 0.35
 	plateStroke.Thickness = 1.5
 	plateStroke.Parent = plate
+	return plate
+end
 
+-- O NOME do jogador (1.0.12): rotulo SOLTO no grupo
+-- que gira -- NAO e mais filho da placa. Ate a 1.0.9
+-- o nome era filho da placa: comecava a 20% do
+-- centro (colado no miolo, que cobria o comeco dos
+-- nomes) e a caixa dele seguia a placa reta, entao
+-- em roda cheia os nomes se encostavam e liam como
+-- uma coisa so ("chapolin boladao e o mini theo ta
+-- muito junto", no relato da familia). Agora:
+-- * o rotulo senta CENTRADO na linha central do
+--   proprio segmento (o mesmo angulo da placa), no
+--   raio 0,31 do diametro -- longe do miolo (raio
+--   0,10) e dentro do comprimento da placa (0,47);
+-- * a LARGURA dele e ~92% do arco ate o vizinho
+--   naquele raio: com 2 jogadores a caixa e larga e
+--   os nomes ficam em lados opostos; com 8, cada
+--   nome tem o seu espaco contado e NUNCA encosta
+--   no do lado;
+-- * nome comprido demais ENCOLHE (TextScaled) e, no
+--   limite, trunca com "..." (TextTruncate) -- nunca
+--   vaza para o segmento vizinho;
+-- * nos segmentos da metade esquerda (90 a 270
+--   graus), o rotulo ganha +180 graus: nome nunca
+--   fica de cabeca para baixo (o mesmo truque da
+--   roleta de premios).
+local function makeNameLabel(index, name, angle, segmentAngle)
+	local rad = math.rad(angle)
+	local raio = 0.31
+	local arco = 2 * math.pi * raio * (segmentAngle / 360)
 	local label = Instance.new("TextLabel")
-	label.AnchorPoint = Vector2.new(0, 0.5)
-	label.Position = UDim2.fromScale(0.2, 0.5)
-	label.Size = UDim2.fromScale(0.78, 0.9)
+	label.Name = "Nome" .. index
+	label.AnchorPoint = Vector2.new(0.5, 0.5)
+	label.Position = UDim2.fromScale(
+		0.5 + raio * math.cos(rad),
+		0.5 + raio * math.sin(rad))
+	label.Size = UDim2.fromScale(
+		math.clamp(arco * 0.92, 0.15, 0.36), 0.13)
+	local rotuloRot = angle % 360
+	if rotuloRot > 90 and rotuloRot < 270 then
+		rotuloRot += 180 -- nunca de cabeca para baixo
+	end
+	label.Rotation = rotuloRot
 	label.BackgroundTransparency = 1
 	label.Text = name
 	label.TextColor3 = BONE
@@ -369,13 +420,13 @@ local function makeSegment(index, name, angle, plateHeight)
 	label.Font = Enum.Font.GothamBlack
 	label.TextScaled = true
 	label.TextTruncate = Enum.TextTruncate.AtEnd
-	label.TextXAlignment = Enum.TextXAlignment.Left
-	label.Parent = plate
+	label.TextXAlignment = Enum.TextXAlignment.Center
+	label.Parent = spinGroup
 	local labelSize = Instance.new("UITextSizeConstraint")
 	labelSize.MinTextSize = 10
 	labelSize.MaxTextSize = 18 -- 1.0.9: nome um tico maior
 	labelSize.Parent = label
-	return plate
+	return label
 end
 
 local function spin(names, winnerIndex, spinTime)
@@ -413,6 +464,9 @@ local function spin(names, winnerIndex, spinTime)
 	local plates = {}
 	for i, name in ipairs(displayNames) do
 		plates[i] = makeSegment(i, name, (i - 1) * segmentAngle, plateHeight)
+		-- 1.0.12: o nome vai SOLTO no grupo, centrado
+		-- na linha do proprio segmento (ver makeNameLabel).
+		makeNameLabel(i, name, (i - 1) * segmentAngle, segmentAngle)
 	end
 
 	spinGroup.Rotation = 0

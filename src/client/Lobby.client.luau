@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - LOBBY (cliente)
--- VERSAO 1.1.0
+-- VERSAO 1.2.0
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Este arquivo cuida destas coisas do lobby/partida:
@@ -53,6 +53,15 @@ local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
 local powerEvent = ReplicatedStorage:WaitForChild("PoderesEvento")
+
+-- 1.2.0 (item 4): ARTE OFICIAL dos cartoes da loja --
+-- a tabela compartilhada (src/shared/ArteOficial) liga
+-- cada personagem/mochila ao ID da imagem oficial dele
+-- (o poster), quando o dono subir as imagens no painel
+-- do Roblox e preencher os numeros la. Enquanto estiver
+-- vazio, criarPrevia usa a previa 3D de sempre.
+local ARTE_OFICIAL = require(ReplicatedStorage:WaitForChild("Shared")
+	:WaitForChild("ArteOficial"))
 local playerGui = player:WaitForChild("PlayerGui")
 
 local gui = Instance.new("ScreenGui")
@@ -1986,8 +1995,29 @@ local function montarBoneco(viewport, id, deCostas)
 	return torso
 end
 
--- Cria o ViewportFrame de previa dentro de um card.
+-- Cria a previa dentro de um card (LOJA, INVENTARIO e
+-- a faixa SEUS PERSONAGENS usam esta mesma funcao).
+-- 1.2.0 (item 4): se a tabela ARTE_OFICIAL tiver o ID
+-- da imagem oficial deste item (poster subido pelo dono
+-- no painel do Roblox), o cartao mostra a IMAGEM --
+-- um ImageLabel do mesmo tamanho/posicao, com o mesmo
+-- fundo e os cantos arredondados. Sem ID preenchido,
+-- cai para a previa 3D de pecinhas de sempre.
 local function criarPrevia(parent, id, deCostas, tamanho, posicao)
+	local arteId = ARTE_OFICIAL[id]
+	if type(arteId) == "number" and arteId > 0 then
+		local imagem = Instance.new("ImageLabel")
+		imagem.Name = "Previa"
+		imagem.Size = tamanho
+		imagem.Position = posicao
+		imagem.BackgroundColor3 = Color3.fromRGB(56, 52, 78)
+		imagem.BorderSizePixel = 0
+		imagem.Image = "rbxassetid://" .. arteId
+		imagem.ScaleType = Enum.ScaleType.Fit
+		imagem.Parent = parent
+		rounded(imagem, 8)
+		return imagem
+	end
 	local viewport = Instance.new("ViewportFrame")
 	viewport.Name = "Previa"
 	viewport.Size = tamanho
@@ -3058,6 +3088,24 @@ UserInputService.TouchTap:Connect(function(touchPositions, gameProcessedEvent)
 	if posicao then
 		arremessarBola(posicao)
 	end
+end)
+
+-- 1.2.0 (item 2, auditoria da bola de neve): SEGUNDO
+-- caminho de toque, independente do TouchTap -- o
+-- TouchTapInWorld dispara quando o toque cai numa
+-- superficie do MUNDO (ele ja nasce sabendo que nao
+-- foi interface: o segundo retorno e "processado por
+-- UI"). Nos testes da familia o ciclo pegar/segurar/
+-- mirar/jogar "nao completava" no celular; com dois
+-- caminhos de toque, um cobre os casos que o outro
+-- perde (arrastar minimo de camera, toque que o
+-- controle padrao marca como processado). Disparo em
+-- dobro e inofensivo: o servidor consome a bola no
+-- primeiro arremesso (ComBola volta a false) e ignora
+-- o segundo, e a recarga de 1s segura o resto.
+UserInputService.TouchTapInWorld:Connect(function(posicao, processadoPorUI)
+	if processadoPorUI then return end
+	arremessarBola(posicao)
 end)
 
 -- ==========================================
