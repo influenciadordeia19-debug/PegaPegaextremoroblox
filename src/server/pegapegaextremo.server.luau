@@ -1,7 +1,7 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO
 -- EXTREMO GAME BR SP
--- VERSAO 1.0.5
+-- VERSAO 1.0.6
 -- ServerScriptService
 -- ==========================================
 -- O que mudou na 0.3:
@@ -739,8 +739,20 @@ local map = Instance.new("Folder")
 map.Name = "PegaPegaExtremo"
 map.Parent = Workspace
 
+-- CORRECAO 1.0.6: o script passou do limite de 200
+-- variaveis locais do Luau ("Out of local registers").
+-- A construcao do mapa (lobby + arena) roda UMA vez e
+-- as variaveis dela agora vivem dentro deste bloco
+-- do/end: nascem, constroem tudo e morrem, liberando
+-- espaco para o resto do jogo. Tres nomes precisam
+-- continuar vivos depois (part, SNOW, MONSTER_SPAWN),
+-- por isso sao declarados FORA do bloco.
+local part
+local SNOW
+local MONSTER_SPAWN
+do
 -- CRIAR PECAS
-local function part(name, size, pos, color, material, shape)
+part = function(name, size, pos, color, material, shape)
 	local p = Instance.new("Part")
 	p.Name = name
 	p.Size = size
@@ -804,7 +816,7 @@ end
 local WOOD_DARK = Color3.fromRGB(52, 38, 30)
 local WOOD_OLD = Color3.fromRGB(74, 56, 42)
 local STONE_DARK = Color3.fromRGB(46, 48, 58)
-local SNOW = Color3.fromRGB(214, 224, 238)
+SNOW = Color3.fromRGB(214, 224, 238)
 local SNOW_SHADOW = Color3.fromRGB(168, 182, 205)
 local PINE = Color3.fromRGB(24, 52, 36)
 local PINE_DARK = Color3.fromRGB(16, 38, 27)
@@ -1720,7 +1732,7 @@ bulb(Vector3.new(0, DECK_TOP + 2.9, DECK_FRONT_Z), BULB_COLORS[3], true)
 -- Os inocentes NAO usam este ponto: eles continuam nos
 -- spawns normais no chao (arenaPositions), longe daqui.
 -- ==========================================
-local MONSTER_SPAWN = Vector3.new(0, DECK_TOP + 4, -82)
+MONSTER_SPAWN = Vector3.new(0, DECK_TOP + 4, -82)
 
 -- Disco vulcanico achatado sobre o piso do deck.
 local volcanoDisc = part("CirculoVulcanico", Vector3.new(0.4, 15, 15),
@@ -2364,6 +2376,8 @@ local moon = part("Lua", Vector3.new(40, 40, 40), Vector3.new(40, 200, -340),
 moon.CanCollide = false
 moon.CanTouch = false
 
+
+end
 
 -- POSICOES
 local lobbyPosition = Vector3.new(300, 4, 22)
