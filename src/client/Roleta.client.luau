@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - ROLETA DO ASSASSINO (cliente)
--- VERSAO 0.9.7
+-- VERSAO 0.9.8
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Quando o lobby acaba, o SERVIDOR sorteia o assassino

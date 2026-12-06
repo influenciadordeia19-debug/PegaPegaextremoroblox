@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - PODERES (cliente)
--- VERSAO 0.9.7
+-- VERSAO 0.9.8
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Direcao de arte: TERROR de verdade, interface limpa e
@@ -10,7 +10,9 @@
 -- Poderes (revisao do filho de Junior):
 -- * Assassino: DOIS poderes
 --   - VISAO [Q]: ve os inocentes atraves das paredes (5s)
---   - CORRER [E]: corre mais rapido com rastro azul (4s)
+--   - CORRER [E]: supervelocidade com RAIOS AMARELOS (4s;
+--     0.9.8: o rastro azul saiu, quem faz o efeito e o
+--     servidor, com faiscas amarelas e flashes)
 -- * Inocente:
 --   - RASTEIRA [Q]: desliza e, se acertar, o assassino
 --     toma dano e fica tonto por 2,5 segundos
@@ -23,8 +25,13 @@
 -- * Recarga de 15 segundos nos poderes comuns; o
 --   especial tem a recarga da skin (20s, Pirata 30s).
 -- * Barras embaixo: VIDA (assassino 900, inocente 100) e
---   ESTAMINA logo abaixo. Segurar Shift (ou o botao CORRER)
---   corre gastando estamina; o servidor decide tudo.
+--   ESTAMINA logo abaixo (0.9.8: assassino 120, inocente
+--   100, ferido 60; a barra le o maximo do atributo).
+-- * BOTAO DE CORRER (0.9.8): UM botao so, igual para os
+--   DOIS papeis - "SEGURAR: CORRER", maior no celular,
+--   acende enquanto esta segurando e vira "CANSADO..."
+--   quando a estamina acaba. No PC, Shift faz o mesmo.
+--   Segurar corre gastando estamina; o servidor decide.
 -- Quem decide se o poder vale e o SERVIDOR. A visao atraves
 -- das paredes e desenhada so neste cliente: nenhum outro
 -- jogador ve o destaque.
@@ -278,7 +285,10 @@ end
 local visionButton = makePowerButton("BotaoVisao", 104,
 	Color3.fromRGB(178, 62, 72), "◉", "VISAO\n[Q]")
 local runButton = makePowerButton("BotaoCorrer", 18,
-	Color3.fromRGB(74, 164, 232), "»»", "CORRER\n[E]")
+	Color3.fromRGB(255, 196, 64), "»»", "CORRER\n[E]")
+-- (0.9.8: a cor do botao CORRER virou AMARELA, combinando
+-- com os raios amarelos da supervelocidade. O azul ficou
+-- so para a ESTAMINA: barra e botao de segurar.)
 -- BOTAO DO ESPECIAL (0.9.2): ocupa o lugar do antigo
 -- Pulo Alto. O rotulo muda conforme a skin equipada e
 -- ele SO aparece para quem tem especial (Sobrevivente
@@ -367,19 +377,26 @@ local healthBar = makeBar("BarraVida", 48,
 local staminaBar = makeBar("BarraEstamina", 24,
 	Color3.fromRGB(74, 164, 232), "ESTAMINA 100/100")
 
--- Botao de segurar para correr no celular (no PC e o Shift).
+-- BOTAO DE CORRER (0.9.8): segurar para correr no celular
+-- (no PC e o Shift). UM botao so para os DOIS papeis, com
+-- o MESMO comportamento: aparece na partida para assassino
+-- e inocente, em cima das barras, sem encostar nos botoes
+-- de poder da direita. Maior que o antigo (128x34 ->
+-- 168x48) para o dedo achar no meio da fuga, ACENDE
+-- enquanto esta segurando e mostra "CANSADO..." quando a
+-- estamina acaba e o personagem esta recuperando.
 local sprintButton = Instance.new("TextButton")
 sprintButton.Name = "BotaoCorrerSegurar"
-sprintButton.Size = UDim2.new(0, 128, 0, 34)
+sprintButton.Size = UDim2.new(0, 168, 0, 48)
 sprintButton.AnchorPoint = Vector2.new(0, 1)
-sprintButton.Position = UDim2.new(0, 16, 1, -76)
+sprintButton.Position = UDim2.new(0, 16, 1, -80)
 sprintButton.BackgroundColor3 = Color3.fromRGB(16, 14, 20)
 sprintButton.BackgroundTransparency = 0.18
 sprintButton.Text = "SEGURAR: CORRER"
 sprintButton.TextColor3 = Color3.fromRGB(238, 232, 222)
 sprintButton.TextStrokeTransparency = 0.35
 sprintButton.Font = Enum.Font.GothamBlack
-sprintButton.TextSize = 12
+sprintButton.TextSize = 14
 sprintButton.Visible = false
 sprintButton.Parent = gui
 local sprintCorner = Instance.new("UICorner")
@@ -392,6 +409,15 @@ sprintStroke.Parent = sprintButton
 
 local sprintSent = false
 local function setSprintHeld(held)
+	-- Retorno visual imediato: segurando, o botao acende
+	-- em azul (a cor da estamina); soltou, volta ao escuro.
+	-- Vale mesmo se o servidor ainda nao respondeu.
+	sprintButton.BackgroundColor3 = if held
+		then Color3.fromRGB(24, 62, 96)
+		else Color3.fromRGB(16, 14, 20)
+	sprintStroke.Color = if held
+		then Color3.fromRGB(140, 210, 255)
+		else Color3.fromRGB(74, 164, 232)
 	if sprintSent == held then return end
 	sprintSent = held
 	powerEvent:FireServer("EstaminaCorrer", held)
@@ -441,6 +467,12 @@ local function refreshBars(delta)
 		else Color3.fromRGB(74, 164, 232)
 	staminaBar.Label.Text = (if tired then "CANSADO " else "ESTAMINA ")
 		.. stamina .. "/" .. staminaMax
+	-- 0.9.8: o botao de correr tambem avisa o cansaco,
+	-- para o jogador entender por que nao esta correndo.
+	local sprintText = if tired then "CANSADO..." else "SEGURAR: CORRER"
+	if sprintButton.Text ~= sprintText then
+		sprintButton.Text = sprintText
+	end
 end
 
 RunService.RenderStepped:Connect(refreshBars)
@@ -713,6 +745,13 @@ end)
 UserInputService.InputEnded:Connect(function(input)
 	if input.KeyCode == Enum.KeyCode.LeftShift
 		or input.KeyCode == Enum.KeyCode.RightShift then
+		setSprintHeld(false)
+	end
+	-- Celular (0.9.8): dedo levantou da tela em qualquer
+	-- lugar = soltou o correr. Sem isso, se o dedo escorrega
+	-- para fora do botao no meio da fuga, o personagem podia
+	-- ficar "correndo" sozinho ate a estamina acabar.
+	if input.UserInputType == Enum.UserInputType.Touch then
 		setSprintHeld(false)
 	end
 end)

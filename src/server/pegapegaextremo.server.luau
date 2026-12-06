@@ -1,7 +1,7 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO
 -- EXTREMO GAME BR SP
--- VERSAO 0.9.7
+-- VERSAO 0.9.8
 -- ServerScriptService
 -- ==========================================
 -- O que mudou na 0.3:
@@ -275,6 +275,46 @@
 --   degraus dos DOIS lados de cada escada, e o topo
 --   encosta no guarda-corpo do deck na mesma altura.
 --   Detalhes na funcao buildStairs e no PROJETO.md.
+-- O que mudou na 0.9.8 (foco do filho: EFEITOS + corrida):
+-- * VELOCIDADE COM RAIOS AMARELOS: o rastro azul SAIU.
+--   Quem esta com supervelocidade (poder Correr do
+--   assassino, Disparada do Atleta e o premio de
+--   velocidade do gerador, que antes nem tinha efeito)
+--   solta RAIOS/FAISCAS AMARELOS com flashes curtos
+--   em volta do corpo (funcao addLightningEffect).
+-- * BOTAO DE CORRER unificado para os DOIS papeis
+--   (cliente de Poderes): botao maior na tela, com
+--   retorno visual ao segurar e texto de CANSADO;
+--   Shift no PC continua valendo igual.
+-- * ESTAMINA: assassino = 120, inocente = 100
+--   (ferido continua com 60 = 60% da base do inocente).
+--   As barras leem o maximo dos atributos, entao o
+--   assassino ja comeca a partida com 120/120.
+-- * ANDAR +5% PARA TODOS (decisao do filho): a
+--   velocidade NORMAL de andar subiu 5% sobre a base
+--   (inocente 16 -> 16,8; assassino 17,5 -> 18,375;
+--   ferido 12 -> 12,6). Os bonus (estamina, poderes,
+--   disparada, gerador) NAO mudaram de valor.
+-- * ANIMACOES PROPRIAS DE LOCOMOCAO (cliente novo
+--   Animacoes.client.luau): andar, correr e pular
+--   procedurais por codigo, sem AnimationId externo,
+--   no lobby e na partida, com o Animate padrao do
+--   Roblox desligado no personagem do jogador. Corrida
+--   inclinada para a frente, pulo de pernas encolhidas,
+--   ferido mancando com braco quebrado (harmonizado
+--   com o setLimp daqui) e corrida ESTILO NINJA para
+--   quem esta de Ninja Neon. Detalhes no PROJETO.md.
+-- * REVISAO GERAL DOS EFEITOS (leve, sem sistema novo):
+--   faiscas no golpe da foice, estrelas da tontura um
+--   pouco maiores e com contorno, explosaozinha de
+--   faiscas verdes no RESGATE e na cura da BENCAO do
+--   Anjo (dourada em quem ganhou tempo caido), fumaca
+--   de verdade na FUMACA do Ninja (antes era so o
+--   atributo, sem visual nenhum no servidor), faiscas
+--   no DASH do Skatista e na INVESTIDA do Guardiao,
+--   luz suave dentro da bolha do ESCUDO TATICO e
+--   faiscas azuis quando o escudo BLOQUEIA um golpe.
+--   Detalhes na secao 0.9.8 do PROJETO.md.
 
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
@@ -305,9 +345,17 @@ local DOWN_TIME = 15 -- segundos que a vitima caida aguenta esperando resgate (0
 local RESCUE_TIME = 3 -- segundos segurando para resgatar
 local RESCUE_DISTANCE = 12 -- distancia maxima para resgatar
 
-local SPEED_NORMAL = 16 -- velocidade normal do Roblox
-local SPEED_MONSTER = 17.5 -- monstro um pouquinho mais rapido
-local SPEED_INJURED = 12 -- ferido anda devagar (mancando)
+-- VELOCIDADE NORMAL (de andar) de TODOS: +5% na 0.9.8
+-- (decisao do filho de Junior). Fator 1,05 sobre cada
+-- base antiga: inocente 16 -> 16,8; assassino 17,5 ->
+-- 18,375; ferido 12 -> 12,6. Os BONUS nao mudaram:
+-- correr com estamina (22/23/15), poder de velocidade
+-- (26), premio do gerador (22), Disparada (30), rasteira
+-- e dashes continuam com os valores de sempre, aplicados
+-- por cima desta base nova onde o codigo ja fazia isso.
+local SPEED_NORMAL = 16.8 -- inocente andando (era 16)
+local SPEED_MONSTER = 18.375 -- assassino andando (era 17,5)
+local SPEED_INJURED = 12.6 -- ferido andando, mancando (era 12)
 
 -- Poderes: recarga de 15s para todo mundo (pedido do filho).
 local POWER_COOLDOWN = 15
@@ -350,8 +398,15 @@ local SHIELD_PUSH_SPEED = 30 -- forca do empurrao no assassino
 local HEALTH_MONSTER = 900
 local HEALTH_VICTIM = 100
 
--- Estamina: segurar Shift corre gastando energia.
-local STAMINA_MAX = 100
+-- Estamina: segurar Shift (ou o botao CORRER da tela)
+-- corre gastando energia.
+-- Maximos por papel (0.9.8, pedido do filho): o
+-- ASSASSINO aguenta mais (120) que o INOCENTE (100).
+local STAMINA_MAX = 100 -- inocente
+local STAMINA_MAX_MONSTER = 120 -- assassino
+-- FERIDO: 60 = 60% da base do inocente (a regra sempre
+-- foi proporcional a base dele; o assassino nao tem
+-- estado ferido, entao nao precisa de versao dele).
 local STAMINA_MAX_INJURED = 60 -- ferido cansa mais rapido
 local STAMINA_DRAIN = 25 -- por segundo correndo (uns 4s de corrida)
 local STAMINA_REGEN = 20 -- por segundo recuperando
@@ -2231,60 +2286,171 @@ local function applySpeed(player)
 	end
 end
 
--- Tira o rastro azul de velocidade do personagem, se existir.
-local function clearSpeedTrail(player)
+-- ==========================================
+-- EFEITO DE SUPERVELOCIDADE: RAIOS AMARELOS (0.9.8)
+-- O rastro azul SAIU (pedido do filho): quem esta com
+-- supervelocidade (poder Correr do assassino, Disparada
+-- do Atleta, premio de velocidade do gerador) solta
+-- RAIOS/FAISCAS AMARELOS em volta do corpo, com flashes
+-- curtos de luz. Sem asset externo e sem Trail: sao
+-- pecinhas Neon fininhas e tortinhas (cara de raio) que
+-- nascem em volta do tronco e somem em ~0,18s, mais uma
+-- PointLight amarela PULSANDO no corpo. Um loop so por
+-- jogador, com token: efeito novo cancela o anterior e
+-- o clear apaga tudo na hora (reset, queda, tontura).
+-- Leve no celular: no maximo ~6 pecinhas vivas por vez.
+-- ==========================================
+local speedEffectTokens = {} -- [player] = token do efeito ativo
+
+local function clearSpeedEffect(player)
+	speedEffectTokens[player] = nil
 	local character = player.Character
 	if not character then return end
 	local root = character:FindFirstChild("HumanoidRootPart")
-	if not root then return end
-	for _, name in ipairs({ "RastroAzul", "RastroAzulA", "RastroAzulB" }) do
-		local object = root:FindFirstChild(name)
-		if object then object:Destroy() end
+	if root then
+		local flash = root:FindFirstChild("FlashAmarelo")
+		if flash then flash:Destroy() end
+		-- Limpeza de seguranca do efeito antigo (pre-0.9.8).
+		for _, name in ipairs({ "RastroAzul", "RastroAzulA", "RastroAzulB" }) do
+			local object = root:FindFirstChild(name)
+			if object then object:Destroy() end
+		end
+	end
+	for _, object in ipairs(character:GetChildren()) do
+		if object.Name == "FaiscaAmarela" then
+			object:Destroy()
+		end
 	end
 end
 
--- Rastro azul espectral atras do monstro enquanto ele corre com
--- o poder. Dois pontinhos no corpo e uma fita azul entre eles
--- que vai sumindo: efeito de velocidade sem exagero.
-local function addBlueTrail(player, duration)
+local function addLightningEffect(player, duration)
 	local _, root = getHumanoid(player)
 	if not root then return end
-	clearSpeedTrail(player)
+	clearSpeedEffect(player)
 
-	local top = Instance.new("Attachment")
-	top.Name = "RastroAzulA"
-	top.Position = Vector3.new(0, 1.1, 0.4)
-	top.Parent = root
+	local token = {}
+	speedEffectTokens[player] = token
 
-	local bottom = Instance.new("Attachment")
-	bottom.Name = "RastroAzulB"
-	bottom.Position = Vector3.new(0, -1.1, 0.4)
-	bottom.Parent = root
+	-- Flash amarelo que pulsa junto com as faiscas.
+	local flash = Instance.new("PointLight")
+	flash.Name = "FlashAmarelo"
+	flash.Color = Color3.fromRGB(255, 225, 90)
+	flash.Brightness = 0
+	flash.Range = 7
+	flash.Parent = root
 
-	local trail = Instance.new("Trail")
-	trail.Name = "RastroAzul"
-	trail.Attachment0 = top
-	trail.Attachment1 = bottom
-	trail.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(70, 190, 255)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(40, 90, 255)),
-	})
-	trail.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.15), -- 0.9.5: comeco mais visivel (era 0,25)
-		NumberSequenceKeypoint.new(1, 1),
-	})
-	trail.Lifetime = 0.45
-	trail.MinLength = 0.1
-	trail.FaceCamera = true
-	trail.LightEmission = 0.8 -- 0.9.5: brilho mais claro (era 0,6), mesmo Trail unico
-	trail.Parent = root
+	local endsAt = os.clock() + duration
+	task.spawn(function()
+		local pulse = false
+		while os.clock() < endsAt
+			and speedEffectTokens[player] == token do
+			local character = player.Character
+			local charRoot = character
+				and character:FindFirstChild("HumanoidRootPart")
+			if not charRoot or not flash.Parent then break end
 
-	task.delay(duration, function()
-		-- So apaga se for este rastro (nao um mais novo).
-		if trail.Parent then
-			clearSpeedTrail(player)
+			-- Flash curto: acende e apaga a cada pulso.
+			pulse = not pulse
+			flash.Brightness = if pulse then 1.5 else 0.3
+
+			-- Duas faiscas por pulso: pecinhas finas e
+			-- tortas (rotacao aleatoria), cara de raio.
+			for _ = 1, 2 do
+				local bolt = Instance.new("Part")
+				bolt.Name = "FaiscaAmarela"
+				bolt.Size = Vector3.new(0.14,
+					math.random(9, 22) / 10, 0.14)
+				bolt.Color = if math.random(1, 2) == 1
+					then Color3.fromRGB(255, 216, 60)
+					else Color3.fromRGB(255, 242, 160)
+				bolt.Material = Enum.Material.Neon
+				bolt.Anchored = true
+				bolt.CanCollide = false
+				bolt.CanTouch = false
+				bolt.CanQuery = false
+				bolt.Massless = true
+				local base = charRoot.Position + Vector3.new(
+					math.random(-13, 13) / 10,
+					math.random(-10, 15) / 10,
+					math.random(-13, 13) / 10)
+				bolt.CFrame = CFrame.new(base)
+					* CFrame.Angles(math.random(-50, 50) / 100,
+						math.random(0, 314) / 100,
+						math.random(-50, 50) / 100)
+				bolt.Parent = character
+				task.delay(0.18, function()
+					if bolt.Parent then bolt:Destroy() end
+				end)
+			end
+			task.wait(0.07)
+		end
+		-- Acabou o tempo (ou foi cancelado): limpa o flash
+		-- e as faiscas que sobraram, se este efeito ainda
+		-- for o atual do jogador.
+		if speedEffectTokens[player] == token then
+			clearSpeedEffect(player)
+		elseif flash.Parent then
+			flash:Destroy()
 		end
 	end)
+end
+
+-- ==========================================
+-- FAISCAS GENERICAS (0.9.8) - ajudante dos efeitos
+-- Explosaozinha curta de pecinhas que sobem um pouco,
+-- desvanecem e somem. UMA funcao so, reusada pela cura
+-- do Anjo, pelo resgate, pela fumaca do Ninja, pelos
+-- dashes e pelo bloqueio do escudo: nada de sistema
+-- novo para cada efeito. Opcoes (todas opcionais):
+-- Material, Size (tamanho base), Life (duracao),
+-- Rise (quanto sobe), StartTransparency.
+-- ==========================================
+local function spawnSparkBurst(player, color, count, options)
+	options = options or {}
+	local character = player.Character
+	local _, root = getHumanoid(player)
+	if not character or not root then return end
+
+	local life = options.Life or 0.5
+	local baseSize = options.Size or 0.32
+	local rise = options.Rise or 2.2
+	local material = options.Material or Enum.Material.Neon
+	local startTransparency = options.StartTransparency or 0
+
+	for _ = 1, count do
+		local spark = Instance.new("Part")
+		spark.Name = "FaiscaEfeito"
+		local size = baseSize * (math.random(70, 130) / 100)
+		spark.Size = Vector3.new(size, size, size)
+		spark.Color = color
+		spark.Material = material
+		spark.Transparency = startTransparency
+		spark.Anchored = true
+		spark.CanCollide = false
+		spark.CanTouch = false
+		spark.CanQuery = false
+		spark.Massless = true
+		local startPosition = root.Position + Vector3.new(
+			math.random(-14, 14) / 10,
+			math.random(-5, 15) / 10,
+			math.random(-14, 14) / 10)
+		spark.Position = startPosition
+		spark.Parent = character
+
+		task.spawn(function()
+			-- Sobe desvanecendo em passos curtos e some.
+			local steps = 5
+			for step = 1, steps do
+				task.wait(life / steps)
+				if not spark.Parent then return end
+				spark.Position = startPosition + Vector3.new(
+					0, rise * (step / steps), 0)
+				spark.Transparency = startTransparency
+					+ (1 - startTransparency) * (step / steps)
+			end
+			if spark.Parent then spark:Destroy() end
+		end)
+	end
 end
 
 -- Da velocidade temporaria e volta ao normal sozinho no fim.
@@ -2324,8 +2490,13 @@ task.spawn(function()
 			if player.Parent ~= Players then continue end
 			local energy = stamina[player]
 			if not energy then
-				resetStamina(player, states[player] == "FERIDO"
-					and STAMINA_MAX_INJURED or STAMINA_MAX)
+				-- Maximo conforme o papel (0.9.8): assassino
+				-- 120, ferido 60, inocente 100.
+				resetStamina(player, if roles[player] == "MONSTRO"
+					then STAMINA_MAX_MONSTER
+					elseif states[player] == "FERIDO"
+					then STAMINA_MAX_INJURED
+					else STAMINA_MAX)
 				energy = stamina[player]
 			end
 
@@ -3005,6 +3176,17 @@ local function attachShieldVisual(player)
 	bubble.Transparency = 0.55
 	bubble.Material = Enum.Material.ForceField
 	weldTo(bubble, torso, CFrame.new(0, 0, 0))
+
+	-- 0.9.8: luzinha azul suave dentro da bolha. A noite
+	-- da arena e escura e a bolha sozinha (ForceField a
+	-- 0,55) quase sumia; com a luz, o escudo armado le
+	-- de longe sem precisar de efeito pesado.
+	local glow = Instance.new("PointLight")
+	glow.Name = "BrilhoEscudo"
+	glow.Color = Color3.fromRGB(110, 200, 255)
+	glow.Brightness = 0.7
+	glow.Range = 7
+	glow.Parent = bubble
 end
 
 -- TEMPORADAS DAS MOCHILAS (0.9.2, decisao de Junior):
@@ -3444,7 +3626,14 @@ end
 
 -- Mancada simples: inclina um pouquinho o corpo do ferido para o lado.
 -- Funciona em R6 e R15 porque mexe no HumanoidRootPart, nao nos bracos.
--- (A animacao de braco quebrado de verdade vem numa versao futura.)
+-- (0.9.8) HARMONIZADO com as animacoes proprias do cliente
+-- (Animacoes.client.luau): la, o ferido manca de verdade -
+-- mesma inclinacao de 8 graus na cintura, com oscilacao por
+-- passo, perna direita balancando menos e o braco direito
+-- parado junto ao corpo (o "braco quebrado"). A pose do
+-- cliente e escrita quadro a quadro e prevalece na tela;
+-- este setLimp continua como a inclinacao base do servidor
+-- (mesmo angulo e mesmo sentido, para nao brigarem).
 local function setLimp(player, limping)
 	local character = player.Character
 	if not character then return end
@@ -3482,7 +3671,7 @@ local function resetPlayer(player)
 	stunnedUntil[player] = nil
 	tacklingUntil[player] = nil
 	tackleGraceUntil[player] = nil
-	clearSpeedTrail(player)
+	clearSpeedEffect(player)
 	player:SetAttribute("JaResgatado", false)
 
 	clearDownEffects(player)
@@ -3968,7 +4157,7 @@ local function eliminate(player, message)
 	sprintHeld[player] = false
 	sprintActive[player] = false
 	tacklingUntil[player] = nil
-	clearSpeedTrail(player)
+	clearSpeedEffect(player)
 
 	clearDownEffects(player)
 	setLimp(player, false)
@@ -4052,6 +4241,11 @@ local function tryRescue(rescuer, target)
 		(rescuer:GetAttribute("ResgatesTotal") or 0) + 1)
 	dataDirty[rescuer] = true
 	broadcast(rescuer.Name .. " resgatou " .. target.Name .. "! (+" .. COINS_RESCUE .. " moedas)")
+	-- 0.9.8: faiscas VERDES subindo em quem levantou:
+	-- o resgate ganha um momento visivel (verde e a cor
+	-- de "amigo a salvo" no jogo: marca do caido, visao).
+	spawnSparkBurst(target, Color3.fromRGB(110, 255, 150), 9,
+		{ Size = 0.3, Life = 0.6, Rise = 2.6 })
 end
 
 -- ==========================================
@@ -4062,7 +4256,7 @@ local function knockDown(player)
 	speedBoosts[player] = nil
 	sprintHeld[player] = false
 	sprintActive[player] = false
-	clearSpeedTrail(player)
+	clearSpeedEffect(player)
 	-- Encostou, caiu e tomou dano: fica com metade da vida.
 	-- A barrinha acima da cabeca continua sendo o tempo de
 	-- resgate; a vida de verdade aparece na barra embaixo.
@@ -4243,6 +4437,11 @@ local function playAttackSwingEffect(attacker)
 					end
 				end
 			end)
+			-- 0.9.8: faisquinhas cor de osso voando junto
+			-- com o balanco, para o golpe "cortar o ar" de
+			-- um jeito que da para ver de longe.
+			spawnSparkBurst(attacker, Color3.fromRGB(255, 238, 190), 4,
+				{ Size = 0.22, Life = 0.35, Rise = 0.8 })
 		end
 	end
 
@@ -4320,6 +4519,11 @@ local function monsterAttack(attacker)
 			tacticalShield[bestTarget] = nil
 			bestTarget:SetAttribute("EscudoTatico", false)
 			removeShieldVisual(bestTarget)
+			-- 0.9.8: faiscas azuis estourando no bloqueio,
+			-- para os dois lados VEREM que o escudo segurou
+			-- o golpe (antes era so texto na tela).
+			spawnSparkBurst(bestTarget, Color3.fromRGB(140, 210, 255), 8,
+				{ Size = 0.3, Life = 0.45, Rise = 1.4 })
 			showStatus(bestTarget, "Seu ESCUDO TATICO bloqueou o golpe!")
 			showStatus(attacker, "O golpe bateu no ESCUDO TATICO de "
 				.. bestTarget.Name .. "!")
@@ -4425,6 +4629,10 @@ local function completeGenerator(generator, player)
 
 	reward(player, GENERATOR_COINS)
 	grantSpeedBoost(player, GENERATOR_BOOST_TIME, GENERATOR_BOOST_SPEED)
+	-- 0.9.8: o premio de velocidade do gerador nao tinha
+	-- efeito visual nenhum; agora solta os mesmos raios
+	-- amarelos das outras supervelocidades.
+	addLightningEffect(player, GENERATOR_BOOST_TIME)
 	addMissionProgress(player, "ConsertouGerador", 1)
 
 	-- Revela o assassino so para quem consertou: o cliente dessa
@@ -4864,7 +5072,9 @@ local function showStunEffect(player, duration)
 		local star = Instance.new("Part")
 		star.Name = "EstrelaTontura" .. i
 		star.Shape = Enum.PartType.Ball
-		star.Size = Vector3.new(0.45, 0.45, 0.45)
+		-- 0.9.8: estrelas um pouco maiores (0,45 -> 0,55)
+		-- para a tontura ler de longe, sem exagero.
+		star.Size = Vector3.new(0.55, 0.55, 0.55)
 		star.Color = Color3.fromRGB(240, 205, 105)
 		star.Material = Enum.Material.Neon
 		star.Anchored = true
@@ -4887,6 +5097,9 @@ local function showStunEffect(player, duration)
 	label.BackgroundTransparency = 1
 	label.Text = "TONTO!"
 	label.TextColor3 = Color3.fromRGB(240, 205, 105)
+	-- 0.9.8: contorno preto explicito no texto (antes a
+	-- cor do contorno era a padrao e lavava no ceu claro).
+	label.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
 	label.TextStrokeTransparency = 0.2
 	label.Font = Enum.Font.Creepster
 	label.TextSize = 28
@@ -4932,7 +5145,7 @@ local function damageMonster(amount, attacker, alreadyStunned)
 		sprintHeld[monster] = false
 		sprintActive[monster] = false
 		speedBoosts[monster] = nil
-		clearSpeedTrail(monster)
+		clearSpeedEffect(monster)
 		applySpeed(monster)
 		broadcast("O ASSASSINO CAIU! OS INOCENTES VENCERAM!", true)
 	elseif attacker then
@@ -4949,7 +5162,7 @@ local function stunMonster(attacker)
 	sprintHeld[monster] = false
 	sprintActive[monster] = false
 	speedBoosts[monster] = nil
-	clearSpeedTrail(monster)
+	clearSpeedEffect(monster)
 	showStunEffect(monster, STUN_TIME)
 	applySpeed(monster)
 	broadcast(attacker.Name .. " derrubou o assassino na rasteira! Ele esta TONTO!")
@@ -4968,7 +5181,7 @@ local function stunMonsterTimed(duration)
 	sprintHeld[monster] = false
 	sprintActive[monster] = false
 	speedBoosts[monster] = nil
-	clearSpeedTrail(monster)
+	clearSpeedEffect(monster)
 	showStunEffect(monster, duration)
 	applySpeed(monster)
 	return true
@@ -4998,7 +5211,7 @@ local function monsterVision(player)
 end
 
 -- CORRER: assassino corre mais rapido por alguns segundos,
--- com rastro azul de velocidade atras dele.
+-- soltando RAIOS AMARELOS de velocidade (0.9.8).
 local function monsterRun(player)
 	if roles[player] ~= "MONSTRO" or states[player] ~= "NORMAL" then return end
 	if isStunned(player) or monsterDefeated then return end
@@ -5008,7 +5221,7 @@ local function monsterRun(player)
 	addMissionProgress(player, "UsouPoder", 1)
 	powerEvent:FireClient(player, "PoderAceito", "Correr")
 	grantSpeedBoost(player, MONSTER_BOOST_TIME, MONSTER_BOOST_SPEED)
-	addBlueTrail(player, MONSTER_BOOST_TIME)
+	addLightningEffect(player, MONSTER_BOOST_TIME)
 end
 
 -- ==========================================
@@ -5170,7 +5383,7 @@ local function useSpecial(player)
 		showStatus(player, "Foco Calmo: o assassino nao te ve por 5s!")
 	elseif skinId == "Atleta" then
 		grantSpeedBoost(player, 2, 30)
-		addBlueTrail(player, 2)
+		addLightningEffect(player, 2) -- raios amarelos (0.9.8)
 		showStatus(player, "DISPARADA!")
 	elseif skinId == "Militar" then
 		tacticalShield[player] = true
@@ -5178,6 +5391,9 @@ local function useSpecial(player)
 		attachShieldVisual(player)
 		showStatus(player, "Escudo Tatico armado: bloqueia o proximo golpe!")
 	elseif skinId == "SkatistaNeon" then
+		-- 0.9.8: faiscas neon rosa na saida do dash.
+		spawnSparkBurst(player, Color3.fromRGB(255, 120, 220), 6,
+			{ Size = 0.26, Life = 0.4, Rise = 0.9 })
 		specialDash(player, 70, 0.5, nil)
 		showStatus(player, "Dash de Skate!")
 	elseif skinId == "Anjo" then
@@ -5195,6 +5411,11 @@ local function useSpecial(player)
 							+ SPECIAL_DOWN_BONUS
 						showStatus(other, "A BENCAO do Anjo te deu +"
 							.. SPECIAL_DOWN_BONUS .. "s!")
+						-- 0.9.8: faiscas DOURADAS em quem
+						-- ganhou tempo caido (ele ve que a
+						-- bencao chegou nele).
+						spawnSparkBurst(other, Color3.fromRGB(255, 215, 110), 6,
+							{ Size = 0.3, Life = 0.55, Rise = 2 })
 						helped = true
 					elseif (states[other] == "NORMAL"
 							or states[other] == "FERIDO")
@@ -5202,6 +5423,10 @@ local function useSpecial(player)
 							< (healthMax[other] or HEALTH_VICTIM) then
 						setHealth(other, (healthPoints[other] or 0)
 							+ SPECIAL_HEAL, healthMax[other])
+						-- 0.9.8: faiscas VERDES de cura em
+						-- quem recebeu vida.
+						spawnSparkBurst(other, Color3.fromRGB(140, 255, 150), 7,
+							{ Size = 0.3, Life = 0.55, Rise = 2.4 })
 						helped = true
 					end
 				end
@@ -5211,6 +5436,13 @@ local function useSpecial(player)
 			setHealth(player, (healthPoints[player] or 0) + SPECIAL_HEAL,
 				healthMax[player])
 			helped = true
+		end
+		-- 0.9.8: se a bencao ajudou alguem, o proprio Anjo
+		-- brilha em dourado por um instante (quem olha de
+		-- longe entende que foi ele quem curou).
+		if helped then
+			spawnSparkBurst(player, Color3.fromRGB(255, 215, 110), 8,
+				{ Size = 0.32, Life = 0.6, Rise = 2.6 })
 		end
 		showStatus(player, if helped
 			then "Bencao: vida e tempo para a equipe!"
@@ -5225,6 +5457,15 @@ local function useSpecial(player)
 			HIGH_JUMP_SPEED, velocity.Z)
 		showStatus(player, "Pulo Lunar!")
 	elseif skinId == "NinjaNeon" then
+		-- 0.9.8: FUMACA DE VERDADE ao ativar. Antes o
+		-- especial era so o atributo (quem via o ninja
+		-- nao percebia efeito nenhum ate ele "sumir" na
+		-- tela do assassino). Agora estoura uma nuvenzinha
+		-- de pecas cinza-roxas, sem brilho Neon (fumaca nao
+		-- brilha), que sobe devagar e desvanece.
+		spawnSparkBurst(player, Color3.fromRGB(105, 100, 130), 9,
+			{ Material = Enum.Material.SmoothPlastic, Size = 1.25,
+				Life = 0.9, Rise = 1.4, StartTransparency = 0.3 })
 		player:SetAttribute("FumacaAtiva", true)
 		task.delay(3, function()
 			if player.Parent == Players then
@@ -5233,6 +5474,10 @@ local function useSpecial(player)
 		end)
 		showStatus(player, "Fumaca: voce sumiu da vista do assassino!")
 	elseif skinId == "GuardiaoBranco" then
+		-- 0.9.8: faiscas brancas/douradas na saida da
+		-- investida (a cor do Guardiao Branco).
+		spawnSparkBurst(player, Color3.fromRGB(245, 245, 255), 6,
+			{ Size = 0.28, Life = 0.4, Rise = 0.9 })
 		specialDash(player, 60, 0.45, function(direction)
 			-- Empurrao forte no assassino + tontura curta.
 			local _, monsterRoot = getHumanoid(monster)
@@ -5275,6 +5520,13 @@ local function victimTackle(player)
 	end
 	local speed = if states[player] == "FERIDO"
 		then TACKLE_SPEED_INJURED else TACKLE_SPEED
+
+	-- 0.9.8: poeirinha de neve/chão voando na saída do
+	-- deslize (a rasteira nao tinha efeito visual nenhum
+	-- alem do movimento): pecinhas cor de osso, sem Neon.
+	spawnSparkBurst(player, Color3.fromRGB(215, 208, 195), 5,
+		{ Material = Enum.Material.SmoothPlastic, Size = 0.4,
+			Life = 0.4, Rise = 0.7, StartTransparency = 0.25 })
 
 	local attachment = Instance.new("Attachment")
 	attachment.Name = "RasteiraPonto"
@@ -5696,7 +5948,12 @@ while true do
 				setRole(player, "FUGITIVO")
 				setHealth(player, HEALTH_VICTIM, HEALTH_VICTIM)
 			end
-			resetStamina(player, STAMINA_MAX)
+			-- Estamina cheia DESDE o inicio, com o maximo
+			-- do papel (0.9.8): assassino 120, inocente 100.
+			-- O resetStamina ja chama syncBars, entao a HUD
+			-- nasce mostrando 120/120 para o assassino.
+			resetStamina(player, if player == monster
+				then STAMINA_MAX_MONSTER else STAMINA_MAX)
 			stunnedUntil[player] = nil
 			tacklingUntil[player] = nil
 			tackleGraceUntil[player] = nil

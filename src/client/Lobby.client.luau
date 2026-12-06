@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - LOBBY (cliente)
--- VERSAO 0.9.7
+-- VERSAO 0.9.8
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Este arquivo cuida destas coisas do lobby/partida:
@@ -15,7 +15,8 @@
 --   e o SERVIDOR; aqui a gente so mostra e manda o pedido.
 -- * Botao INVENTARIO (0.9.2): painel SO com o que o
 --   jogador JA TEM (colecao): sobreviventes, assassinos
---   e mochilas desbloqueados + a trilha de velocidade,
+--   e mochilas desbloqueados + os raios de velocidade
+--   (0.9.8: eram a "trilha de velocidade" azul),
 --   cada um com EQUIPAR quando da. Sem preco, sem
 --   cadeado: e a colecao dele, nao a loja.
 --   Na aba ITENS ficam as MOCHILAS: Camera (gratis, do
@@ -869,7 +870,7 @@ end
 
 -- Linha da colecao: nome + detalhe + botao opcional.
 -- Sem acao (acao = nil), o botao vira so um selo
--- (ex.: a trilha de velocidade, que e automatica).
+-- (ex.: os raios de velocidade, que sao automaticos).
 local function invAddRow(nome, detalhe, botaoTexto, acao)
 	invOrder += 1
 	invHeight += 58
@@ -1042,8 +1043,8 @@ local function buildInventory()
 
 	-- EXTRAS que ele tem.
 	invAddSection("EXTRAS")
-	invAddRow("Trilha de Velocidade",
-		"rastro azul ao correr e na Disparada do Atleta",
+	invAddRow("Raios de Velocidade",
+		"raios amarelos na supervelocidade e na Disparada do Atleta",
 		"JÁ É SUA", nil)
 
 	inventoryList.CanvasSize = UDim2.new(0, 0, 0, invHeight + 6)
