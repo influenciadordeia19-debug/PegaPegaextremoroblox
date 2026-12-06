@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - GESTOS PROPRIOS (cliente)
--- VERSAO 1.0.4
+-- VERSAO 1.0.5
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- 1.0.2 (REGRESSAO DA 1.0/1.0.1, correcao a pedido do

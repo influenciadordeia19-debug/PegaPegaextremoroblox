@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - PODERES (cliente)
--- VERSAO 1.0.4
+-- VERSAO 1.0.5
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Direcao de arte: TERROR de verdade, interface limpa e
@@ -682,7 +682,16 @@ local cameraButton = Instance.new("TextButton")
 cameraButton.Name = "BotaoCamera"
 cameraButton.Size = UDim2.new(0, 150, 0, 40)
 cameraButton.AnchorPoint = Vector2.new(1, 1)
-cameraButton.Position = UDim2.new(1, -10, 1, -296)
+-- 1.0.5 (itens 8 e 11): no print do teste o botao
+-- estava CORTADO na borda direita. Ele e o TOPO da
+-- COLUNA DA DIREITA (de cima para baixo: CAMERA
+-- -296..-256, MOEDAS -248..-210, MISSOES -204..-164
+-- so no lobby; na partida a coluna segue com ESPELHO
+-- e os poderes). Margem direita UNIFICADA em -16 nos
+-- tres botoes da coluna (aqui, Lobby e Missoes) e
+-- ClipsDescendants ligado: nada pinta fora do botao.
+cameraButton.Position = UDim2.new(1, -16, 1, -296)
+cameraButton.ClipsDescendants = true
 cameraButton.BackgroundColor3 = Color3.fromRGB(16, 14, 20)
 cameraButton.BackgroundTransparency = 0.12
 cameraButton.TextColor3 = Color3.fromRGB(238, 232, 222)

@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - LOBBY (cliente)
--- VERSAO 1.0.4
+-- VERSAO 1.0.5
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Este arquivo cuida destas coisas do lobby/partida:
@@ -148,7 +148,11 @@ local coinPill = Instance.new("Frame")
 coinPill.Name = "ContadorMoedas"
 coinPill.Size = UDim2.new(0, 182, 0, 38)
 coinPill.AnchorPoint = Vector2.new(1, 1)
-coinPill.Position = UDim2.new(1, -10, 1, -248)
+-- 1.0.5 (item 11): a pilula e o MEIO da COLUNA DA
+-- DIREITA (CAMERA no topo -296..-256, MOEDAS aqui
+-- -248..-210, MISSOES -204..-164 logo abaixo, so no
+-- lobby). Margem direita unificada em -16 nos tres.
+coinPill.Position = UDim2.new(1, -16, 1, -248)
 coinPill.BackgroundColor3 = PANEL_COLOR
 coinPill.BackgroundTransparency = 0.08
 coinPill.BorderSizePixel = 0
@@ -587,10 +591,98 @@ local tabSurvivors = makeTab("AbaSobreviventes", "SOBREVIVENTES", 122)
 local tabItems = makeTab("AbaItens", "ITENS", 232)
 local tabProducts = makeTab("AbaProdutos", "PRODUTOS", 342)
 
+-- ==========================================
+-- SEUS PERSONAGENS (1.0.5, item 12): faixa no topo da
+-- LOJA com a PREVIA 3D + o nome da skin de ASSASSINO e
+-- da de SOBREVIVENTE equipadas. Pedido da familia: o
+-- jogador quer VER quem ele vai virar (do mal ou do
+-- bem) com o que ja comprou/desbloqueou, sem precisar
+-- entrar na partida para descobrir. A faixa se
+-- atualiza a cada abertura/acao da loja
+-- (refreshShopSummary, chamada pelo buildList) e o
+-- INVENTARIO ganhou as mesmas duas linhas no topo.
+-- (Loja no meio da partida NAO: continua so no lobby.)
+-- ==========================================
+local MONSTER_NAMES = {
+	MascaradoDoLago = "Mascarado do Lago",
+	EspantalhoDaColheita = "Espantalho da Colheita",
+	VampiraDaLua = "Vampira da Lua",
+	PalhacoDaNeblina = "Palhaço da Neblina",
+	VerdeNatalino = "Green",
+	OgroSombrio = "Ogro Sombrio",
+	HackerX1 = "Hacker X1",
+}
+local SURVIVOR_NAMES = {
+	NENHUMA = "Seu avatar",
+	Sobrevivente = "Sobrevivente",
+	InclusaoTEA = "Inclusão TEA",
+	Atleta = "Atleta XR7",
+	Militar = "Militar Extremo",
+	SkatistaNeon = "Skatista Neon",
+	Anjo = "Anjo Guerreiro Medieval",
+	Pirata = "Pirata",
+	Astronauta = "Astronauta",
+	NinjaNeon = "Ninja Neon",
+	GuardiaoBranco = "Guardião Branco",
+}
+
+local summaryStrip = Instance.new("Frame")
+summaryStrip.Name = "SeusPersonagens"
+summaryStrip.Size = UDim2.new(1, -24, 0, 44)
+summaryStrip.Position = UDim2.new(0, 12, 0, 94)
+summaryStrip.BackgroundColor3 = Color3.fromRGB(36, 33, 48)
+summaryStrip.BackgroundTransparency = 0.05
+summaryStrip.BorderSizePixel = 0
+summaryStrip.Parent = classesPanel
+rounded(summaryStrip, 8)
+stroke(summaryStrip, Color3.fromRGB(74, 68, 96), 1)
+
+local summaryMonsterHolder = Instance.new("Frame")
+summaryMonsterHolder.Name = "PreviaAssassino"
+summaryMonsterHolder.Size = UDim2.new(0, 40, 0, 40)
+summaryMonsterHolder.Position = UDim2.new(0, 6, 0, 2)
+summaryMonsterHolder.BackgroundTransparency = 1
+summaryMonsterHolder.BorderSizePixel = 0
+summaryMonsterHolder.Parent = summaryStrip
+
+local summaryMonsterLabel = Instance.new("TextLabel")
+summaryMonsterLabel.Size = UDim2.new(0, 165, 0, 40)
+summaryMonsterLabel.Position = UDim2.new(0, 50, 0, 2)
+summaryMonsterLabel.BackgroundTransparency = 1
+summaryMonsterLabel.Text = "DE ASSASSINO:\n..."
+summaryMonsterLabel.TextColor3 = BONE
+summaryMonsterLabel.Font = Enum.Font.GothamBold
+summaryMonsterLabel.TextSize = 12
+summaryMonsterLabel.TextXAlignment = Enum.TextXAlignment.Left
+summaryMonsterLabel.TextYAlignment = Enum.TextYAlignment.Center
+summaryMonsterLabel.TextTruncate = Enum.TextTruncate.AtEnd
+summaryMonsterLabel.Parent = summaryStrip
+
+local summaryVictimHolder = Instance.new("Frame")
+summaryVictimHolder.Name = "PreviaSobrevivente"
+summaryVictimHolder.Size = UDim2.new(0, 40, 0, 40)
+summaryVictimHolder.Position = UDim2.new(0, 229, 0, 2)
+summaryVictimHolder.BackgroundTransparency = 1
+summaryVictimHolder.BorderSizePixel = 0
+summaryVictimHolder.Parent = summaryStrip
+
+local summaryVictimLabel = Instance.new("TextLabel")
+summaryVictimLabel.Size = UDim2.new(0, 165, 0, 40)
+summaryVictimLabel.Position = UDim2.new(0, 273, 0, 2)
+summaryVictimLabel.BackgroundTransparency = 1
+summaryVictimLabel.Text = "DE SOBREVIVENTE:\n..."
+summaryVictimLabel.TextColor3 = BONE
+summaryVictimLabel.Font = Enum.Font.GothamBold
+summaryVictimLabel.TextSize = 12
+summaryVictimLabel.TextXAlignment = Enum.TextXAlignment.Left
+summaryVictimLabel.TextYAlignment = Enum.TextYAlignment.Center
+summaryVictimLabel.TextTruncate = Enum.TextTruncate.AtEnd
+summaryVictimLabel.Parent = summaryStrip
+
 local listFrame = Instance.new("ScrollingFrame")
 listFrame.Name = "ListaClasses"
-listFrame.Size = UDim2.new(1, -24, 1, -108)
-listFrame.Position = UDim2.new(0, 12, 0, 98)
+listFrame.Size = UDim2.new(1, -24, 1, -154)
+listFrame.Position = UDim2.new(0, 12, 0, 144)
 listFrame.BackgroundTransparency = 1
 listFrame.BorderSizePixel = 0
 listFrame.ScrollBarThickness = 5
@@ -1056,6 +1148,31 @@ local function criarPrevia(parent, id, deCostas, tamanho, posicao)
 end
 
 
+-- Atualiza a faixa SEUS PERSONAGENS (1.0.5, item 12):
+-- redesenha as duas previas 3D e os nomes a partir dos
+-- atributos que o servidor mantem (SkinMonstro /
+-- SkinVitima). Chamada a cada buildList: abrir a loja,
+-- trocar de aba, comprar ou equipar refaz a faixa.
+local function refreshShopSummary()
+	for _, holder in ipairs({ summaryMonsterHolder, summaryVictimHolder }) do
+		for _, child in ipairs(holder:GetChildren()) do
+			child:Destroy()
+		end
+	end
+	local monsterId = player:GetAttribute("SkinMonstro")
+		or "MascaradoDoLago"
+	local victimId = player:GetAttribute("SkinVitima") or "NENHUMA"
+	criarPrevia(summaryMonsterHolder, monsterId, false,
+		UDim2.fromScale(1, 1), UDim2.new(0, 0, 0, 0))
+	criarPrevia(summaryVictimHolder,
+		if victimId == "NENHUMA" then "Sobrevivente" else victimId,
+		false, UDim2.fromScale(1, 1), UDim2.new(0, 0, 0, 0))
+	summaryMonsterLabel.Text = "DE ASSASSINO:\n"
+		.. (MONSTER_NAMES[monsterId] or monsterId)
+	summaryVictimLabel.Text = "DE SOBREVIVENTE:\n"
+		.. (SURVIVOR_NAMES[victimId] or victimId)
+end
+
 local entryFrames = {}
 local function buildList()
 	for _, frame in ipairs(entryFrames) do
@@ -1063,6 +1180,7 @@ local function buildList()
 	end
 	table.clear(entryFrames)
 
+	refreshShopSummary()
 	coinsLabel.Text = "MOEDAS " .. formatCoins(myCoins())
 	tabAssassins.BackgroundColor3 = if currentTab == "Assassinos"
 		then Color3.fromRGB(74, 30, 38) else Color3.fromRGB(30, 27, 38)
@@ -1440,6 +1558,24 @@ buildInventory = function()
 	local function unlocked(attribute)
 		return player:GetAttribute(attribute) == true
 	end
+
+	-- 1.0.5 (item 12): SEUS PERSONAGENS logo no topo --
+	-- as DUAS skins equipadas com previa 3D, para o
+	-- jogador ver quem ele vai virar (assassino ou
+	-- sobrevivente) sem entrar na partida. As listas
+	-- completas continuam nas secoes abaixo.
+	invAddSection("SEUS PERSONAGENS")
+	local eqMonsterId = equippedMonster or "MascaradoDoLago"
+	invAddRow("DE ASSASSINO: "
+			.. (MONSTER_NAMES[eqMonsterId] or eqMonsterId),
+		"é quem você vira quando a roleta te escolhe",
+		"✓ EQUIPADO", nil, eqMonsterId)
+	invAddRow("DE SOBREVIVENTE: "
+			.. (SURVIVOR_NAMES[equippedVictim] or equippedVictim),
+		"é você fugindo, salvando e consertando",
+		"✓ EQUIPADO", nil,
+		if equippedVictim == "NENHUMA" then "Sobrevivente"
+			else equippedVictim)
 
 	-- SOBREVIVENTES que ele tem (com o poder de cada um).
 	invAddSection("SOBREVIVENTES")

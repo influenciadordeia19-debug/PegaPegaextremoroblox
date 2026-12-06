@@ -1,7 +1,7 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO
 -- EXTREMO GAME BR SP
--- VERSAO 1.0.4
+-- VERSAO 1.0.5
 -- ServerScriptService
 -- ==========================================
 -- O que mudou na 0.3:
@@ -673,8 +673,14 @@ local MISSION_DEFS = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChi
 -- decoracoes e pelos personagens -- nao pela escuridao.
 Lighting.ClockTime = 17.9 -- entardecer de inverno
 Lighting.Brightness = 2.6
-Lighting.Ambient = Color3.fromRGB(98, 98, 130)
-Lighting.OutdoorAmbient = Color3.fromRGB(124, 120, 152)
+-- 1.0.5 (teste real da familia): a ARENA continuava
+-- escura no aparelho, mesmo depois da CLARIDADE 2.
+-- A luz ambiente subiu mais um degrau (o ceu do
+-- entardecer clareia o chao de neve em vez de so
+-- pintar de azul) e a arena ganhou postes no meio
+-- do campo + a arvore de Natal dela (ver ARENA).
+Lighting.Ambient = Color3.fromRGB(118, 118, 148)
+Lighting.OutdoorAmbient = Color3.fromRGB(142, 138, 170)
 Lighting.FogColor = Color3.fromRGB(70, 74, 104)
 Lighting.FogStart = 120
 Lighting.FogEnd = 380
@@ -701,6 +707,33 @@ if oldBase then oldBase:Destroy() end
 
 local oldSpawn = Workspace:FindFirstChild("SpawnLocation")
 if oldSpawn then oldSpawn:Destroy() end
+
+-- VARREDURA ANTI-BISCOITO (1.0.5, item 4): a familia
+-- AINDA viu um boneco de biscoito no teste, mas o
+-- codigo atual nao constroi NENHUM (a funcao saiu na
+-- 1.0.4). O que sobra so pode ser resto de versao
+-- antiga GRAVADO no arquivo do lugar (quem ja rodou
+-- o jogo no Studio com versoes velhas e salvou, o
+-- mapa antigo ficou cozinhado no .rbxl, fora da pasta
+-- que a limpeza acima apaga). Entao, antes de montar
+-- o mapa novo, varremos o Workspace inteiro: qualquer
+-- peca/modelo com "biscoito" ou "ginger" no nome e
+-- destruido (sobe ate o filho direto do Workspace e
+-- apaga ele inteiro). Personagens de jogadores nao
+-- tem esses nomes; o mapa novo ainda nem existe aqui.
+for _, inst in ipairs(Workspace:GetDescendants()) do
+	local nomeBaixo = string.lower(inst.Name)
+	if string.find(nomeBaixo, "biscoito", 1, true)
+		or string.find(nomeBaixo, "ginger", 1, true) then
+		local alvo = inst
+		while alvo.Parent and alvo.Parent ~= Workspace do
+			alvo = alvo.Parent
+		end
+		if alvo.Parent == Workspace then
+			alvo:Destroy()
+		end
+	end
+end
 
 local map = Instance.new("Folder")
 map.Name = "PegaPegaExtremo"
@@ -814,8 +847,11 @@ end
 
 -- ==========================================
 -- DOCES DE NATAL DECORATIVOS (0.9.1, pedido de Junior)
--- Bengalas de doce (candy cane) gigantes e medias e
--- biscoitos de gengibre enfeitando a vila e a arena.
+-- Bengalas de doce (candy cane) gigantes e medias
+-- enfeitando a vila e a arena. (Os bonecos de biscoito
+-- de gengibre que nasciam aqui SAIRAM na 1.0.4, a
+-- pedido da familia; a varredura da 1.0.5 apaga os
+-- restos gravados em arquivos de lugar antigos.)
 -- SO decoracao: TODAS as pecas nascem com CanCollide e
 -- CanTouch desligados (ninguem trava, ninguem sobe e
 -- nada captura ninguem) e ficam nas bordas e cantos,
@@ -826,8 +862,10 @@ end
 -- ==========================================
 local CANDY_RED = Color3.fromRGB(168, 44, 52) -- vermelho gasto
 local CANDY_WHITE = Color3.fromRGB(230, 224, 214) -- branco osso
-local GINGER_BROWN = Color3.fromRGB(146, 96, 54) -- massa de gengibre
-local ICING_WHITE = Color3.fromRGB(238, 232, 222) -- glace
+-- 1.0.5: as constantes GINGER_BROWN e ICING_WHITE
+-- sairam junto: eram das pecas dos bonecos de
+-- biscoito (removidos na 1.0.4) e nao tinham mais
+-- nenhum uso no codigo.
 
 local function candyCane(x, z, height, yaw)
 	local radius = math.max(0.5, height * 0.07)
@@ -1062,7 +1100,7 @@ local function snowPatch(x, z, size)
 end
 
 -- Neve caindo: um emissor invisivel bem alto sobre a area.
-local function snowfall(center, area)
+local function snowfall(center, area, densa)
 	local emitterPart = part("NeveCaindo", Vector3.new(area, 1, area),
 		center, SNOW, Enum.Material.SmoothPlastic)
 	emitterPart.Transparency = 1
@@ -1077,11 +1115,18 @@ local function snowfall(center, area)
 	-- A familia pediu NEVE CAINDO DE VERDADE: mais
 	-- flocos, maiores, mais opacos e com brilho proprio
 	-- para ler contra o ceu do entardecer.
-	emitter.Rate = 95
+	-- 1.0.5 (item 1): no print do teste real a neve
+	-- caindo NAO aparecia DENTRO da arena (o emissor
+	-- existia, mas espalhado numa area de 210x210 os
+	-- flocos ficavam ralos demais para a camera do
+	-- celular). A chamada da arena agora passa
+	-- "densa = true": taxa e tamanho maiores, para a
+	-- neve ser visivel no meio da partida.
+	emitter.Rate = if densa then 170 else 95
 	emitter.Lifetime = NumberRange.new(7, 10)
 	emitter.Speed = NumberRange.new(5, 8)
 	emitter.SpreadAngle = Vector2.new(12, 12)
-	emitter.Size = NumberSequence.new(0.7)
+	emitter.Size = NumberSequence.new(if densa then 0.9 else 0.7)
 	emitter.Transparency = NumberSequence.new(0.12)
 	emitter.LightEmission = 0.45
 	emitter.EmissionDirection = Enum.NormalId.Bottom
@@ -1091,12 +1136,123 @@ local function snowfall(center, area)
 end
 
 -- ==========================================
+-- ARVORE DE NATAL GIGANTE (funcao, 1.0.5 itens 2 e 10)
+-- A construcao e a MESMA da arvore do lobby (tronco
+-- grosso torto com raizes, 5 camadas de galhos em
+-- discos estreitando, neve em disco por camada,
+-- pontas de galho, anel de luzinhas, enfeites
+-- pendurados e estrela torta acesa com PointLight).
+-- A familia pediu a arvore da ARENA como COPIA da do
+-- lobby -- entao as duas nascem DESTA funcao, com a
+-- mesma beleza; nao existe "arvore menor" separada.
+-- "soTroncoColide": na arena (campo de corrida), so o
+-- TRONCO tem colisao -- os discos da copa ficam sem,
+-- para ninguem travar correndo em volta dela. No
+-- lobby o comportamento antigo fica como estava.
+-- ==========================================
+local function buildGiantTree(treeX, treeZ, soTroncoColide)
+	local trunk = part("TroncoArvoreGigante", Vector3.new(5.5, 18, 5.5),
+		Vector3.new(treeX, 9, treeZ), WOOD_DARK, Enum.Material.Wood)
+	trunk.CFrame = CFrame.new(treeX, 9, treeZ)
+		* CFrame.Angles(0, 0, math.rad(3))
+	for k = 1, 3 do
+		local a = (k / 3) * math.pi * 2 + 0.5
+		local rootPos = Vector3.new(treeX + math.cos(a) * 3.6, 0.9,
+			treeZ + math.sin(a) * 3.6)
+		local rootPart = part("RaizArvoreGigante",
+			Vector3.new(6.5, 1.8, 2.2), rootPos, WOOD_DARK,
+			Enum.Material.Wood)
+		rootPart.CFrame = CFrame.new(rootPos) * CFrame.Angles(0, -a, 0)
+		rootPart.CanCollide = false
+	end
+	local giantLayers = {
+		{ 34, 14, 4.6, 0 }, { 28, 21, 4.0, 1.6 }, { 22, 28, 3.4, 3.2 },
+		{ 16, 35, 2.8, 4.8 }, { 10.5, 41, 2.2, 6.2 },
+	}
+	for i, layer in ipairs(giantLayers) do
+		local w, y, th, lean = layer[1], layer[2], layer[3], layer[4]
+		local disc = part("CopaArvoreGigante", Vector3.new(th, w, w),
+			Vector3.new(treeX + lean, y, treeZ),
+			i % 2 == 0 and PINE or PINE_DARK, Enum.Material.Grass,
+			Enum.PartType.Cylinder)
+		disc.CFrame = CFrame.new(treeX + lean, y, treeZ)
+			* CFrame.Angles(0, 0, math.rad(90))
+		if soTroncoColide then
+			disc.CanCollide = false
+		end
+		local cap = part("NeveArvoreGigante",
+			Vector3.new(th * 0.45, w * 0.8, w * 0.8),
+			Vector3.new(treeX + lean, y + th * 0.55, treeZ), SNOW,
+			Enum.Material.Snow, Enum.PartType.Cylinder)
+		cap.CFrame = CFrame.new(treeX + lean, y + th * 0.55, treeZ)
+			* CFrame.Angles(0, 0, math.rad(90))
+		cap.CanCollide = false
+		if i <= 3 then
+			for k = 1, 4 do
+				local a = (k / 4) * math.pi * 2 + i * 0.8
+				local tipPos = Vector3.new(
+					treeX + lean + math.cos(a) * w * 0.52, y - th * 0.3,
+					treeZ + math.sin(a) * w * 0.52)
+				local tip = part("GalhoArvoreGigante",
+					Vector3.new(5, 0.8, 1.4), tipPos, PINE_DARK,
+					Enum.Material.Grass)
+				tip.CFrame = CFrame.new(tipPos)
+					* CFrame.Angles(0, -a, math.rad(-10))
+				tip.CanCollide = false
+			end
+		end
+		-- Anel de luzinhas em cada camada.
+		local bulbs = 11 - i
+		for j = 1, bulbs do
+			local angle = (j / bulbs) * math.pi * 2 + i * 0.7
+			local radius = w * 0.46
+			bulb(Vector3.new(treeX + lean + math.cos(angle) * radius,
+				y - th * 0.4, treeZ + math.sin(angle) * radius),
+				BULB_COLORS[(j % #BULB_COLORS) + 1], j % 3 == 0)
+		end
+		-- Enfeites pendurados nas camadas 2 e 4.
+		if i == 2 or i == 4 then
+			for k = 1, 3 do
+				local a = (k / 3) * math.pi * 2 + i * 1.1
+				bulb(Vector3.new(treeX + lean + math.cos(a) * w * 0.4,
+					y - th - 1.1, treeZ + math.sin(a) * w * 0.4),
+					BULB_COLORS[(k % #BULB_COLORS) + 1], k == 1)
+			end
+		end
+	end
+	-- Estrela torta e apagando no topo (com a luz dela:
+	-- na arena, esta PointLight conta como uma das
+	-- luzes reais novas do item 3 da 1.0.5).
+	local star = part("EstrelaArvore", Vector3.new(4.6, 4.6, 1),
+		Vector3.new(treeX + 7.4, 49, treeZ),
+		Color3.fromRGB(255, 214, 120), Enum.Material.Neon)
+	star.CFrame = CFrame.new(treeX + 7.4, 49, treeZ)
+		* CFrame.Angles(0, 0, math.rad(24))
+	star.CanCollide = false
+	table.insert(flickerLights, { Part = star,
+		Color = Color3.fromRGB(255, 214, 120) })
+	local treeLight = Instance.new("PointLight")
+	treeLight.Color = Color3.fromRGB(255, 190, 130)
+	treeLight.Brightness = 1.3
+	treeLight.Range = 46
+	treeLight.Parent = star
+end
+
+-- ==========================================
 -- ARENA: vila nevada sombria (0.9.3: mapa mais fechado,
 -- com corredores/becos e o TERRACO elevado no norte;
 -- ate a 0.9.2 valiam as rotas abertas da 0.5)
 -- ==========================================
+-- 1.0.5 (item 1, print do teste): o chao da arena
+-- aparecia AZUL-ESCURO no celular, nao neve branca --
+-- a pedra Slate escura por baixo "vazava" o tom da
+-- cena. Agora a PROPRIA peca do chao e neve (cor
+-- branca viva + material Snow): mesmo se a camada
+-- fina de cima falhar em algum aparelho, o piso
+-- continua branco.
 part("Chao da Arena", Vector3.new(220, 4, 220),
-	Vector3.new(0, -2, 0), Color3.fromRGB(52, 58, 72), Enum.Material.Slate)
+	Vector3.new(0, -2, 0), Color3.fromRGB(233, 239, 249),
+	Enum.Material.Snow)
 
 -- CHAO COM NEVE (1.0.4, audio da familia): uma camada
 -- fina de neve sobre o chao da arena inteira (e outra
@@ -1104,8 +1260,12 @@ part("Chao da Arena", Vector3.new(220, 4, 220),
 -- ~0,1 stud nela, que e o visual de pisar em neve. Os
 -- caminhos de pedra (y maior) continuam aparecendo
 -- por cima, marcando as rotas.
-local snowArena = part("NeveChaoArena", Vector3.new(218, 0.12, 218),
-	Vector3.new(0, 0.05, 0), SNOW, Enum.Material.Snow)
+-- 1.0.5: a camada ficou MAIS BRANCA que o SNOW comum
+-- e um pouco mais grossa -- no print do teste real ela
+-- ainda lia como azul sob a atmosfera do entardecer.
+local snowArena = part("NeveChaoArena", Vector3.new(218, 0.18, 218),
+	Vector3.new(0, 0.07, 0), Color3.fromRGB(242, 246, 253),
+	Enum.Material.Snow)
 snowArena.CanCollide = false
 snowArena.CanTouch = false
 
@@ -1152,15 +1312,23 @@ arenaWall("Parede Oeste", Vector3.new(4, 20, 220), Vector3.new(-112, 10, 0), fal
 -- altura: fecham a arena inteira, inclusive a saida por
 -- cima do TERRACO (o deck fica em z -100..-64, encostado
 -- na parede norte). Nada aparece na camera.
+-- 1.0.5 (item 9): as paredes engrossaram de 2 para 6
+-- studs. No celular com FPS baixo, um jogador correndo
+-- a ~28 studs/s anda quase 3 studs por quadro -- com
+-- parede de 2, a fisica podia ATRAVESSAR a parede num
+-- quadro so (foi assim que um jogador "saiu do
+-- cenario no meio do jogo"). Com 6 de espessura, nem
+-- no pior quadro ele cruza. A face de dentro continua
+-- em +-109: o campo jogavel nao encolheu.
 for _, wall in ipairs({
-	part("ParedeInvisivelArenaN", Vector3.new(222, 44, 2),
-		Vector3.new(0, 22, -109.5), Color3.fromRGB(255, 255, 255)),
-	part("ParedeInvisivelArenaS", Vector3.new(222, 44, 2),
-		Vector3.new(0, 22, 109.5), Color3.fromRGB(255, 255, 255)),
-	part("ParedeInvisivelArenaO", Vector3.new(2, 44, 222),
-		Vector3.new(-109.5, 22, 0), Color3.fromRGB(255, 255, 255)),
-	part("ParedeInvisivelArenaL", Vector3.new(2, 44, 222),
-		Vector3.new(109.5, 22, 0), Color3.fromRGB(255, 255, 255)),
+	part("ParedeInvisivelArenaN", Vector3.new(234, 44, 6),
+		Vector3.new(0, 22, -112), Color3.fromRGB(255, 255, 255)),
+	part("ParedeInvisivelArenaS", Vector3.new(234, 44, 6),
+		Vector3.new(0, 22, 112), Color3.fromRGB(255, 255, 255)),
+	part("ParedeInvisivelArenaO", Vector3.new(6, 44, 234),
+		Vector3.new(-112, 22, 0), Color3.fromRGB(255, 255, 255)),
+	part("ParedeInvisivelArenaL", Vector3.new(6, 44, 234),
+		Vector3.new(112, 22, 0), Color3.fromRGB(255, 255, 255)),
 }) do
 	wall.Transparency = 1
 	wall.CanTouch = false
@@ -1665,8 +1833,33 @@ lampPost(0, -100, true)
 lampPost(0, 100, true)
 lampPost(-100, 0, false)
 lampPost(100, 0, false)
+-- 1.0.5 (item 3): a arena CONTINUAVA escura no teste
+-- real -- os postes estavam todos nas BORDAS e o meio
+-- do campo ficava no escuro. Agora: 4 postes Neon nos
+-- quadrantes do meio do campo (so visual, sem luz
+-- nova) + 1 poste com luz de verdade perto do spawn
+-- sul. Luzes reais novas na arena: esta + a da
+-- estrela da arvore (abaixo) = 2, dentro do limite
+-- combinado para nao pesar no celular.
+lampPost(-58, -58, false)
+lampPost(58, -58, false)
+lampPost(-58, 58, false)
+lampPost(58, 58, false)
+lampPost(-30, 62, true)
 
-snowfall(Vector3.new(0, 55, 0), 210)
+-- ARVORE DE NATAL DA ARENA (1.0.5, itens 2 e 10):
+-- a familia pediu uma arvore grande e bonita NO MEIO
+-- da arena, ponto de corrida e de foto -- e que ela
+-- fosse a COPIA da arvore do lobby, nao uma versao
+-- menor. Ela nasce da MESMA funcao buildGiantTree.
+-- Posicao (0, 40): metade sul do campo, fora do
+-- terraco (norte), longe dos 3 geradores e dos spawns
+-- de canto; o tronco (raio ~3) deixa a volta inteira
+-- livre para correr em circulo, e so o TRONCO colide.
+buildGiantTree(0, 40, true)
+
+-- 1.0.5: neve caindo DENSA dentro da arena (item 1).
+snowfall(Vector3.new(0, 55, 0), 210, true)
 
 -- Doces decorativos da ARENA (0.9.1): bengalas nos cantos
 -- e encostadas nas paredes, longe dos spawns (+-75),
@@ -1783,15 +1976,18 @@ stringLights(Vector3.new(288, 18.8, 68), Vector3.new(312, 18.8, 68), 12, 2)
 -- para a arena sempre foi por teleporte do servidor,
 -- ninguem atravessa o portao andando.
 -- ==========================================
+-- 1.0.5 (item 9): paredes do lobby tambem de 2 para 6
+-- de espessura (mesma protecao contra atravessar em
+-- FPS baixo); as faces de dentro nao mudaram.
 for _, wall in ipairs({
-	part("ParedeInvisivelLobbyN", Vector3.new(144, 30, 2),
-		Vector3.new(300, 15, -70), Color3.fromRGB(255, 255, 255)),
-	part("ParedeInvisivelLobbyS", Vector3.new(144, 30, 2),
-		Vector3.new(300, 15, 70), Color3.fromRGB(255, 255, 255)),
-	part("ParedeInvisivelLobbyO", Vector3.new(2, 30, 144),
-		Vector3.new(230, 15, 0), Color3.fromRGB(255, 255, 255)),
-	part("ParedeInvisivelLobbyL", Vector3.new(2, 30, 144),
-		Vector3.new(370, 15, 0), Color3.fromRGB(255, 255, 255)),
+	part("ParedeInvisivelLobbyN", Vector3.new(156, 30, 6),
+		Vector3.new(300, 15, -73), Color3.fromRGB(255, 255, 255)),
+	part("ParedeInvisivelLobbyS", Vector3.new(156, 30, 6),
+		Vector3.new(300, 15, 73), Color3.fromRGB(255, 255, 255)),
+	part("ParedeInvisivelLobbyO", Vector3.new(6, 30, 156),
+		Vector3.new(227, 15, 0), Color3.fromRGB(255, 255, 255)),
+	part("ParedeInvisivelLobbyL", Vector3.new(6, 30, 156),
+		Vector3.new(373, 15, 0), Color3.fromRGB(255, 255, 255)),
 }) do
 	wall.Transparency = 1
 	wall.CanTouch = false
@@ -1890,84 +2086,10 @@ local treeX, treeZ = 300, -38
 -- 12 - i) para compensar as pecas novas: o total de
 -- pecas da arvore sobe pouco e NENHUMA luz nova foi
 -- criada (a PointLight continua sendo so a da estrela).
-local trunk = part("TroncoArvoreGigante", Vector3.new(5.5, 18, 5.5),
-	Vector3.new(treeX, 9, treeZ), WOOD_DARK, Enum.Material.Wood)
-trunk.CFrame = CFrame.new(treeX, 9, treeZ) * CFrame.Angles(0, 0, math.rad(3))
-for k = 1, 3 do
-	local a = (k / 3) * math.pi * 2 + 0.5
-	local rootPos = Vector3.new(treeX + math.cos(a) * 3.6, 0.9,
-		treeZ + math.sin(a) * 3.6)
-	local rootPart = part("RaizArvoreGigante", Vector3.new(6.5, 1.8, 2.2),
-		rootPos, WOOD_DARK, Enum.Material.Wood)
-	rootPart.CFrame = CFrame.new(rootPos) * CFrame.Angles(0, -a, 0)
-	rootPart.CanCollide = false
-end
-local giantLayers = {
-	{ 34, 14, 4.6, 0 }, { 28, 21, 4.0, 1.6 }, { 22, 28, 3.4, 3.2 },
-	{ 16, 35, 2.8, 4.8 }, { 10.5, 41, 2.2, 6.2 },
-}
-for i, layer in ipairs(giantLayers) do
-	local w, y, th, lean = layer[1], layer[2], layer[3], layer[4]
-	local disc = part("CopaArvoreGigante", Vector3.new(th, w, w),
-		Vector3.new(treeX + lean, y, treeZ),
-		i % 2 == 0 and PINE or PINE_DARK, Enum.Material.Grass,
-		Enum.PartType.Cylinder)
-	disc.CFrame = CFrame.new(treeX + lean, y, treeZ)
-		* CFrame.Angles(0, 0, math.rad(90))
-	local cap = part("NeveArvoreGigante",
-		Vector3.new(th * 0.45, w * 0.8, w * 0.8),
-		Vector3.new(treeX + lean, y + th * 0.55, treeZ), SNOW,
-		Enum.Material.Snow, Enum.PartType.Cylinder)
-	cap.CFrame = CFrame.new(treeX + lean, y + th * 0.55, treeZ)
-		* CFrame.Angles(0, 0, math.rad(90))
-	cap.CanCollide = false
-	if i <= 3 then
-		for k = 1, 4 do
-			local a = (k / 4) * math.pi * 2 + i * 0.8
-			local tipPos = Vector3.new(
-				treeX + lean + math.cos(a) * w * 0.52, y - th * 0.3,
-				treeZ + math.sin(a) * w * 0.52)
-			local tip = part("GalhoArvoreGigante",
-				Vector3.new(5, 0.8, 1.4), tipPos, PINE_DARK,
-				Enum.Material.Grass)
-			tip.CFrame = CFrame.new(tipPos)
-				* CFrame.Angles(0, -a, math.rad(-10))
-			tip.CanCollide = false
-		end
-	end
-	-- Anel de luzinhas em cada camada.
-	local bulbs = 11 - i
-	for j = 1, bulbs do
-		local angle = (j / bulbs) * math.pi * 2 + i * 0.7
-		local radius = w * 0.46
-		bulb(Vector3.new(treeX + lean + math.cos(angle) * radius,
-			y - th * 0.4, treeZ + math.sin(angle) * radius),
-			BULB_COLORS[(j % #BULB_COLORS) + 1], j % 3 == 0)
-	end
-	-- Enfeites pendurados de verdade (bolinhas maiores
-	-- penduradas abaixo da borda) nas camadas 2 e 4.
-	if i == 2 or i == 4 then
-		for k = 1, 3 do
-			local a = (k / 3) * math.pi * 2 + i * 1.1
-			bulb(Vector3.new(treeX + lean + math.cos(a) * w * 0.4,
-				y - th - 1.1, treeZ + math.sin(a) * w * 0.4),
-				BULB_COLORS[(k % #BULB_COLORS) + 1], k == 1)
-		end
-	end
-end
--- Estrela torta e apagando no topo.
-local star = part("EstrelaArvore", Vector3.new(4.6, 4.6, 1),
-	Vector3.new(treeX + 7.4, 49, treeZ), Color3.fromRGB(255, 214, 120),
-	Enum.Material.Neon)
-star.CFrame = CFrame.new(treeX + 7.4, 49, treeZ)
-	* CFrame.Angles(0, 0, math.rad(24))
-star.CanCollide = false
-table.insert(flickerLights, { Part = star, Color = Color3.fromRGB(255, 214, 120) })
-local treeLight = Instance.new("PointLight")
-treeLight.Color = Color3.fromRGB(255, 190, 130)
-treeLight.Brightness = 1.3
-treeLight.Range = 46
-treeLight.Parent = star
+-- 1.0.5: a construcao inteira mora agora na funcao
+-- buildGiantTree (acima da ARENA) -- a arvore da ARENA
+-- e uma COPIA desta, feita pela mesma funcao.
+buildGiantTree(treeX, treeZ, false)
 
 -- Presentes estranhos em volta da arvore.
 giftBox(284, -24, 6, Color3.fromRGB(88, 44, 52), 12)
@@ -3198,43 +3320,52 @@ local function attachAssassinScythe(folder, character)
 	local wood = Color3.fromRGB(92, 66, 40) -- madeira gasta
 	local bladeColor = Color3.fromRGB(158, 162, 168) -- metal gasto
 
+	-- 1.0.5 (item 5, print do teste): a foice antiga era
+	-- um PALITO FINO -- cabo de 0,18 de grossura e
+	-- lamina de 5 pedacinhos de 0,28; de costas, no
+	-- print, ela lia como uma LINHA atras do monstro.
+	-- Refeita MAIOR E LEGIVEL, no mesmo padrao da foice
+	-- grande do Espantalho: cabo grosso de 3,6, anel e
+	-- bico maiores e lamina de 6 pedacos LARGOS (0,5 de
+	-- altura x 1,35 de comprimento) num arco de raio
+	-- 0,85. Continua soldada NA MAO DIREITA, inclinada
+	-- em posicao de uso, e todas as pecas mantem o
+	-- prefixo "Foice" (o brilho do golpe cobre a arma
+	-- inteira, como sempre).
 	-- Cabo atravessando a mao, inclinado para frente.
-	-- Comprimento 3,0 (a do Espantalho tem 4,4).
 	local handle = skinPart(folder, "FoiceCabo",
-		Vector3.new(0.18, 3.0, 0.18), wood, Enum.PartType.Cylinder)
+		Vector3.new(0.26, 3.6, 0.26), wood, Enum.PartType.Cylinder)
 	handle.Material = Enum.Material.Wood
-	weldTo(handle, hand, CFrame.new(0, 0.55, -0.4)
+	weldTo(handle, hand, CFrame.new(0, 0.75, -0.45)
 		* CFrame.Angles(math.rad(55), 0, math.rad(90)))
 
-	-- 1.0.4 (item 12): a foice estava INCOMPLETA no
-	-- teste (a familia reclamou): faltava a ligacao da
-	-- lamina com o cabo e as pecinhas tinham buraco
-	-- entre elas. Agora: ANEL de metal abraçando o cabo
-	-- bem embaixo da lamina, BICO traseiro na base da
-	-- lamina (a "cabeca" completa da foice) e pecinhas
-	-- mais compridas e juntas (sem vao no arco).
+	-- ANEL de metal abracando o cabo bem embaixo da
+	-- lamina e BICO traseiro na base dela (a "cabeca"
+	-- completa da foice, da 1.0.4) -- agora maiores,
+	-- acompanhando o cabo novo.
 	local ring = skinPart(folder, "FoiceAnel",
-		Vector3.new(0.3, 0.34, 0.3), bladeColor, Enum.PartType.Cylinder)
+		Vector3.new(0.42, 0.44, 0.42), bladeColor, Enum.PartType.Cylinder)
 	ring.Material = Enum.Material.Metal
-	weldTo(ring, hand, CFrame.new(0, 1.68, -0.4)
+	weldTo(ring, hand, CFrame.new(0, 2.02, -0.45)
 		* CFrame.Angles(math.rad(55), 0, math.rad(90)))
 	local spike = skinPart(folder, "FoiceBico",
-		Vector3.new(0.09, 0.3, 0.55), bladeColor)
+		Vector3.new(0.13, 0.45, 0.8), bladeColor)
 	spike.Material = Enum.Material.Metal
-	weldTo(spike, hand, CFrame.new(0, 1.86, 0.08)
+	weldTo(spike, hand, CFrame.new(0, 2.22, 0.14)
 		* CFrame.Angles(math.rad(35), 0, 0))
 
-	-- Lamina curva: 5 pecinhas em arco na ponta de cima
-	-- do cabo, arco menor que o da foice do Espantalho.
-	for i = 0, 4 do
-		local angle = i * 22 -- graus de curva de cada pedaco
+	-- Lamina curva: 6 pecas LARGAS em arco na ponta de
+	-- cima do cabo -- silhueta de foice de verdade,
+	-- legivel de frente, de lado e de costas.
+	for i = 0, 5 do
+		local angle = i * 20 -- graus de curva de cada pedaco
 		local piece = skinPart(folder, "FoiceLamina",
-			Vector3.new(0.08, 0.28, 0.9), bladeColor)
+			Vector3.new(0.13, 0.5, 1.35), bladeColor)
 		piece.Material = Enum.Material.Metal
 		weldTo(piece, hand, CFrame.new(
 			0,
-			1.78 + math.sin(math.rad(angle)) * 0.58,
-			-0.4 - (1 - math.cos(math.rad(angle))) * 0.58 - i * 0.17
+			2.08 + math.sin(math.rad(angle)) * 0.85,
+			-0.45 - (1 - math.cos(math.rad(angle))) * 0.85 - i * 0.24
 		) * CFrame.Angles(math.rad(55 + angle), 0, 0))
 	end
 end
@@ -3255,8 +3386,11 @@ local function attachScythe(folder, character)
 	local bladeColor = Color3.fromRGB(158, 162, 168) -- metal gasto
 
 	-- Cabo comprido atravessando a mao, inclinado para frente.
+	-- 1.0.5 (item 5): lamina um pouco mais larga/comprida
+	-- para acompanhar o novo padrao de legibilidade da
+	-- foice padrao (a do Espantalho continua a maior).
 	local handle = skinPart(folder, "FoiceCabo",
-		Vector3.new(0.2, 4.4, 0.2), wood, Enum.PartType.Cylinder)
+		Vector3.new(0.24, 4.4, 0.24), wood, Enum.PartType.Cylinder)
 	handle.Material = Enum.Material.Wood
 	weldTo(handle, hand, CFrame.new(0, 0.9, -0.5)
 		* CFrame.Angles(math.rad(55), 0, math.rad(90)))
@@ -3265,7 +3399,7 @@ local function attachScythe(folder, character)
 	for i = 0, 4 do
 		local angle = i * 24 -- graus de curva de cada pedaco
 		local piece = skinPart(folder, "FoiceLamina",
-			Vector3.new(0.09, 0.34, 0.95), bladeColor)
+			Vector3.new(0.12, 0.44, 1.2), bladeColor)
 		piece.Material = Enum.Material.Metal
 		weldTo(piece, hand, CFrame.new(
 			0,
@@ -3356,7 +3490,7 @@ local function attachClownHammer(folder, character)
 	local hand = monsterHand(character, "Right")
 	if not hand then return end
 	local handle = skinPart(folder, "FoiceMarteloCabo",
-		Vector3.new(0.17, 2.3, 0.17), Color3.fromRGB(70, 52, 34),
+		Vector3.new(0.22, 2.3, 0.22), Color3.fromRGB(70, 52, 34),
 		Enum.PartType.Cylinder)
 	handle.Material = Enum.Material.Wood
 	weldTo(handle, hand, CFrame.new(0, 0.45, -0.3)
@@ -3382,8 +3516,12 @@ local function attachCandyCane(folder, character)
 	if not hand then return end
 	local white = Color3.fromRGB(245, 245, 245)
 	local red = Color3.fromRGB(200, 40, 50)
+	-- 1.0.5 (item 5): cabo da bengala um pouco mais
+	-- grosso, no mesmo padrao de legibilidade das
+	-- outras armas (a cabeca do martelo do Palhaco e o
+	-- porrete do Ogro ja eram grandes e ficaram).
 	local shaft = skinPart(folder, "FoiceBengalaCabo",
-		Vector3.new(0.22, 2.7, 0.22), white, Enum.PartType.Cylinder)
+		Vector3.new(0.27, 2.7, 0.27), white, Enum.PartType.Cylinder)
 	weldTo(shaft, hand, CFrame.new(0, 0.5, -0.3)
 		* CFrame.Angles(math.rad(55), 0, math.rad(90)))
 	for i = 0, 3 do
@@ -3439,8 +3577,12 @@ local function attachVampireClaws(folder, character)
 		local hand = monsterHand(character, side)
 		if hand then
 			for i = -1, 1 do
+				-- 1.0.5 (item 5): garras um pouco maiores
+				-- para lerem na mao mesmo de longe (a
+				-- Vampira nao tem arma de mao: a arma
+				-- DELA sao as garras e as presas).
 				local claw = skinPart(folder, "FoiceGarra",
-					Vector3.new(0.07, 0.75, 0.16),
+					Vector3.new(0.1, 0.95, 0.2),
 					Color3.fromRGB(226, 220, 200))
 				claw.Material = Enum.Material.Metal
 				weldTo(claw, hand, CFrame.new(i * 0.22, -0.35, -0.3)
@@ -5595,6 +5737,27 @@ local function setupPlayer(player)
 			attachSurvivorSkin(player)
 		end
 
+		-- 1.0.5 (item 6, print do teste): o monstro
+		-- aparecia como AVATAR COMUM, sem mascara nem
+		-- pecas da skin. Causa achada na auditoria: o
+		-- visual do monstro era aplicado UMA vez, no
+		-- comeco da rodada -- se o personagem RENASCIA
+		-- no meio dela (reset no menu do Roblox, morte
+		-- no Play Solo do Studio, queda seguida de
+		-- respawn), o personagem novo nascia LIMPO e
+		-- NINGUEM reaplicava a skin: o trecho acima so
+		-- cuidava da skin de SOBREVIVENTE. Agora o
+		-- monstro participante renasce COM a skin
+		-- equipada, a vida e a velocidade da partida.
+		if roundActive and participants[player]
+			and roles[player] == "MONSTRO"
+			and states[player] ~= "ELIMINADO" then
+			applyMonsterSkin(player)
+			applyHealth(player)
+			applySpeed(player)
+			syncBars(player)
+		end
+
 		-- Quem nasce fora da rodada (ou ja eliminado) vai para o lobby.
 		if not roundActive or not participants[player]
 			or states[player] == "ELIMINADO" then
@@ -5792,6 +5955,44 @@ local function tryRescue(rescuer, target)
 		{ Size = 0.3, Life = 0.6, Rise = 2.6 })
 end
 
+-- Deita o personagem CAIDO no chao (a pose de caido):
+-- acha o chao embaixo por raycast, deita mantendo a
+-- direcao guardada (downYaw) e ancora o root. Usada
+-- pela derrubada (knockDown) E pela rede de seguranca
+-- da 1.0.5: quando um caido e devolvido de fora do
+-- mapa, ele volta DEITADO, sem mudar de estado.
+local function lieDownOnGround(player)
+	local character = player.Character
+	if not character then return end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if not humanoid or not root then return end
+	humanoid.AutoRotate = false
+	humanoid.PlatformStand = true
+	local yaw = downYaw[player]
+	if not yaw then
+		local look = root.CFrame.LookVector
+		yaw = math.atan2(-look.X, -look.Z)
+		downYaw[player] = yaw
+	end
+	local rayParams = RaycastParams.new()
+	rayParams.FilterType = Enum.RaycastFilterType.Exclude
+	rayParams.FilterDescendantsInstances = { character }
+	local hit = Workspace:Raycast(root.Position,
+		Vector3.new(0, -12, 0), rayParams)
+	local groundY = if hit then hit.Position.Y + 1
+		else root.Position.Y - 2
+	local lyingPosition = Vector3.new(root.Position.X, groundY,
+		root.Position.Z)
+	character:PivotTo(
+		CFrame.new(lyingPosition) * CFrame.Angles(0, yaw, 0)
+			* CFrame.Angles(math.rad(-90), 0, 0)
+	)
+	root.Anchored = true
+	root.AssemblyLinearVelocity = Vector3.zero
+	root.AssemblyAngularVelocity = Vector3.zero
+end
+
 -- ==========================================
 -- DERRUBAR A VITIMA (primeira captura)
 -- ==========================================
@@ -5816,28 +6017,13 @@ local function knockDown(player)
 	end
 
 	applySpeed(player)
-	humanoid.AutoRotate = false
-	humanoid.PlatformStand = true
 
-	-- Deita o personagem no chao, mantendo a direcao que ele olhava.
+	-- Deita o personagem no chao, mantendo a direcao
+	-- que ele olhava (a pose mora em lieDownOnGround,
+	-- compartilhada com a rede de seguranca da 1.0.5).
 	local look = root.CFrame.LookVector
-	local yaw = math.atan2(-look.X, -look.Z)
-	downYaw[player] = yaw
-
-	-- Acha o chao embaixo para o corpo nao ficar flutuando.
-	local rayParams = RaycastParams.new()
-	rayParams.FilterType = Enum.RaycastFilterType.Exclude
-	rayParams.FilterDescendantsInstances = { player.Character }
-	local hit = Workspace:Raycast(root.Position, Vector3.new(0, -12, 0), rayParams)
-	local groundY = if hit then hit.Position.Y + 1 else root.Position.Y - 2
-	local lyingPosition = Vector3.new(root.Position.X, groundY, root.Position.Z)
-	player.Character:PivotTo(
-		CFrame.new(lyingPosition) * CFrame.Angles(0, yaw, 0)
-			* CFrame.Angles(math.rad(-90), 0, 0)
-	)
-	root.Anchored = true
-	root.AssemblyLinearVelocity = Vector3.zero
-	root.AssemblyAngularVelocity = Vector3.zero
+	downYaw[player] = math.atan2(-look.X, -look.Z)
+	lieDownOnGround(player)
 
 	setHighlight(player, YELLOW)
 
@@ -7532,18 +7718,20 @@ block("TesteChegada", Vector3.new(16, 0.4, 16), CFrame.new(0, 0.2, 545),
 -- da para pular por cima e cair no vazio. Estas quatro
 -- pecas invisiveis (24 de altura) fecham a praca inteira
 -- sem aparecer na camera nem mudar o visual.
+-- 1.0.5 (item 9): paredes da area de teste tambem de
+-- 2 para 6 de espessura (mesma protecao).
 for _, wall in ipairs({
-	block("TesteParedeInvisivelN", Vector3.new(76, 24, 2),
-		CFrame.new(0, 12, 482.5), Color3.fromRGB(255, 255, 255),
+	block("TesteParedeInvisivelN", Vector3.new(88, 24, 6),
+		CFrame.new(0, 12, 480.5), Color3.fromRGB(255, 255, 255),
 		Enum.Material.SmoothPlastic, testFolder),
-	block("TesteParedeInvisivelS", Vector3.new(76, 24, 2),
-		CFrame.new(0, 12, 557.5), Color3.fromRGB(255, 255, 255),
+	block("TesteParedeInvisivelS", Vector3.new(88, 24, 6),
+		CFrame.new(0, 12, 559.5), Color3.fromRGB(255, 255, 255),
 		Enum.Material.SmoothPlastic, testFolder),
-	block("TesteParedeInvisivelO", Vector3.new(2, 24, 76),
-		CFrame.new(-37.5, 12, 520), Color3.fromRGB(255, 255, 255),
+	block("TesteParedeInvisivelO", Vector3.new(6, 24, 88),
+		CFrame.new(-39.5, 12, 520), Color3.fromRGB(255, 255, 255),
 		Enum.Material.SmoothPlastic, testFolder),
-	block("TesteParedeInvisivelL", Vector3.new(2, 24, 76),
-		CFrame.new(37.5, 12, 520), Color3.fromRGB(255, 255, 255),
+	block("TesteParedeInvisivelL", Vector3.new(6, 24, 88),
+		CFrame.new(39.5, 12, 520), Color3.fromRGB(255, 255, 255),
 		Enum.Material.SmoothPlastic, testFolder),
 }) do
 	wall.Transparency = 1
@@ -8600,14 +8788,34 @@ end)
 -- travar a rodada:
 -- * participante de rodada -> o monstro volta ao meio
 --   do terraco (MONSTER_SPAWN); o fugitivo, a um spawn
---   da arena. Quem esta CAIDO nao e movido (a contagem
---   do resgate manda nele; caido nao cai).
+--   da arena.
 -- * quem esta na area de teste -> a plataforma de
 --   chegada do teste.
 -- * qualquer outro caso -> o lobby.
 -- O teleport ja zera a velocidade, entao nao ha loop de
 -- queda. A checagem roda a cada 0,5s e e so leitura de
 -- posicao: custo desprezivel.
+--
+-- 1.0.5 (item 9, bug do celular: um jogador "saiu do
+-- cenario no meio do jogo"): a auditoria achou DOIS
+-- furos que a rede antiga nao cobria:
+-- (a) ela so olhava a ALTURA (y < -25). Quem escapava
+--     de LADO (por cima/atraves da cerca, empurrao,
+--     FPS baixo) e caia no chao do mundo FORA da arena
+--     -- ou ficava preso atras das cercas -- nunca
+--     voltava. Agora, participante de rodada ativa
+--     fora do retangulo da arena (|x| ou |z| > 112)
+--     volta para um spawn DA ARENA na mesma checagem,
+--     mesmo sem ter caido.
+-- (b) quem estava CAIDO era IGNORADO ("caido nao
+--     cai") -- verdade enquanto ele esta ancorado,
+--     mas se o chao sob ele some ou a fisica o solta,
+--     ele caia para sempre e a rodada travava. Agora
+--     o caido tambem e devolvido (para um spawn da
+--     arena) e a pose de caido e REAPLICADA
+--     (lieDownOnGround): ele volta CAIDO, deitado,
+--     com o tempo de resgate correndo igual -- o
+--     estado nao muda.
 -- ==========================================
 task.spawn(function()
 	while true do
@@ -8616,19 +8824,34 @@ task.spawn(function()
 			local character = player.Character
 			local root = character
 				and character:FindFirstChild("HumanoidRootPart")
-			if root and root.Position.Y < -25 then
-				if roundActive and participants[player]
-					and states[player] ~= "CAIDO"
-					and states[player] ~= "ELIMINADO" then
-					if roles[player] == "MONSTRO" then
-						teleport(player, MONSTER_SPAWN)
-					else
-						teleport(player, arenaPositions[5])
+			if root then
+				local pos = root.Position
+				local emPartida = roundActive and participants[player]
+					and states[player] ~= "ELIMINADO"
+				local foraDaArena = emPartida
+					and (math.abs(pos.X) > 112
+						or math.abs(pos.Z) > 112)
+				if pos.Y < -25 or foraDaArena then
+					if emPartida then
+						-- Em partida: volta para um spawn
+						-- VALIDO DA ARENA (nunca o lobby).
+						if roles[player] == "MONSTRO" then
+							teleport(player, MONSTER_SPAWN)
+						else
+							teleport(player, arenaPositions[5])
+						end
+						-- Caido continua caido: reaplica
+						-- a pose deitada no spawn novo.
+						if states[player] == "CAIDO" then
+							lieDownOnGround(player)
+						end
+					elseif pos.Y < -25 then
+						if player:GetAttribute("EmTeste") == true then
+							teleport(player, Vector3.new(0, 4, 545))
+						else
+							teleport(player, lobbyPosition)
+						end
 					end
-				elseif player:GetAttribute("EmTeste") == true then
-					teleport(player, Vector3.new(0, 4, 545))
-				else
-					teleport(player, lobbyPosition)
 				end
 			end
 		end
@@ -8887,6 +9110,20 @@ while true do
 			end
 		end
 		rouletteActive = false
+
+		-- 1.0.5 (item 6): rede de seguranca do visual do
+		-- monstro -- se por qualquer motivo o personagem
+		-- do assassino estiver SEM a pasta da skin quando
+		-- a partida abre (troca de personagem durante a
+		-- roleta/abertura), reaplica na hora. Com a pasta
+		-- presente, nao mexe em nada (sem piscar).
+		do
+			local monsterChar = monster.Character
+			if monsterChar
+				and not monsterChar:FindFirstChild("SkinMonstroVisual") then
+				applyMonsterSkin(monster)
+			end
+		end
 
 		-- (0.9.1) Sem connectMonsterTouch: encostar nao
 		-- captura mais. O monstro derruba so com o golpe

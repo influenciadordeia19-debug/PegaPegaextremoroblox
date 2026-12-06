@@ -729,3 +729,64 @@ Especificação: `CATALOGO.md` + artes solo/capa aprovadas. Tudo continua sendo 
 - Arcos da roleta menores que 12° (1.500 moedas 2% e Hacker X1 1%) não têm rótulo na roda — a porcentagem deles está na linha CHANCES.
 - A invisibilidade do Ninja esconde o corpo, mas NÃO o prompt de resgate/barra de caído (ele só usa o especial em pé) nem o pisca-pisca de tensão dos outros.
 - Sintaxe: `luau-compile --only-parse` **OK nos 10 arquivos .luau**; cabeçalhos em **VERSAO 1.0.4** (o `src/shared/Missoes.luau` segue com o cabeçalho histórico dele). **Nada subiu ao GitHub nesta etapa.**
+
+## 1.0.5 — Correções do teste real da família (print do Studio + partida no celular)
+
+A família testou a 1.0.4 no Studio (print `image-a28e7ea4.png`: jogador local como monstro na arena, VIDA 900/900, TEMPO 13s) e na arena real, e mandou as correções por áudio. Cada item abaixo liga a correção ao que apareceu no print/teste. **Nada subiu ao GitHub nesta etapa** (a subida é do agente principal, depois da revisão).
+
+### Item 1 — Arena escura e sem neve no print
+- No print, o chão da arena lia **azul-escuro**, não neve branca. A camada de neve da 1.0.4 existia sobre a arena, mas a peça do piso por baixo era **pedra Slate escura (52,58,72)**, que "vazava" o tom sob a atmosfera do entardecer.
+- Correção em camadas: a **própria peça "Chao da Arena" virou neve** (cor 233,239,249 + material Snow); a camada fina de cima ficou **mais branca que o SNOW comum** (242,246,253) e mais grossa (0,18).
+- A neve caindo existia na arena, mas espalhada numa área de 210×210 ficava rala demais para a câmera do celular: a chamada da arena agora é **densa** (`snowfall(..., true)`: Rate 170 e flocos de 0,9, contra 95/0,7 do lobby).
+
+### Item 2 — Árvore de Natal na arena
+- A família quer uma árvore grande e bonita **no meio da arena**, ponto de corrida e de foto (a grande era só do lobby).
+- Adicionada em **(0, 40)** (metade sul do campo): fora do terraço (norte), longe dos 3 geradores e dos spawns de canto; o tronco (raio ~3) deixa a volta inteira livre para correr em círculo. **Colisão só no tronco** — os discos da copa da cópia da arena têm `CanCollide = false`.
+
+### Item 10 — Árvore da arena = árvore do lobby (cópia, não versão menor)
+- A construção da árvore gigante foi extraída para a função **`buildGiantTree(x, z, soTroncoColide)`** e as DUAS árvores (lobby em 300,-38 e arena em 0,40) nascem dela: mesmo tronco torto com raízes, 5 camadas de galhos em discos, neve por camada, pontas de galho, anel de luzinhas, enfeites pendurados e **estrela torta acesa com PointLight**. Não existe mais código de árvore duplicado/divergente.
+
+### Item 3 — Iluminação da arena
+- Luz ambiente subiu mais um degrau: `Ambient` (98,98,130) → **(118,118,148)** e `OutdoorAmbient` (124,120,152) → **(142,138,170)**, mantendo o clima de entardecer.
+- Postes: os antigos estavam todos nas **bordas**; adicionados **4 postes Neon nos quadrantes do meio do campo** (±58,±58, só visual) + **1 poste com luz real** em (-30,62). Luzes reais novas na arena: essa + a da estrela da árvore = **2** (dentro do limite de 2–3 para não pesar no mobile).
+
+### Item 4 — Boneco de biscoito que ainda aparecia
+- Auditoria em TODO o `src/`: **nenhum código constrói biscoito/gingerbread** (a função saiu na 1.0.4; restavam só comentários e duas constantes mortas, `GINGER_BROWN`/`ICING_WHITE`, agora removidas).
+- Hipótese registrada: o biscoito visto é **resto de versão antiga gravado no arquivo do lugar** (.rbxl salvo de sessões antigas do Studio, fora da pasta que a limpeza apaga). Defesa nova: **varredura na abertura do servidor** — antes de montar o mapa, qualquer peça/modelo do Workspace com "biscoito" ou "ginger" no nome é destruído (sobe até o filho direto do Workspace). Se mesmo assim aparecer, é peça colocada à mão no lugar e precisa ser apagada no Studio uma vez.
+
+### Item 5 — Foice do Mascarado (o "palito" do print)
+- No print, a foice lia como uma **linha fina atrás do monstro**: cabo de 0,18 de grossura e lâmina de 5 pedacinhos de 0,28.
+- Refeita no padrão da foice grande do Espantalho: **cabo Ø0,26 × 3,6**, anel Ø0,42, bico 0,13×0,45×0,8 e **lâmina de 6 peças largas (0,13×0,5×1,35) em arco de raio 0,85** — silhueta legível de frente, de lado e de costas. Continua **soldada na mão direita**, inclinada em posição de uso, com o prefixo "Foice" em todas as peças (o brilho do golpe cobre a arma inteira).
+- Mesmo padrão de legibilidade conferido nas demais armas: lâmina do Espantalho alargada (0,09→0,12 / 0,34→0,44 / 0,95→1,2) e cabo Ø0,24; garras da Vampira maiores (0,1×0,95×0,2 — a arma dela são as garras); cabo do martelo do Palhaço Ø0,17→0,22; bengala do Green Ø0,22→0,27. Cabeça do martelo, porrete do Ogro e espadas do Hacker já eram grandes e ficaram.
+
+### Item 6 — Monstro sem a skin no print
+- No print, o monstro aparece como **avatar comum escuro, sem máscara nem peças do Mascarado** (até o cabelo laranja do avatar aparece).
+- Auditoria do fluxo: `applyMonsterSkin` era chamado **uma vez, no começo da rodada**. Se o personagem **renascia no meio da rodada** (reset no menu do Roblox, morte no Play Solo do Studio, respawn), o personagem novo nascia limpo e **ninguém reaplicava** — o `CharacterAdded` só tratava a skin de sobrevivente e o teleporte para o lobby.
+- Correções: (a) o `CharacterAdded` agora **reaplica a skin do monstro** (visual + vida + velocidade + barras) quando um participante MONSTRO renasce durante a rodada; (b) **rede extra** logo após a abertura: se o personagem do assassino estiver sem a pasta `SkinMonstroVisual` quando a partida abre, reaplica na hora (com a pasta presente, não mexe — sem piscar).
+- Nota honesta: a máscara é frontal — na câmera em 3ª pessoa do PRÓPRIO monstro, ele se vê de costas (capa/costas da skin); a máscara é para os OUTROS verem. Vale conferir no teste com dois jogadores.
+
+### Item 7 — Botão MISSÕES: **decisão registrada**
+- A família aprovou o botão pequeno e pediu ele **na direita, junto/abaixo das moedas**. No print ele aparecia no **topo esquerdo durante a partida** — esse comportamento NÃO existe no código da 1.0.4 (lá o botão já é do lobby, na direita): reforça que a sessão do print rodou uma sincronização antiga. 
+- **Escolha:** manter o botão **só no lobby, na direita abaixo das moedas** (posição -204..-164), e **escondido na partida**. Motivo: na partida a coluna da direita pertence ao ESPELHO (-196..-156) e aos botões de poder — o slot do MISSÕES brigaria com o ESPELHO e abriria painel no meio da fuga. Como reforço, a visibilidade agora também escuta o atributo **`EmPartida`**: o botão não vaza para a partida nem se o Papel mudar antes.
+
+### Itens 8 e 11 — Coluna da direita limpa (CÂMERA/MOEDAS/MISSÕES)
+- No print, o botão azul **CÂMERA** estava **cortado na borda direita**, colado sobre a pílula de moedas.
+- A coluna da direita foi **unificada** nos três clientes (Poderes, Lobby, Missoes): margem direita **-16** para todos e empilhamento fixo de cima para baixo — **CÂMERA -296..-256 (topo), MOEDAS -248..-210, MISSÕES -204..-164 (só lobby)**, sem sobreposição (folgas de 8 e 6 px). O botão CÂMERA ganhou `ClipsDescendants = true` para nada pintar fora dele.
+
+### Item 9 — Jogador "saiu do cenário no meio do jogo" (celular)
+- Auditoria das paredes e da rede achou **três furos**:
+  1. **Paredes invisíveis de 2 studs**: correndo a ~28 studs/s com FPS baixo, o jogador anda quase 3 studs por quadro e podia **atravessar a parede num quadro só**. Todas as paredes invisíveis (arena, lobby e área de teste) engrossaram para **6 studs**, com a face de dentro no mesmo lugar (o campo não encolheu).
+  2. **A rede só olhava a altura** (y < -25): quem escapava **de lado** e caía no chão do mundo fora da arena (ou ficava preso atrás das cercas) nunca voltava. Agora, participante de rodada ativa **fora do retângulo da arena (|x| ou |z| > 112)** volta para um **spawn válido da arena** na mesma checagem (monstro → terraço; fugitivo → spawn central), mesmo sem ter caído.
+  3. **Caído era ignorado** pela rede ("caído não cai" — verdade só enquanto ancorado). Agora o caído devolvido tem a **pose reaplicada** (`lieDownOnGround`, extraída da derrubada): volta **CAIDO, deitado**, com o tempo de resgate correndo igual — o estado não muda.
+- Terraço e escadas conferidos: o terraço está dentro do retângulo e coberto pelas paredes de 44 de altura; quem cair de lá cai DENTRO da arena (chão de neve), sem sair do mapa.
+
+### Item 12 — Ver quem você vai virar (LOJA/INVENTÁRIO no lobby)
+- Já existia: listas do INVENTÁRIO com prévia 3D e selo "✓ EQUIPADO", e cartões da LOJA com prévia + estado. O que faltava era enxergar o PAR equipado de uma vez.
+- **LOJA**: faixa nova **SEUS PERSONAGENS** no topo do painel — prévia 3D + nome da skin **DE ASSASSINO** e da **DE SOBREVIVENTE** equipadas, atualizada a cada abertura/aba/compra/equipar (`refreshShopSummary` dentro do `buildList`). A lista desceu 46 px para caber a faixa.
+- **INVENTÁRIO**: seção **SEUS PERSONAGENS** no topo, com as duas linhas em prévia 3D e "✓ EQUIPADO".
+- Loja no meio da partida **não** foi aberta (continua só no lobby, como a família pediu).
+
+### Limitações e o que conferir no próximo teste (Studio/celular)
+- O jogo **não foi executado** nesta versão (só análise estática + parse): conferir no aparelho — chão da arena branco e neve caindo visível na partida; árvore da arena idêntica à do lobby, com a volta livre; arena mais clara sem estourar o clima; nenhum biscoito (se aparecer, é peça manual do .rbxl — apagar no Studio); foice do Mascarado grande na mão; monstro COM a máscara para os outros jogadores (testar com 2+ jogadores e com reset no meio da rodada); coluna da direita sem corte (CÂMERA/MOEDAS/MISSÕES); tentar sair do mapa correndo/pulando nas cercas e no terraço; cair de propósito e voltar ao spawn da arena; faixa SEUS PERSONAGENS na LOJA e no INVENTÁRIO mostrando as skins certas.
+- Se o print/teste da família continuar mostrando o comportamento ANTIGO (MISSÕES no topo esquerdo, biscoito, sem neve), a causa provável é a sincronização de uma pasta antiga no Rojo — baixar o ZIP novo, abrir a pasta de DENTRO e reconectar antes de testar.
+- Sintaxe: `luau-compile --only-parse` **OK nos 10 arquivos .luau**; cabeçalhos em **VERSAO 1.0.5** (o `src/shared/Missoes.luau` segue com o cabeçalho histórico dele). **Nada subiu ao GitHub nesta etapa.**

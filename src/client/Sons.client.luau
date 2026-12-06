@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - SONS E MUSICA (cliente)
--- VERSAO 1.0.4
+-- VERSAO 1.0.5
 -- StarterPlayerScripts (src/client/Sons.client.luau)
 -- ==========================================
 -- Este arquivo e o SISTEMA DE AUDIO do jogo inteiro:

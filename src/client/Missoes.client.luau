@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - MISSOES (cliente)
--- VERSAO 1.0.4
+-- VERSAO 1.0.5
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- 1.0.4 (item 20, pedido da familia): MISSOES REFEITAS.
@@ -71,7 +71,17 @@ end
 local openButton = Instance.new("TextButton")
 openButton.Name = "BotaoMissoes"
 openButton.AnchorPoint = Vector2.new(1, 1)
-openButton.Position = UDim2.new(1, -10, 1, -204)
+-- 1.0.5 (itens 7 e 11): o botao e a BASE da COLUNA DA
+-- DIREITA (CAMERA -296..-256, MOEDAS -248..-210,
+-- MISSOES aqui -204..-164), margem direita unificada
+-- em -16. A familia aprovou o botao pequeno e pediu
+-- ele na direita junto das moedas: no LOBBY ele fica
+-- exatamente aqui. Na PARTIDA ele continua ESCONDIDO
+-- (decisao registrada na 1.0.5): a coluna da partida
+-- pertence ao ESPELHO e aos botoes de poder -- o
+-- slot -204..-164 brigaria com o ESPELHO (-196..-156)
+-- e o jogador nao abre missoes no meio da fuga.
+openButton.Position = UDim2.new(1, -16, 1, -204)
 openButton.Size = UDim2.fromOffset(150, 40)
 openButton.BackgroundColor3 = Color3.fromRGB(24, 20, 34)
 openButton.BackgroundTransparency = 0.08
@@ -373,8 +383,14 @@ end)
 -- direita da tela e dos poderes/ESPELHO).
 local function refreshVisibility()
 	local role = player:GetAttribute("Papel")
+	-- 1.0.5 (item 7): cinto e suspensorio -- alem do
+	-- Papel, o atributo EmPartida tambem esconde o
+	-- botao. O botao MISSOES e do LOBBY (na direita,
+	-- abaixo das moedas); na partida ele NUNCA aparece
+	-- (a coluna da direita vira ESPELHO + poderes).
 	local inLobby = (role == "NENHUM" or role == nil)
 		and player:GetAttribute("EmTeste") ~= true
+		and player:GetAttribute("EmPartida") ~= true
 	openButton.Visible = inLobby
 	if not inLobby and panel.Visible then
 		setPanelOpen(false)
@@ -382,6 +398,7 @@ local function refreshVisibility()
 end
 player:GetAttributeChangedSignal("Papel"):Connect(refreshVisibility)
 player:GetAttributeChangedSignal("EmTeste"):Connect(refreshVisibility)
+player:GetAttributeChangedSignal("EmPartida"):Connect(refreshVisibility)
 refreshVisibility()
 
 -- O servidor manda a lista inteira; aqui desenhamos.
