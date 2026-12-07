@@ -1,6 +1,6 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - ROLETA DE PREMIOS (cliente)
--- VERSAO 1.0.12
+-- VERSAO 1.0.12 (+ correcao 1.3.1 em montarRoda)
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- 1.0.12 (reteste da familia no celular): o painel
@@ -462,10 +462,14 @@ local aguardandoRecolher = false
 -- * Cada premio ocupa um arco PROPORCIONAL a chance
 --   dele (peso/total x 360 graus): 30% = 108 graus,
 --   1% = 3,6 graus, e assim por diante.
--- * O arco e desenhado com SUB-LAMINAS finas (no maximo
---   15 graus cada), ancoradas no centro do disco e
---   giradas ate a posicao delas: juntas, elas preenchem
---   o disco inteiro, sem buraco e sem amontoar.
+-- * O arco e desenhado com barrinhas radiais finas
+--   (a cada 3 graus, o metodo da roleta do assassino
+--   1.2.2 -- ver a nota 1.3.1 dentro de montarRoda;
+--   as sub-laminas grossas de ate 15 graus com
+--   UICorner/UIStroke amontoaram no celular),
+--   ancoradas no centro do disco e giradas ate a
+--   posicao delas: juntas, elas preenchem o disco
+--   inteiro, sem buraco e sem amontoar.
 -- * O texto de cada premio e um rotulo SOLTO no grupo
 --   (nao e filho da lamina), sentado a 63% do raio na
 --   direcao do centro do arco, girado RADIALMENTE --
@@ -504,31 +508,42 @@ local function montarRoda(segmentos)
 		local centro = angulo + varredura / 2
 		segmentosCentros[i] = centro
 		local cor = seg.Cor or Color3.fromRGB(80, 80, 100)
-		-- As sub-laminas do arco: finas, do centro ate
-		-- perto da borda, lado a lado sem folga.
-		local subs = math.max(1, math.ceil(varredura / 15))
-		local subVarredura = varredura / subs
-		local espessura = 2 * 0.46
-			* math.sin(math.rad(subVarredura / 2)) * 1.04
-		for s = 1, subs do
+		-- 1.3.1 (print do Junior, 07/12/2026): as placas
+		-- grossas com UICorner/UIStroke nasceram
+		-- AMONTOADAS num canto do disco no celular --
+		-- o disco inteiro ficava marrom e so um leque
+		-- de tirinhas coloridas aparecia no topo, com
+		-- os rotulos flutuando sobre o vazio. O desenho
+		-- agora e o MESMO da roleta do assassino
+		-- (1.2.2, aprovada pela familia): barrinhas
+		-- radiais finas a cada 3 graus, altura pela
+		-- tangente com 30% de sobra, SEM UICorner e
+		-- SEM UIStroke -- juntas, elas preenchem o
+		-- arco inteiro do premio, do centro ate perto
+		-- da borda, sem buraco e sem amontoar. Entre
+		-- um premio e o vizinho fica uma folguinha do
+		-- disco escuro (a mesma separacao da roleta
+		-- do assassino).
+		local passo = 3 -- graus entre uma barrinha e outra
+		local alturaBarra = 2 * 0.46
+			* math.tan(math.rad(passo / 2)) * 1.3
+		local folga = math.min(2, varredura / 4)
+		local a = angulo + folga / 2
+		local fim = angulo + varredura - folga / 2
+		local s = 0
+		while a <= fim + 0.01 do
+			s += 1
 			local plate = Instance.new("Frame")
 			plate.Name = "Segmento" .. i .. "_" .. s
 			plate.AnchorPoint = Vector2.new(0, 0.5)
 			plate.Position = UDim2.fromScale(0.5, 0.5)
-			plate.Size = UDim2.fromScale(0.46, espessura)
-			plate.Rotation = angulo + (s - 0.5) * subVarredura
+			plate.Size = UDim2.fromScale(0.46, alturaBarra)
+			plate.Rotation = a
 			plate.BackgroundColor3 = cor
 			plate.BorderSizePixel = 0
 			plate.ZIndex = 12
 			plate.Parent = spinGroup
-			local corner = Instance.new("UICorner")
-			corner.CornerRadius = UDim.new(0.25, 0)
-			corner.Parent = plate
-			local stroke = Instance.new("UIStroke")
-			stroke.Color = BONE
-			stroke.Transparency = 0.35
-			stroke.Thickness = 1.5
-			stroke.Parent = plate
+			a += passo
 		end
 		-- O rotulo radial do premio (so se o arco cabe
 		-- uma letra legivel; ver a nota da secao).
