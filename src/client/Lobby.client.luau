@@ -3073,12 +3073,27 @@ refreshAfkButton()
 -- jogabilidade. Na partida e no teste o servidor
 -- limpa a bola -- aqui o toque simplesmente nao
 -- arremessa fora do lobby.
-local function arremessarBola(posicaoToque)
+local function arremessarBola(posicaoToque, ehMundo)
 	if player:GetAttribute("ComBola") ~= true then return end
 	if not inLobby() then return end
 	if player:GetAttribute("EmTeste") == true then return end
 	local camera = Workspace.CurrentCamera
 	if not camera then return end
+	-- 1.3.0 (A bola de neve "nao pegava/nao acertava"):
+	-- o TouchTapInWorld entrega a posicao NO MUNDO
+	-- (Vector3 do ponto tocado), mas esta funcao tratava
+	-- TODO argumento como coordenada de TELA e jogava
+	-- posicao.X/posicao.Y (coordenadas do mundo!) no
+	-- ScreenPointToRay -- o raio saia para um lugar
+	-- qualquer e a bola voava para longe do amiguinho,
+	-- principalmente no celular, onde esse e o caminho
+	-- de toque que funciona. Com ehMundo, o destino e a
+	-- propria posicao tocada (o servidor limita o
+	-- alcance e desenha o voo ate ela).
+	if ehMundo then
+		powerEvent:FireServer("BolaDeNeve", posicaoToque)
+		return
+	end
 	local ray = camera:ScreenPointToRay(posicaoToque.X, posicaoToque.Y)
 	local destino = ray.Origin + ray.Direction * 45
 	local params = RaycastParams.new()
@@ -3134,7 +3149,10 @@ end)
 -- o segundo, e a recarga de 1s segura o resto.
 UserInputService.TouchTapInWorld:Connect(function(posicao, processadoPorUI)
 	if processadoPorUI then return end
-	arremessarBola(posicao)
+	-- 1.3.0: posicao aqui e Vector3 de MUNDO (nao e
+	-- toque de tela): avisa a arremessarBola para usar
+	-- o ponto direto como destino.
+	arremessarBola(posicao, true)
 end)
 
 -- ==========================================

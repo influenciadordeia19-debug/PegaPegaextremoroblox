@@ -380,6 +380,15 @@ local attackButton = makePowerButton("BotaoAtacar", 190,
 -- refreshButtons, lendo o atributo SkinMonstro).
 local glitchButton = makePowerButton("BotaoGlitch", 276,
 	Color3.fromRGB(64, 255, 130), "⚠", "GLITCH\n[R]")
+-- BOTAO PODER (1.3.0, pedido do Junior): botao NOVO do
+-- assassino na PARTIDA, separado do ATACAR e com cor
+-- propria (roxo, bem diferente do vermelho do golpe):
+-- dispara o pacote de poderes dele (VISAO + CORRER, e
+-- GLITCH junto no Hacker X1) com recarga unica de 15s.
+-- No sobrevivente, quem faz esse papel e o botao do
+-- ESPECIAL (que na partida passa a se chamar PODER).
+local powerButton = makePowerButton("BotaoPoder", 104,
+	Color3.fromRGB(168, 85, 247), "◆", "PODER")
 
 -- ==========================================
 -- BARRAS DE VIDA E ESTAMINA (embaixo, estilo terror)
@@ -574,19 +583,44 @@ end
 local function refreshButtons()
 	local role = effectiveRole()
 	local usable = canUsePower() and player:GetAttribute("Tonto") ~= true
-	visionButton.Button.Visible = usable and role == "MONSTRO"
-	runButton.Button.Visible = usable and role == "MONSTRO"
-	attackButton.Button.Visible = usable and role == "MONSTRO"
-	glitchButton.Button.Visible = usable and role == "MONSTRO"
+	local emTeste = player:GetAttribute("EmTeste") == true
+	-- 1.3.0 (pedido do Junior): ATACAR x PODER separados
+	-- de verdade. NA PARTIDA, cada papel tem SO dois
+	-- botoes: ATACAR (golpe basico da arma, recarga de
+	-- 1,2s; no inocente, o golpe basico dele e a
+	-- rasteira) e PODER (o especial do personagem,
+	-- recarga unica de 15s). Os botoes individuais do
+	-- assassino (VISAO, CORRER, GLITCH) agora aparecem
+	-- SO na AREA DE TESTE, onde testar um por um
+	-- continua util; na partida eles viraram o PODER.
+	visionButton.Button.Visible = usable and emTeste and role == "MONSTRO"
+	runButton.Button.Visible = usable and emTeste and role == "MONSTRO"
+	glitchButton.Button.Visible = usable and emTeste and role == "MONSTRO"
 		and player:GetAttribute("SkinMonstro") == "HackerX1"
+	powerButton.Button.Visible = usable and not emTeste
+		and role == "MONSTRO"
+	attackButton.Button.Visible = usable
+		and (role == "MONSTRO" or (not emTeste and role == "FUGITIVO"))
+	attackButton.Button.Position = if emTeste
+		then UDim2.new(1, -190, 1, -104)
+		else UDim2.new(1, -18, 1, -104)
+	attackButton.Label.Text = if role == "FUGITIVO"
+		then "ATACAR\n[Q]" else "ATACAR\n[F]"
 	local specialLabel = SPECIAL_LABELS[player:GetAttribute("SkinVitima")
 		or "NENHUMA"]
 	if specialLabel then
-		specialButton.Label.Text = specialLabel
+		-- Na partida o botao do especial se chama PODER;
+		-- na area de teste, mostra o nome do poder da
+		-- skin (DISPARADA, ESCUDO...) para testar sabendo
+		-- qual e.
+		specialButton.Label.Text = if emTeste then specialLabel else "PODER"
 	end
 	specialButton.Button.Visible = usable and role == "FUGITIVO"
 		and specialLabel ~= nil
-	tackleButton.Button.Visible = usable and role == "FUGITIVO"
+	specialButton.Button.Position = if emTeste
+		then UDim2.new(1, -18, 1, -104)
+		else UDim2.new(1, -104, 1, -104)
+	tackleButton.Button.Visible = usable and emTeste and role == "FUGITIVO"
 	if not usable then setSprintHeld(false) end
 end
 
@@ -923,6 +957,30 @@ end)
 tackleButton.Button.Activated:Connect(function()
 	if effectiveRole() == "FUGITIVO" then usePower(tackleButton, "Rasteira") end
 end)
+-- 1.3.0: botao PODER do assassino (so na partida; na
+-- area de teste ele usa os botoes individuais) e o
+-- ATACAR do inocente na partida -- o golpe basico dele
+-- e a RASTEIRA, no mesmo botao ATACAR que o assassino
+-- usa para o golpe da arma (quem difere e o comando
+-- que vai para o servidor, conforme o papel).
+powerButton.Button.MouseButton1Click:Connect(function()
+	if effectiveRole() == "MONSTRO" then usePower(powerButton, "Poder") end
+end)
+powerButton.Button.Activated:Connect(function()
+	if effectiveRole() == "MONSTRO" then usePower(powerButton, "Poder") end
+end)
+attackButton.Button.MouseButton1Click:Connect(function()
+	if effectiveRole() == "FUGITIVO"
+		and player:GetAttribute("EmTeste") ~= true then
+		usePower(attackButton, "Rasteira")
+	end
+end)
+attackButton.Button.Activated:Connect(function()
+	if effectiveRole() == "FUGITIVO"
+		and player:GetAttribute("EmTeste") ~= true then
+		usePower(attackButton, "Rasteira")
+	end
+end)
 
 -- ATACAR (0.9.1): golpe do assassino. Diferente dos
 -- poderes, NAO espera confirmacao para travar: a trava
@@ -971,18 +1029,39 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 		return
 	end
 	if effectiveRole() == "MONSTRO" then
-		if input.KeyCode == Enum.KeyCode.Q then
-			usePower(visionButton, "Visao")
-		elseif input.KeyCode == Enum.KeyCode.E then
-			usePower(runButton, "Correr")
-		elseif input.KeyCode == Enum.KeyCode.R then
-			usePower(glitchButton, "Glitch")
-		elseif input.KeyCode == Enum.KeyCode.F then
-			tryAttack()
+		if player:GetAttribute("EmTeste") == true then
+			-- Area de teste: um poder por tecla, para
+			-- testar cada um separado (Q/E/R/F).
+			if input.KeyCode == Enum.KeyCode.Q then
+				usePower(visionButton, "Visao")
+			elseif input.KeyCode == Enum.KeyCode.E then
+				usePower(runButton, "Correr")
+			elseif input.KeyCode == Enum.KeyCode.R then
+				usePower(glitchButton, "Glitch")
+			elseif input.KeyCode == Enum.KeyCode.F then
+				tryAttack()
+			end
+		else
+			-- 1.3.0: na partida, Q, E ou R disparam o
+			-- botao PODER (o pacote de poderes do
+			-- assassino); F (e o clique) e o ATACAR.
+			if input.KeyCode == Enum.KeyCode.Q
+				or input.KeyCode == Enum.KeyCode.E
+				or input.KeyCode == Enum.KeyCode.R then
+				usePower(powerButton, "Poder")
+			elseif input.KeyCode == Enum.KeyCode.F then
+				tryAttack()
+			end
 		end
 	elseif effectiveRole() == "FUGITIVO" then
 		if input.KeyCode == Enum.KeyCode.Q then
-			usePower(tackleButton, "Rasteira")
+			-- 1.3.0: na partida a rasteira mora no botao
+			-- ATACAR; na area de teste, no botao RASTEIRA.
+			if player:GetAttribute("EmTeste") == true then
+				usePower(tackleButton, "Rasteira")
+			else
+				usePower(attackButton, "Rasteira")
+			end
 		elseif input.KeyCode == Enum.KeyCode.E then
 			usePower(specialButton, "Especial")
 		end
@@ -1596,19 +1675,31 @@ powerEvent.OnClientEvent:Connect(function(action, duration, extra)
 		if duration == "Correr" then
 			showCooldown(runButton)
 		elseif duration == "Rasteira" then
-			showCooldown(tackleButton)
+			-- 1.3.0: na partida a rasteira mora no botao
+			-- ATACAR; na area de teste, no botao RASTEIRA.
+			if player:GetAttribute("EmTeste") == true then
+				showCooldown(tackleButton)
+			else
+				showCooldown(attackButton)
+			end
+		elseif duration == "Poder" then
+			-- 1.3.0: o servidor aceitou o PODER do
+			-- assassino: pinta a recarga unica de 15s no
+			-- botao PODER.
+			showCooldown(powerButton, 15)
 		end
 		return
 	end
 	if action == "EspecialAceito" then
 		-- O servidor aceitou o especial e mandou a recarga
-		-- da skin (20s ou 30s): pinta no botao ESPECIAL.
+		-- da skin (1.3.0: 15s para todos): pinta no botao
+		-- PODER do sobrevivente (o antigo ESPECIAL).
 		showCooldown(specialButton, duration)
 		return
 	end
 	if action == "GlitchAceito" then
 		-- 1.0: o servidor aceitou o ATAQUE GLITCH e mandou
-		-- a recarga (25s): pinta no botao GLITCH.
+		-- a recarga (1.3.0: 15s): pinta no botao GLITCH.
 		showCooldown(glitchButton, duration)
 		return
 	end

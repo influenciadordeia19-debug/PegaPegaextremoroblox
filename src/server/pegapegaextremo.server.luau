@@ -1,7 +1,7 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO
 -- EXTREMO GAME BR SP
--- VERSAO 1.2.3
+-- VERSAO 1.3.0
 -- ServerScriptService
 -- ==========================================
 -- O que mudou na 0.3:
@@ -391,6 +391,31 @@
 --   ninjaHiddenParts, matrixEffectTokens e
 --   speedEffectTokens (vazamento por jogador).
 -- Detalhes e suspeitas nao mexidas no PROJETO.md 1.2.3.
+-- O que mudou na 1.3.0 (pedidos do Junior de 07/12):
+-- * BOTOES ATACAR x PODER separados de verdade: ATACAR
+--   e so o golpe basico da arma (recarga de 1,2s, nunca
+--   dispara poder); PODER e um botao NOVO e destacado
+--   que dispara o poder especial do personagem. No
+--   assassino, o PODER solta VISAO + CORRER juntos (e o
+--   GLITCH junto no Hacker X1); no sobrevivente, o
+--   PODER e o especial da skin. TODOS os poderes com
+--   recarga UNICA de 15s (especiais de sobrevivente
+--   eram 20s/30s; glitch era 25s). Na area de teste os
+--   botoes individuais continuam, para testar um por um.
+-- * GERADORES: fora o texto grandao flutuante
+--   ("GERADOR"/"GERADOR LIGADO!"); fica a barrinha de
+--   progresso, a luzinha de estado e o conserto igual.
+-- * XR7 (auditoria): a bola do drible nunca era criada
+--   em avatar R6 (o codigo procurava "RightFoot"/
+--   "RightLeg"; no R6 a perna e "Right Leg"). Fallbacks
+--   de nome R6 na bola, no meiao, na chuteira e na
+--   calca de todas as skins. A Disparada em si (impulso
+--   + raios) foi auditada elo por elo e esta integra.
+-- * BOLA DE NEVE: a correcao e no CLIENTE (Lobby): o
+--   toque no mundo entregava posicao de MUNDO e o
+--   arremesso a tratava como coordenada de TELA -- no
+--   celular a bola voava para o lugar errado e nunca
+--   acertava o amiguinho. Detalhes no PROJETO.md 1.3.0.
 
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
@@ -455,7 +480,7 @@ local POWER_COOLDOWN = 15
 -- sobreviventes proximos e tomada por uma MENSAGEM DE
 -- ERRO falsa/glitch por alguns segundos, atrapalhando
 -- a visao (o efeito e so no cliente de cada vitima).
-local GLITCH_COOLDOWN = 25 -- segundos de recarga
+local GLITCH_COOLDOWN = 15 -- 1.3.0: recarga UNICA de 15s para TODO poder
 local GLITCH_RADIUS = 18 -- studs em volta do assassino
 local GLITCH_DURATION = 3.5 -- segundos de tela de erro
 local VISION_TIME = 5 -- segundos vendo atraves das paredes
@@ -4137,23 +4162,23 @@ end
 -- SkinVitimaVisual, com a mesma limpeza do TEA.
 -- ==========================================
 local SURVIVOR_SKINS = {
-	InclusaoTEA = { Nome = "Inclusão TEA", Poder = "Foco Calmo", Recarga = 20,
+	InclusaoTEA = { Nome = "Inclusão TEA", Poder = "Foco Calmo", Recarga = 15,
 		Dica = "grátis para todos" },
-	Atleta = { Nome = "Atleta XR7", Poder = "Disparada", Recarga = 20,
+	Atleta = { Nome = "Atleta XR7", Poder = "Disparada", Recarga = 15,
 		Dica = "jogue 3 rodadas para desbloquear" },
-	Militar = { Nome = "Militar Extremo", Poder = "Escudo Tático", Recarga = 20,
+	Militar = { Nome = "Militar Extremo", Poder = "Escudo Tático", Recarga = 15,
 		Dica = "salve 1 companheiro para desbloquear" },
-	SkatistaNeon = { Nome = "Skatista Neon", Poder = "Dash de Skate", Recarga = 20,
+	SkatistaNeon = { Nome = "Skatista Neon", Poder = "Dash de Skate", Recarga = 15,
 		Dica = "compra com moedinhas na LOJA" },
-	Anjo = { Nome = "Anjo Guerreiro Medieval", Poder = "Bênção", Recarga = 20,
+	Anjo = { Nome = "Anjo Guerreiro Medieval", Poder = "Bênção", Recarga = 15,
 		Dica = "compra com moedinhas na LOJA" },
-	Pirata = { Nome = "Pirata", Poder = "Mapa do Tesouro", Recarga = 30,
+	Pirata = { Nome = "Pirata", Poder = "Mapa do Tesouro", Recarga = 15,
 		Dica = "compra com moedinhas na LOJA" },
-	Astronauta = { Nome = "Astronauta", Poder = "Pulo Lunar", Recarga = 20,
+	Astronauta = { Nome = "Astronauta", Poder = "Pulo Lunar", Recarga = 15,
 		Dica = "é PREMIUM: compra com Robux na LOJA" },
-	NinjaNeon = { Nome = "Ninja Neon", Poder = "Fumaça", Recarga = 20,
+	NinjaNeon = { Nome = "Ninja Neon", Poder = "Fumaça", Recarga = 15,
 		Dica = "é PREMIUM: compra com Robux na LOJA" },
-	GuardiaoBranco = { Nome = "Guardião Branco", Poder = "Investida do Escudo", Recarga = 20,
+	GuardiaoBranco = { Nome = "Guardião Branco", Poder = "Investida do Escudo", Recarga = 15,
 		Dica = "é PREMIUM: compra com Robux na LOJA" },
 }
 
@@ -4237,9 +4262,13 @@ local function attachSurvivorSkin(player)
 	end
 
 	-- CALCA: caixinha em cada perna (R6 e R15).
+	-- 1.3.0: no R6 as pernas chamam "Left Leg"/"Right Leg"
+	-- (COM espaco) -- sem esses nomes na lista, avatar R6
+	-- ficava sem a calca da skin.
 	for _, legName in ipairs({
 		"LeftLeg", "RightLeg",
 		"LeftUpperLeg", "RightUpperLeg",
+		"Left Leg", "Right Leg",
 	}) do
 		local leg = character:FindFirstChild(legName)
 		if leg then
@@ -4294,7 +4323,11 @@ local function attachSurvivorSkin(player)
 		-- e CHUTEIRA preta no pe.
 		for _, side in ipairs({ "Left", "Right" }) do
 			local lower = character:FindFirstChild(side .. "LowerLeg")
+			-- 1.3.0: R6 usa "Left Leg"/"Right Leg" (com
+			-- espaco) e nao tem pe separado: sem o fallback,
+			-- meiao e chuteira nao apareciam no avatar R6.
 			local leg = character:FindFirstChild(side .. "Leg")
+				or character:FindFirstChild(side .. " Leg")
 			local foot = character:FindFirstChild(side .. "Foot")
 			-- MEIAO: R15 cobre a perna de baixo inteira;
 			-- R6 cobre a metade de baixo da perna unica.
@@ -4338,8 +4371,14 @@ local function attachSurvivorSkin(player)
 		-- solda para a bola QUICAR e GIRAR no drible
 		-- (ver animateDribbleBall). Some junto com a
 		-- pasta SkinVitimaVisual, como tudo da skin.
+		-- 1.3.0 (XR7 "nao funcionava"): no avatar R6 nao
+		-- existe "RightFoot" nem "RightLeg" -- a perna
+		-- chama "Right Leg". Sem o fallback, a BOLA nunca
+		-- era criada no R6 e a Disparada perdia o drible
+		-- (a familia testou e achou o poder quebrado).
 		local ballAnchor = character:FindFirstChild("RightFoot")
 			or character:FindFirstChild("RightLeg")
+			or character:FindFirstChild("Right Leg")
 		if ballAnchor then
 			local ball = skinPart(folder, "BolaFutebol",
 				Vector3.new(1.05, 1.05, 1.05),
@@ -6901,7 +6940,6 @@ local function setGeneratorVisual(generator)
 		generator.Light.Color = Color3.fromRGB(120, 214, 150)
 		generator.Light.Brightness = 1.4
 		generator.Light.Enabled = true
-		generator.Label.Text = "GERADOR LIGADO!"
 		generator.Fill.Size = UDim2.fromScale(1, 1)
 		generator.Fill.BackgroundColor3 = Color3.fromRGB(120, 214, 150)
 		generator.Prompt.Enabled = false
@@ -6910,7 +6948,6 @@ local function setGeneratorVisual(generator)
 		generator.Light.Color = Color3.fromRGB(190, 62, 66)
 		generator.Light.Brightness = 0.7
 		generator.Light.Enabled = true
-		generator.Label.Text = "GERADOR"
 		generator.Fill.Size = UDim2.fromScale(0, 1)
 		generator.Fill.BackgroundColor3 = YELLOW
 		generator.Prompt.Enabled = true
@@ -7079,29 +7116,23 @@ local function createGenerator(index, position)
 	light.Range = 18
 	light.Parent = lamp
 
-	-- Plaquinha com nome + barrinha de progresso do conserto.
+	-- 1.3.0 (pedido do Junior): SEM o texto grandao
+	-- flutuante sobre o gerador (o nome "GERADOR" /
+	-- "GERADOR LIGADO!" tapava a tela). Fica so a
+	-- barrinha de progresso do conserto, discreta; quem
+	-- avisa o estado e a LUZINHA (vermelha = quebrado,
+	-- verde = ligado) e o prompt some quando conserta.
 	local board = Instance.new("BillboardGui")
 	board.Name = "PlacaGerador"
-	board.Size = UDim2.new(5, 0, 1.1, 0)
+	board.Size = UDim2.new(5, 0, 0.35, 0)
 	board.StudsOffset = Vector3.new(0, 6.4, 0)
 	board.AlwaysOnTop = false
 	board.Adornee = body
 	board.Parent = model
 
-	local label = Instance.new("TextLabel")
-	label.Name = "NomeGerador"
-	label.Size = UDim2.new(1, 0, 0, 22)
-	label.BackgroundTransparency = 1
-	label.Text = "GERADOR"
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextStrokeTransparency = 0.25
-	label.Font = Enum.Font.GothamBlack
-	label.TextSize = 15
-	label.Parent = board
-
 	local barBackground = Instance.new("Frame")
 	barBackground.Size = UDim2.new(1, -16, 0, 9)
-	barBackground.Position = UDim2.new(0, 8, 0, 24)
+	barBackground.Position = UDim2.new(0, 8, 0, 2)
 	barBackground.BackgroundColor3 = Color3.fromRGB(16, 15, 20)
 	barBackground.BackgroundTransparency = 0.25
 	barBackground.BorderSizePixel = 0
@@ -7132,7 +7163,6 @@ local function createGenerator(index, position)
 		Prompt = prompt,
 		Lamp = lamp,
 		Light = light,
-		Label = label,
 		Fill = fill,
 		Done = false,
 		RepairingBy = nil,
@@ -7753,10 +7783,13 @@ end
 -- alguns segundos. O servidor so avisa o cliente DELE; o
 -- destaque e desenhado localmente, entao nenhum outro jogador
 -- ve nada. Bom para iniciante nao ficar sem achar ninguem.
-local function monsterVision(player)
+-- 1.3.0: o parametro "combo" e do botao PODER: quem
+-- chamou ja marcou a recarga COMPARTILHADA de 15s, entao
+-- aqui dentro NAO marca a recarga individual de novo.
+local function monsterVision(player, combo)
 	if roles[player] ~= "MONSTRO" or states[player] ~= "NORMAL" then return end
 	if isStunned(player) or monsterDefeated then return end
-	if not cooldownReady(player, "Visao") then return end
+	if not combo and not cooldownReady(player, "Visao") then return end
 	addMissionProgress(player, "UsouPoder", 1)
 	powerEvent:FireClient(player, "VisaoInocentes", VISION_TIME)
 	-- 1.0.1: o Hacker X1 enxerga "pela Matrix": enquanto
@@ -7772,12 +7805,12 @@ end
 -- soltando RAIOS AMARELOS de velocidade (0.9.8).
 -- EXCECAO 1.0.1: o Hacker X1 solta NUMEROS MATRIX
 -- verdes no lugar dos raios (o efeito dele e so dele).
-local function monsterRun(player)
+local function monsterRun(player, combo)
 	if roles[player] ~= "MONSTRO" or states[player] ~= "NORMAL" then return end
 	if isStunned(player) or monsterDefeated then return end
 	local humanoid, root = getHumanoid(player)
 	if not humanoid or not root then return end
-	if not cooldownReady(player, "Correr") then return end
+	if not combo and not cooldownReady(player, "Correr") then return end
 	addMissionProgress(player, "UsouPoder", 1)
 	powerEvent:FireClient(player, "PoderAceito", "Correr")
 	grantSpeedBoost(player, MONSTER_BOOST_TIME, MONSTER_BOOST_SPEED)
@@ -7797,18 +7830,23 @@ end
 -- GLITCH_DURATION segundos -- o efeito e SO no cliente
 -- da vitima (o servidor manda "GlitchTela" e o cliente
 -- de Poderes dela desenha a tela de erro). Nao da dano
--- nem revela posicao: so atrapalha a visao, entao a
--- recarga e mais longa (GLITCH_COOLDOWN = 25s).
-local function monsterGlitch(player)
+-- nem revela posicao: so atrapalha a visao. 1.3.0: a
+-- recarga dele tambem e 15s, como todo poder.
+local function monsterGlitch(player, combo)
 	if roles[player] ~= "MONSTRO" or states[player] ~= "NORMAL" then return end
 	if player:GetAttribute("SkinMonstro") ~= "HackerX1" then return end
 	if isStunned(player) or monsterDefeated then return end
-	powerCooldowns[player] = powerCooldowns[player] or {}
-	local now = os.clock()
-	if (powerCooldowns[player].GlitchUso or 0) + GLITCH_COOLDOWN > now then
-		return
+	-- 1.3.0: no modo combo (botao PODER) quem manda na
+	-- recarga e a compartilhada de 15s: nao confere nem
+	-- marca a individual aqui.
+	if not combo then
+		powerCooldowns[player] = powerCooldowns[player] or {}
+		local now = os.clock()
+		if (powerCooldowns[player].GlitchUso or 0) + GLITCH_COOLDOWN > now then
+			return
+		end
+		powerCooldowns[player].GlitchUso = now
 	end
-	powerCooldowns[player].GlitchUso = now
 
 	local _, root = getHumanoid(player)
 	if not root then return end
@@ -9753,7 +9791,25 @@ powerEvent.OnServerEvent:Connect(function(player, powerName, extra)
 	if states[player] == "CAIDO" or states[player] == "ELIMINADO" then return end
 	if isStunned(player) then return end
 
-	if powerName == "Glitch" then
+	if powerName == "Poder" then
+		-- 1.3.0 (pedido do Junior): o botao PODER do
+		-- assassino dispara o pacote de poderes dele de
+		-- uma vez -- VISAO + CORRER juntos (e o GLITCH
+		-- junto, se a skin for o Hacker X1) -- com UMA
+		-- recarga compartilhada de 15s. O ATACAR continua
+		-- separado: golpe basico da arma, recarga de 1,2s,
+		-- e NUNCA dispara poder. Inline no dispatcher de
+		-- proposito: o servidor esta no teto de locais.
+		if roles[player] == "MONSTRO"
+			and cooldownReady(player, "Poder") then
+			monsterVision(player, true)
+			monsterRun(player, true)
+			if player:GetAttribute("SkinMonstro") == "HackerX1" then
+				monsterGlitch(player, true)
+			end
+			powerEvent:FireClient(player, "PoderAceito", "Poder")
+		end
+	elseif powerName == "Glitch" then
 		-- Poder extra do Hacker X1 (1.0).
 		monsterGlitch(player)
 	elseif powerName == "Visao" then
