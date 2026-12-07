@@ -1,8 +1,22 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - ROLETA DO ASSASSINO (cliente)
--- VERSAO 1.0.12
+-- VERSAO 1.2.2
 -- StarterPlayerScripts (src/client)
 -- ==========================================
+-- 1.2.2 (reteste da familia no celular): os nomes
+-- ficaram certos (1.0.12), mas "as cores nao ficou
+-- separada": com 2 jogadores o disco aparecia quase
+-- todo escuro e a fatia de um jogador sumia no fundo.
+-- Causa: o segmento era uma PLACA RETANGULAR estreita
+-- (altura maxima 0,30 do diametro) sobre um disco
+-- quase preto, com paleta apagada (vermelho gasto,
+-- osso escuro). Agora cada segmento e uma FATIA DE
+-- VERDADE: um leque de barrinhas radiais finas que
+-- preenche o arco inteiro do jogador, do centro ate
+-- perto da borda, numa cor viva propria (paleta fixa
+-- de 8 cores bem separadas), com uma folguinha do
+-- disco escuro entre uma fatia e outra. Sorteio,
+-- parada, faca e anuncio NAO mudaram.
 -- 1.0.12 (reteste da familia no celular): os nomes
 -- dos jogadores ficavam COLADOS uns nos outros --
 -- o nome era filho da placa, comecava colado no
@@ -34,8 +48,9 @@
 -- Visual da roda (0.9.5): ROLETA DE CASSINO de verdade,
 -- inspirada na roleta do video de propaganda -- aro
 -- dourado com bolinhas em volta, disco elegante,
--- segmentos coloridos alternados separados por filete
--- claro, miolo metalico e ponteiro dourado. Os nomes
+-- miolo metalico e ponteiro dourado. Desde a 1.2.2 as
+-- fatias sao cheias, cada uma na cor viva do jogador,
+-- separadas por uma folga do disco escuro. Os nomes
 -- entram EM ORDEM nos segmentos (a ordem que o
 -- servidor mandou, um nome por segmento, sem
 -- embaralhar), centrados e legiveis em cada segmento
@@ -56,12 +71,22 @@ local REVEAL_HOLD = 1.9 -- segundos lendo o anuncio (servidor espera o resto)
 local BONE = Color3.fromRGB(238, 232, 222)
 local GOLD = Color3.fromRGB(255, 196, 64)
 local DARK_RED = Color3.fromRGB(92, 18, 24)
--- Cores alternadas dos segmentos (terror natalino contido).
+-- Paleta das fatias (1.2.2): 8 cores VIVAS e bem
+-- separadas entre si, uma por jogador (pelo indice
+-- dele no sorteio). Ate a 1.0.12 a paleta era apagada
+-- (vermelho gasto, osso escuro...) e, somada a placa
+-- estreita, a fatia se confundia com o disco escuro.
+-- Cores vizinhas na roda nunca sao parecidas: a ordem
+-- da paleta ja intercala tons quentes e frios.
 local SEGMENT_COLORS = {
-	Color3.fromRGB(128, 34, 40), -- vermelho gasto
-	Color3.fromRGB(38, 74, 48), -- verde pinheiro
-	Color3.fromRGB(72, 48, 96), -- roxo sombrio
-	Color3.fromRGB(84, 70, 44), -- osso escuro/dourado gasto
+	Color3.fromRGB(35, 200, 85), -- 1 verde vivo
+	Color3.fromRGB(238, 45, 62), -- 2 vermelho vivo
+	Color3.fromRGB(40, 135, 255), -- 3 azul vivo
+	Color3.fromRGB(255, 205, 25), -- 4 amarelo
+	Color3.fromRGB(155, 70, 225), -- 5 roxo
+	Color3.fromRGB(255, 125, 25), -- 6 laranja
+	Color3.fromRGB(255, 70, 165), -- 7 rosa
+	Color3.fromRGB(25, 200, 215), -- 8 ciano
 }
 
 local gui = Instance.new("ScreenGui")
@@ -179,7 +204,7 @@ discStroke.Color = Color3.fromRGB(150, 44, 52)
 discStroke.Thickness = 4
 discStroke.Parent = disc
 
--- Grupo que gira: os segmentos (placas com os nomes).
+-- Grupo que gira: os segmentos (fatias com os nomes).
 -- ZIndex 3: acima do disco (2) e do aro (1).
 -- CORRECAO 0.9.6 (o bug do "redondo todo cinza"): o
 -- grupo PRECISA ter AnchorPoint (0.5, 0.5) e Position
@@ -336,38 +361,57 @@ announceNameSize.Parent = announceName
 
 local spinning = false
 
--- Monta um segmento (a placa radial colorida). A placa
--- nasce no centro da roda e aponta para o seu angulo;
--- quando o grupo gira, ela gira junto ao redor do miolo.
--- O NOME nao mora mais aqui: ver makeNameLabel (1.0.12).
-local function makeSegment(index, name, angle, plateHeight)
-	local plate = Instance.new("Frame")
-	plate.Name = "Segmento" .. index
-	plate.AnchorPoint = Vector2.new(0, 0.5)
-	plate.Position = UDim2.fromScale(0.5, 0.5)
-	plate.Size = UDim2.fromScale(0.47, plateHeight)
-	plate.Rotation = angle
-	plate.BackgroundColor3 = SEGMENT_COLORS[((index - 1) % #SEGMENT_COLORS) + 1]
-	plate.BorderSizePixel = 0
-	-- 0.9.6: ZIndex explicito na placa (3) e no nome (4).
-	-- Antes a placa e o texto ficavam no ZIndex padrao
-	-- (1), ABAIXO do disco (2): se qualquer ajuste de
-	-- comportamento de ZIndex entrasse em cena, o disco
-	-- cobria os segmentos e sobrava o redondo cinza.
-	plate.ZIndex = 3
-	plate.Parent = spinGroup
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0.35, 0)
-	corner.Parent = plate
-	-- Filete claro separando os segmentos (0.9.5): e o
-	-- que da a leitura de "casinhas" da roleta de
-	-- cassino e mantem cada nome no seu segmento.
-	local plateStroke = Instance.new("UIStroke")
-	plateStroke.Color = Color3.fromRGB(238, 232, 222)
-	plateStroke.Transparency = 0.35
-	plateStroke.Thickness = 1.5
-	plateStroke.Parent = plate
-	return plate
+-- Monta um segmento: a FATIA do jogador (1.2.2).
+-- Ate a 1.0.12 o segmento era UMA placa retangular
+-- estreita (altura maxima 0,30 do diametro): ela so
+-- pintava uma faixa no meio do arco do jogador e o
+-- resto do arco ficava com o fundo do disco, quase
+-- preto -- com a paleta apagada da epoca, a fatia de
+-- um jogador sumia no fundo ("as cores nao ficou
+-- separada", no relato da familia com o print).
+-- Agora a fatia e um LEQUE de barrinhas radiais
+-- finas (uma a cada 3 graus, com altura de sobra para
+-- se sobreporem na borda): juntas, elas preenchem o
+-- arco INTEIRO do jogador, do centro ate o raio 0,47
+-- (perto da borda do disco), na cor viva dele. Entre
+-- uma fatia e a vizinha fica uma folga de 6 graus sem
+-- pintar: mesmo descontando o quanto a barrinha
+-- avanca para os lados na borda, sobra faixa do disco
+-- escuro separando uma fatia da outra.
+-- Retorna a lista de barrinhas da fatia: o pulso
+-- dourado do vencedor (1.0.9) pinta a lista inteira.
+-- O NOME nao mora aqui: ver makeNameLabel (1.0.12).
+local FATIA_RAIO = 0.47 -- mesmo comprimento da placa antiga
+local FATIA_PASSO = 3 -- graus entre uma barrinha e outra
+local FATIA_FOLGA = 6 -- graus de disco escuro entre fatias vizinhas
+local function makeSegment(index, startAngle, segmentAngle)
+	local color = SEGMENT_COLORS[((index - 1) % #SEGMENT_COLORS) + 1]
+	-- Altura da barrinha: o espaco que ela precisa
+	-- cobrir na borda (raio maximo) + 30% de sobra,
+	-- para nenhuma fresta abrir entre barrinhas.
+	local barHeight = 2 * FATIA_RAIO
+		* math.tan(math.rad(FATIA_PASSO / 2)) * 1.3
+	local bars = {}
+	local first = startAngle + FATIA_FOLGA / 2
+	local last = startAngle + segmentAngle - FATIA_FOLGA / 2
+	local angle = first
+	while angle <= last + 0.01 do
+		local bar = Instance.new("Frame")
+		bar.Name = "Segmento" .. index
+		bar.AnchorPoint = Vector2.new(0, 0.5)
+		bar.Position = UDim2.fromScale(0.5, 0.5)
+		bar.Size = UDim2.fromScale(FATIA_RAIO, barHeight)
+		bar.Rotation = angle
+		bar.BackgroundColor3 = color
+		bar.BorderSizePixel = 0
+		-- 0.9.6: ZIndex explicito na fatia (3) e no
+		-- nome (4): o disco (2) nunca cobre a fatia.
+		bar.ZIndex = 3
+		bar.Parent = spinGroup
+		bars[#bars + 1] = bar
+		angle += FATIA_PASSO
+	end
+	return bars
 end
 
 -- O NOME do jogador (1.0.12): rotulo SOLTO no grupo
@@ -394,6 +438,12 @@ end
 --   graus), o rotulo ganha +180 graus: nome nunca
 --   fica de cabeca para baixo (o mesmo truque da
 --   roleta de premios).
+-- * 1.2.2: a cor do texto segue a cor da fatia --
+--   fatia clara (amarelo, ciano, verde, laranja,
+--   rosa) leva texto bem escuro com contorno claro;
+--   fatia escura (vermelho, azul, roxo) leva o texto
+--   osso de sempre com contorno escuro. Nome legivel
+--   em qualquer uma das 8 cores.
 local function makeNameLabel(index, name, angle, segmentAngle)
 	local rad = math.rad(angle)
 	local raio = 0.31
@@ -413,8 +463,18 @@ local function makeNameLabel(index, name, angle, segmentAngle)
 	label.Rotation = rotuloRot
 	label.BackgroundTransparency = 1
 	label.Text = name
-	label.TextColor3 = BONE
-	label.TextStrokeColor3 = Color3.fromRGB(10, 8, 12)
+	-- 1.2.2: texto claro ou escuro conforme o brilho
+	-- da cor da fatia (luminancia percebida).
+	local segColor = SEGMENT_COLORS[((index - 1) % #SEGMENT_COLORS) + 1]
+	local brilho = 0.299 * segColor.R + 0.587 * segColor.G
+		+ 0.114 * segColor.B
+	if brilho > 0.55 then
+		label.TextColor3 = Color3.fromRGB(18, 14, 10)
+		label.TextStrokeColor3 = Color3.fromRGB(255, 250, 238)
+	else
+		label.TextColor3 = BONE
+		label.TextStrokeColor3 = Color3.fromRGB(10, 8, 12)
+	end
 	label.TextStrokeTransparency = 0.35 -- contorno p/ ler em qualquer cor de segmento
 	label.ZIndex = 4 -- 0.9.6: nome sempre acima da placa (3)
 	label.Font = Enum.Font.GothamBlack
@@ -457,13 +517,13 @@ local function spin(names, winnerIndex, spinTime)
 		end
 		displayNames[i] = name
 	end
-	-- Altura da placa acompanha o tamanho do segmento:
-	-- com pouca gente (teste de 2), a placa fica mais
-	-- alta e o nome le bem; com 8, fica na altura normal.
-	local plateHeight = math.clamp(segmentAngle / 360 * 1.35, 0.16, 0.30)
+	-- 1.2.2: cada segmento e uma FATIA cheia na cor do
+	-- jogador (ver makeSegment); plates[i] guarda a
+	-- lista de barrinhas da fatia, para o pulso
+	-- dourado do vencedor pintar a fatia inteira.
 	local plates = {}
 	for i, name in ipairs(displayNames) do
-		plates[i] = makeSegment(i, name, (i - 1) * segmentAngle, plateHeight)
+		plates[i] = makeSegment(i, (i - 1) * segmentAngle, segmentAngle)
 		-- 1.0.12: o nome vai SOLTO no grupo, centrado
 		-- na linha do proprio segmento (ver makeNameLabel).
 		makeNameLabel(i, name, (i - 1) * segmentAngle, segmentAngle)
@@ -512,21 +572,22 @@ local function spin(names, winnerIndex, spinTime)
 	-- dourado queimado e o dourado vivo durante a
 	-- leitura do anuncio (o REVEAL_HOLD), para o olho
 	-- nao sair do nome sorteado.
-	local winnerPlate = plates[winnerIndex]
-	if winnerPlate then
-		winnerPlate.BackgroundColor3 = Color3.fromRGB(146, 112, 44)
-		local stroke = Instance.new("UIStroke")
-		stroke.Color = GOLD
-		stroke.Thickness = 3
-		stroke.Parent = winnerPlate
+	-- 1.2.2: a fatia agora e um LEQUE de barrinhas --
+	-- o pulso pinta a lista inteira da fatia vencedora,
+	-- por cima da cor dela, como antes.
+	local winnerBars = plates[winnerIndex]
+	if winnerBars and #winnerBars > 0 then
 		task.spawn(function()
 			local fim = os.clock() + REVEAL_HOLD + 0.4
 			local vivo = false
-			while os.clock() < fim and winnerPlate.Parent do
+			while os.clock() < fim and winnerBars[1].Parent do
 				vivo = not vivo
-				winnerPlate.BackgroundColor3 = if vivo
+				local cor = if vivo
 					then Color3.fromRGB(232, 178, 60)
 					else Color3.fromRGB(146, 112, 44)
+				for _, bar in ipairs(winnerBars) do
+					bar.BackgroundColor3 = cor
+				end
 				task.wait(0.22)
 			end
 		end)
