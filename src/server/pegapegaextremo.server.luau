@@ -1,7 +1,7 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO
 -- EXTREMO GAME BR SP
--- VERSAO 1.2.1
+-- VERSAO 1.2.3
 -- ServerScriptService
 -- ==========================================
 -- O que mudou na 0.3:
@@ -367,6 +367,30 @@
 --   no atributo StatusAtual e quem entra recebe ele
 --   direto em ~2s (setupPlayer), sem esperar o
 --   proximo broadcast. Detalhes no PROJETO.md.
+-- O que mudou na 1.2.3 (auditoria pos-jogo da familia:
+-- caca aos bugs latentes, so correcoes COMPROVADAS;
+-- nenhum preco, tempo, velocidade ou visual muda):
+-- * FUMACA DO NINJA: fotografar as transparencias duas
+--   vezes (possivel na AREA DE TESTE, onde o Especial
+--   nao tem recarga no servidor) guardava Transparency
+--   1 como "original" e o personagem ficava INVISIVEL
+--   para sempre ao restaurar. Guarda de idempotencia
+--   em setNinjaInvisibility, igual a do paintBody.
+-- * ARMARIO: sair dele forcava Transparency 0 em TODAS
+--   as pecas e apagava as transparencias de desenho
+--   (HumanoidRootPart 1, tela do Retrovisor 0,15,
+--   vidro da Mirror 0,25, bolha do Astronauta 0,45,
+--   bolha do Escudo Tatico 0,55). Agora esconder tira
+--   uma FOTO das transparencias no registro do armario
+--   e sair restaura a foto.
+-- * LOOP DE RODADAS: a limpeza de FIM de rodada nao
+--   tinha o pcall por jogador que a do topo ganhou na
+--   1.0.9 -- um erro no reset de um jogador matava o
+--   while true e nenhuma partida nova comecava.
+-- * SAIDA DO JOGO: PlayerRemoving nao limpava
+--   ninjaHiddenParts, matrixEffectTokens e
+--   speedEffectTokens (vazamento por jogador).
+-- Detalhes e suspeitas nao mexidas no PROJETO.md 1.2.3.
 
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
@@ -6378,6 +6402,15 @@ Players.PlayerRemoving:Connect(function(player)
 	downYaw[player] = nil
 	spawnProtectUntil[player] = nil
 	originalColors[player] = nil
+	-- 1.2.3: estas tres tambem nao eram limpas -- quem
+	-- saia com a Fumaca do Ninja ativa deixava a foto das
+	-- transparencias guardada para sempre, e os tokens
+	-- dos efeitos de velocidade/Matrix idem (eles se
+	-- autolimpam quando o efeito acaba, mas a entrada de
+	-- quem saiu no meio do efeito ficava).
+	ninjaHiddenParts[player] = nil
+	matrixEffectTokens[player] = nil
+	speedEffectTokens[player] = nil
 	if monster == player then
 		monster = nil
 	end
@@ -7335,6 +7368,31 @@ end
 local function setPlayerHiddenVisual(player, hidden)
 	local character = player.Character
 	if not character then return end
+	-- 1.2.3 (bug do armario): ao ESCONDER, a funcao guarda a
+	-- transparencia ORIGINAL de cada peca no registro do
+	-- armario; ao APARECER, ela restaura esses valores em
+	-- vez de forcar 0 em tudo. Forcar 0 apagava as
+	-- transparencias DE DESENHO: o HumanoidRootPart (padrao
+	-- 1 do Roblox) virava um bloco visivel colado no torso,
+	-- e a tela do Retrovisor (0,15), o vidro da Mirror
+	-- (0,25), a bolha do Astronauta (0,45) e a bolha do
+	-- Escudo Tatico (0,55) voltavam OPACAS depois de sair
+	-- do armario. Se a Fumaca do Ninja esta ativa
+	-- (ninjaHiddenParts existe), a foto NAO e tirada: quem
+	-- manda nas transparencias e a fumaca, e a restauracao
+	-- dela (com os originais certos) acontece no fim do
+	-- efeito, como sempre.
+	local locker = hiddenIn[player]
+	if hidden and locker
+		and not ninjaHiddenParts[player] then
+		local foto = {}
+		for _, object in ipairs(character:GetDescendants()) do
+			if object:IsA("BasePart") or object:IsA("Decal") then
+				foto[object] = object.Transparency
+			end
+		end
+		locker.FotoTransparencias = foto
+	end
 	for _, object in ipairs(character:GetDescendants()) do
 		if object:IsA("BasePart") then
 			object.Transparency = hidden and 1 or 0
@@ -7343,6 +7401,14 @@ local function setPlayerHiddenVisual(player, hidden)
 		elseif object:IsA("Decal") then
 			object.Transparency = hidden and 1 or 0
 		end
+	end
+	if not hidden and locker and locker.FotoTransparencias then
+		for object, transparencia in pairs(locker.FotoTransparencias) do
+			if object.Parent then
+				object.Transparency = transparencia
+			end
+		end
+		locker.FotoTransparencias = nil
 	end
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	if humanoid then
@@ -7362,10 +7428,13 @@ local function exitLocker(player, toFront)
 	local locker = hiddenIn[player]
 	if not locker then return end
 	emitSound(player, "Armario")
+	-- 1.2.3: o visual volta ANTES de limpar o hiddenIn --
+	-- a restauracao das transparencias (foto tirada ao
+	-- esconder) acha o armario pelo hiddenIn.
+	setPlayerHiddenVisual(player, false)
 	hiddenIn[player] = nil
 	if locker.Occupant == player then locker.Occupant = nil end
 	sprintHeld[player] = false
-	setPlayerHiddenVisual(player, false)
 	setLockerDoor(locker, true)
 	task.delay(0.45, function() setLockerDoor(locker, false) end)
 
@@ -7783,6 +7852,15 @@ setNinjaInvisibility = function(player, invisible)
 	local character = player.Character
 	if not character then return end
 	if invisible then
+		-- 1.2.3: ja invisivel? NAO fotografa de novo. Na
+		-- AREA DE TESTE o "Especial" nao tem recarga no
+		-- servidor (1.0.11) e a Fumaca dura 3s: um segundo
+		-- toque dentro do efeito fotografava as pecas JA
+		-- em Transparency 1 como se fossem o original -- e
+		-- a restauracao devolvia 1 para sempre (personagem
+		-- invisivel ate renascer). E a mesma guarda que o
+		-- paintBody ja tinha para as cores.
+		if ninjaHiddenParts[player] then return end
 		local originals = {}
 		for _, part in ipairs(character:GetDescendants()) do
 			if part:IsA("BasePart") or part:IsA("Decal") then
@@ -10169,9 +10247,19 @@ while true do
 		task.wait(5)
 
 		-- Volta todo mundo para o lobby, limpo para a proxima rodada.
+		-- 1.2.3: pcall por jogador, igual a limpeza do TOPO
+		-- do loop (blindagem da 1.0.9). Sem ele, um erro no
+		-- resetPlayer de UM jogador no FIM da rodada matava
+		-- o while true inteiro -- e nenhuma partida nova
+		-- comecava naquele servidor.
 		for _, player in ipairs(Players:GetPlayers()) do
-			resetPlayer(player)
-			teleport(player, lobbyPosition)
+			local ok, err = pcall(function()
+				resetPlayer(player)
+				teleport(player, lobbyPosition)
+			end)
+			if not ok then
+				warn("PegaPega: limpeza de fim de rodada falhou:", err)
+			end
 		end
 	end
 end
