@@ -1,6 +1,8 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO - PODERES (cliente)
--- VERSAO 1.0.11
+-- VERSAO 1.0.11 (+ EFEITOS ESPECIAIS 1.4.0: o bloco
+-- VFX perto do fim do arquivo desenha os efeitos dos
+-- poderes para todos os clientes)
 -- StarterPlayerScripts (src/client)
 -- ==========================================
 -- Direcao de arte: TERROR de verdade, interface limpa e
@@ -1619,6 +1621,41 @@ local function lancarBolaFx(origem, destino)
 			task.wait()
 		end
 		ball:Destroy()
+		-- 1.4.0 (VFX): estouro de flocos com
+		-- ParticleEmitter na chegada (a camada de
+		-- particulas que faltava no espirro), junto
+		-- dos floquinhos de pecas logo abaixo. Escrito
+		-- direto aqui (sem usar a tabela VFX, que nasce
+		-- mais abaixo neste arquivo).
+		local baseNeve = Instance.new("Part")
+		baseNeve.Name = "VfxBaseNeve"
+		baseNeve.Size = Vector3.new(0.2, 0.2, 0.2)
+		baseNeve.Transparency = 1
+		baseNeve.Anchored = true
+		baseNeve.CanCollide = false
+		baseNeve.CanTouch = false
+		baseNeve.CanQuery = false
+		baseNeve.CFrame = CFrame.new(destino)
+		baseNeve.Parent = Workspace
+		local attNeve = Instance.new("Attachment")
+		attNeve.Parent = baseNeve
+		local neve = Instance.new("ParticleEmitter")
+		neve.Color = ColorSequence.new(
+			Color3.fromRGB(245, 248, 252))
+		neve.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.32),
+			NumberSequenceKeypoint.new(1, 0.05),
+		})
+		neve.Lifetime = NumberRange.new(0.45, 0.75)
+		neve.Speed = NumberRange.new(4, 6)
+		neve.SpreadAngle = Vector2.new(180, 180)
+		neve.Acceleration = Vector3.new(0, -16, 0)
+		neve.Rate = 0
+		neve.Parent = attNeve
+		neve:Emit(22)
+		task.delay(1.2, function()
+			if baseNeve.Parent then baseNeve:Destroy() end
+		end)
 		-- Espirro de neve no alvo: 10 floquinhos que
 		-- voam para os lados, caem e desvanecem.
 		local flocos = {}
@@ -1658,7 +1695,643 @@ local function lancarBolaFx(origem, destino)
 	end)
 end
 
-powerEvent.OnClientEvent:Connect(function(action, duration, extra)
+-- ==========================================
+-- EFEITOS ESPECIAIS (VFX) DOS PODERES (1.4.0)
+-- Pedido do Junior (08/12/2026), com a referencia do
+-- reel "VFX de anime no Roblox" do criador Caua
+-- Duarte: poderes com PARTICULAS de brilho/energia,
+-- fumaca, faiscas de impacto, cores e movimento em
+-- CAMADAS sincronizadas. Tudo com recurso NATIVO do
+-- Roblox criado por codigo (ParticleEmitter, Trail,
+-- Highlight, PointLight e Tween de escala/
+-- transparencia) -- nenhum asset externo, nenhum ID.
+-- QUEM MANDA e o servidor, pelo MESMO padrao Fx da
+-- bola de neve: ele resolve a acao (dano, recarga e
+-- mecanica NAO mudam) e dispara "Vfx" para TODOS os
+-- clientes; cada cliente desenha a SUA copia do
+-- efeito no personagem/posicao indicada. Efeito e
+-- cosmetico: se um cliente perder um pacote, ninguem
+-- ganha nem perde nada por isso.
+-- Performance de celular: emissores de Rate 0 com
+-- Emit() unico (ou Rate baixo por poucos segundos),
+-- vida curta e limpeza garantida por task.delay --
+-- nada fica vazando para sempre.
+-- A tabela VFX guarda TODAS as funcoes do bloco de
+-- proposito (o script principal vive perto do limite
+-- de variaveis locais do Luau: a tabela gasta UM).
+-- ==========================================
+local VFX = {}
+
+-- O HumanoidRootPart do personagem de um jogador.
+function VFX.rootDe(alvo)
+	local character = alvo and alvo.Character
+	if not character then return nil end
+	return character:FindFirstChild("HumanoidRootPart")
+end
+
+-- Um Attachment no ponto certo (filho do root ou de
+-- uma pecinha-base): e dele que os emissores nascem.
+function VFX.ponto(pai, cframe)
+	local att = Instance.new("Attachment")
+	if cframe then att.CFrame = cframe end
+	att.Parent = pai
+	return att
+end
+
+-- Emissor de particulas padrao do bloco: nasce com
+-- Rate 0 (quem chama dispara com Emit) e os numeros
+-- de vida/velocidade ganham uma variacaozinha de
+-- +-20% para o efeito nao parecer carimbado.
+function VFX.novoEmissor(pai, cor, tamIni, tamFim, vida, velocidade, espalhar)
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Color = ColorSequence.new(cor)
+	emitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, tamIni),
+		NumberSequenceKeypoint.new(1, tamFim),
+	})
+	emitter.Lifetime = NumberRange.new(vida * 0.8, vida * 1.2)
+	emitter.Speed = NumberRange.new(velocidade * 0.8, velocidade * 1.2)
+	if espalhar then
+		emitter.SpreadAngle = Vector2.new(espalhar, espalhar)
+	end
+	emitter.Rate = 0
+	emitter.Parent = pai
+	return emitter
+end
+
+-- Flash de luz que apaga sozinho (o "estouro" de luz
+-- dos impactos e ligacoes): brilho cheio no comeco,
+-- desvanecendo em passos ate sumir e se destruir.
+function VFX.flash(pai, cor, brilho, alcance, duracao)
+	local light = Instance.new("PointLight")
+	light.Color = cor
+	light.Brightness = brilho
+	light.Range = alcance
+	light.Parent = pai
+	task.spawn(function()
+		local passos = 6
+		for i = 1, passos do
+			task.wait(duracao / passos)
+			if not light.Parent then return end
+			light.Brightness = brilho * (1 - i / passos)
+		end
+		if light.Parent then light:Destroy() end
+	end)
+	return light
+end
+
+-- Pecinha-base invisivel no mundo (para os efeitos
+-- que nascem numa POSICAO, nao num jogador: o
+-- gerador e a chegada da bola de neve).
+function VFX.baseMundo(posicao)
+	local base = Instance.new("Part")
+	base.Name = "VfxBase"
+	base.Size = Vector3.new(0.2, 0.2, 0.2)
+	base.Transparency = 1
+	base.Anchored = true
+	base.CanCollide = false
+	base.CanTouch = false
+	base.CanQuery = false
+	base.CFrame = CFrame.new(posicao)
+	base.Parent = Workspace
+	return base
+end
+
+-- GOLPE DO ASSASSINO: arco de corte com faiscas na
+-- direcao do golpe (emissor apontado para a frente)
+-- + a "lamina de luz" -- uma pecinha Neon inclinada
+-- na frente dele que aparece e some num Tween de
+-- transparencia -- + flash curto de luz. No Hacker
+-- X1, tudo em verde Matrix (a cor dele, como sempre).
+function VFX.golpe(atacante)
+	local root = VFX.rootDe(atacante)
+	if not root then return end
+	local hacker = atacante:GetAttribute("SkinMonstro") == "HackerX1"
+	local cor = if hacker
+		then Color3.fromRGB(90, 255, 140)
+		else Color3.fromRGB(255, 238, 190)
+
+	local att = VFX.ponto(root, CFrame.new(0, 0.4, -1.2)
+		* CFrame.Angles(math.rad(-90), 0, 0))
+	local faiscas = VFX.novoEmissor(att, cor, 0.42, 0, 0.3, 16, 55)
+	faiscas:Emit(26)
+	task.delay(0.9, function()
+		if att.Parent then att:Destroy() end
+	end)
+
+	local lamina = Instance.new("Part")
+	lamina.Name = "VfxLaminaGolpe"
+	lamina.Size = Vector3.new(2.8, 0.55, 0.12)
+	lamina.Color = cor
+	lamina.Material = Enum.Material.Neon
+	lamina.Transparency = 0.25
+	lamina.Anchored = true
+	lamina.CanCollide = false
+	lamina.CanTouch = false
+	lamina.CanQuery = false
+	lamina.CFrame = root.CFrame * CFrame.new(0, 0.3, -2.3)
+		* CFrame.Angles(0, 0, math.rad(-32))
+	lamina.Parent = Workspace
+	game:GetService("TweenService"):Create(lamina,
+		TweenInfo.new(0.18, Enum.EasingStyle.Quad,
+			Enum.EasingDirection.Out),
+		{ Transparency = 1 }):Play()
+	task.delay(0.25, function()
+		if lamina.Parent then lamina:Destroy() end
+	end)
+
+	VFX.flash(root, cor, 1.6, 8, 0.22)
+end
+
+-- IMPACTO DO GOLPE: estouro de faiscas + flash de luz
+-- em quem RECEBEU (captura ou bloqueio do escudo --
+-- quem decide e o servidor; aqui so desenha).
+function VFX.impacto(alvo)
+	local root = VFX.rootDe(alvo)
+	if not root then return end
+	local att = VFX.ponto(root)
+	local faiscas = VFX.novoEmissor(att,
+		Color3.fromRGB(255, 150, 90), 0.38, 0, 0.4, 9, 180)
+	faiscas:Emit(20)
+	task.delay(1, function()
+		if att.Parent then att:Destroy() end
+	end)
+	VFX.flash(root, Color3.fromRGB(255, 150, 90), 2.2, 9, 0.25)
+end
+
+-- VISAO DO ASSASSINO: uma ONDA que sai dele pelo chao
+-- (cilindro Neon que cresce num Tween de escala e
+-- some na transparencia) + brilho no corpo dele
+-- (Highlight + luz + energinha subindo) durante os
+-- segundos do poder. Roxo do botao PODER; verde
+-- Matrix no Hacker X1.
+function VFX.visao(monstro, duracao)
+	duracao = duracao or 5
+	local root = VFX.rootDe(monstro)
+	if not root then return end
+	local character = monstro.Character
+	if not character then return end
+	local hacker = monstro:GetAttribute("SkinMonstro") == "HackerX1"
+	local cor = if hacker
+		then Color3.fromRGB(90, 255, 140)
+		else Color3.fromRGB(190, 110, 255)
+
+	local onda = Instance.new("Part")
+	onda.Name = "VfxOndaVisao"
+	onda.Shape = Enum.PartType.Cylinder
+	onda.Size = Vector3.new(0.35, 1.5, 1.5)
+	onda.Color = cor
+	onda.Material = Enum.Material.Neon
+	onda.Transparency = 0.3
+	onda.Anchored = true
+	onda.CanCollide = false
+	onda.CanTouch = false
+	onda.CanQuery = false
+	onda.CFrame = CFrame.new(root.Position - Vector3.new(0, 2.5, 0))
+		* CFrame.Angles(0, 0, math.rad(90))
+	onda.Parent = Workspace
+	game:GetService("TweenService"):Create(onda,
+		TweenInfo.new(0.7, Enum.EasingStyle.Quad,
+			Enum.EasingDirection.Out),
+		{ Size = Vector3.new(0.35, 17, 17), Transparency = 1 }):Play()
+	task.delay(0.8, function()
+		if onda.Parent then onda:Destroy() end
+	end)
+
+	local brilho = Instance.new("Highlight")
+	brilho.Name = "VfxBrilhoVisao"
+	brilho.FillColor = cor
+	brilho.FillTransparency = 0.55
+	brilho.OutlineColor = cor
+	brilho.OutlineTransparency = 0.25
+	brilho.DepthMode = Enum.HighlightDepthMode.Occluded
+	brilho.Parent = character
+
+	local luz = Instance.new("PointLight")
+	luz.Name = "VfxLuzVisao"
+	luz.Color = cor
+	luz.Brightness = 1.1
+	luz.Range = 8
+	luz.Parent = root
+
+	local att = VFX.ponto(root, CFrame.new(0, -2, 0))
+	local energia = VFX.novoEmissor(att, cor, 0.3, 0, 0.8, 3, 40)
+	energia.Rate = 14
+
+	task.delay(duracao, function()
+		if brilho.Parent then brilho:Destroy() end
+		if luz.Parent then luz:Destroy() end
+		energia.Rate = 0
+		task.delay(1, function()
+			if att.Parent then att:Destroy() end
+		end)
+	end)
+end
+
+-- RASTRO DE VELOCIDADE (Correr do assassino e
+-- Disparada do XR7): Trail de verdade entre dois
+-- pontos nos pes + ventinho de particulas soprando
+-- para tras enquanto dura o efeito. A COR vem de
+-- quem chamou (amarelo padrao, verde Matrix no
+-- Hacker, amarelo-vivo na Disparada).
+function VFX.rastro(alvo, duracao, cor)
+	local root = VFX.rootDe(alvo)
+	if not root then return end
+	if root:FindFirstChild("VfxRastro") then return end
+
+	local att0 = Instance.new("Attachment")
+	att0.Name = "VfxRastroA"
+	att0.Position = Vector3.new(-0.85, -2.35, 0.25)
+	att0.Parent = root
+	local att1 = Instance.new("Attachment")
+	att1.Name = "VfxRastroB"
+	att1.Position = Vector3.new(0.85, -2.35, 0.25)
+	att1.Parent = root
+
+	local trail = Instance.new("Trail")
+	trail.Name = "VfxRastro"
+	trail.Attachment0 = att0
+	trail.Attachment1 = att1
+	trail.Color = ColorSequence.new(cor)
+	trail.Lifetime = 0.38
+	trail.WidthScale = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	trail.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.25),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	trail.FaceCamera = true
+	trail.Parent = root
+
+	local attVento = VFX.ponto(root, CFrame.new(0, -2.3, 0.4)
+		* CFrame.Angles(math.rad(90), 0, 0))
+	local vento = VFX.novoEmissor(attVento, cor, 0.5, 0.1, 0.45, 5, 35)
+	vento.Rate = 42
+
+	task.delay(duracao, function()
+		vento.Rate = 0
+		task.delay(0.6, function()
+			if trail.Parent then trail:Destroy() end
+			if att0.Parent then att0:Destroy() end
+			if att1.Parent then att1:Destroy() end
+			if attVento.Parent then attVento:Destroy() end
+		end)
+	end)
+end
+
+-- Os quadradinhos digitais do GLITCH em volta de UMA
+-- vitima: cubinhos Neon verdes que piscam e trocam
+-- de lugar ao redor do corpo por ~0,55s.
+function VFX.cubosGlitch(rootVitima)
+	for _ = 1, 9 do
+		local cubo = Instance.new("Part")
+		cubo.Name = "VfxCubinhoGlitch"
+		local lado = math.random(18, 38) / 100
+		cubo.Size = Vector3.new(lado, lado, lado)
+		cubo.Color = Color3.fromRGB(70, 255, 120)
+		cubo.Material = Enum.Material.Neon
+		cubo.Anchored = true
+		cubo.CanCollide = false
+		cubo.CanTouch = false
+		cubo.CanQuery = false
+		cubo.Parent = Workspace
+		task.spawn(function()
+			local t0 = os.clock()
+			while cubo.Parent and os.clock() - t0 < 0.55 do
+				if not rootVitima.Parent then break end
+				cubo.Transparency = if math.random(1, 3) == 1
+					then 0.65 else 0
+				cubo.CFrame = rootVitima.CFrame * CFrame.new(
+					math.random(-16, 16) / 10,
+					math.random(-14, 20) / 10,
+					math.random(-16, 16) / 10)
+				task.wait(0.07)
+			end
+			if cubo.Parent then cubo:Destroy() end
+		end)
+	end
+end
+
+-- GLITCH DO HACKER X1: aura de glitch NELE (Highlight
+-- verde PISCANDO + luz verde tremendo, pela duracao
+-- da tela de erro -- 3,5s, o GLITCH_DURATION do
+-- servidor) + explosao de quadradinhos verdes em
+-- volta de cada vitima dentro do raio que o
+-- servidor mandou.
+function VFX.glitch(hacker, raio)
+	local root = VFX.rootDe(hacker)
+	if not root then return end
+	local character = hacker.Character
+	if not character then return end
+
+	local aura = Instance.new("Highlight")
+	aura.Name = "VfxAuraGlitch"
+	aura.FillColor = Color3.fromRGB(70, 255, 120)
+	aura.FillTransparency = 0.5
+	aura.OutlineColor = Color3.fromRGB(70, 255, 120)
+	aura.OutlineTransparency = 0.1
+	aura.DepthMode = Enum.HighlightDepthMode.Occluded
+	aura.Parent = character
+
+	local luz = Instance.new("PointLight")
+	luz.Name = "VfxLuzGlitch"
+	luz.Color = Color3.fromRGB(70, 255, 120)
+	luz.Brightness = 1.4
+	luz.Range = 10
+	luz.Parent = root
+
+	task.spawn(function()
+		local t0 = os.clock()
+		local forte = false
+		while os.clock() - t0 < 3.5 do
+			if not aura.Parent then break end
+			forte = not forte
+			aura.FillTransparency = if forte then 0.3 else 0.7
+			if luz.Parent then
+				luz.Brightness = if forte then 1.9 else 0.6
+			end
+			task.wait(0.09)
+		end
+		if aura.Parent then aura:Destroy() end
+		if luz.Parent then luz:Destroy() end
+	end)
+
+	for _, other in ipairs(Players:GetPlayers()) do
+		if other ~= hacker
+			and other:GetAttribute("Papel") == "FUGITIVO"
+			and other:GetAttribute("Escondido") ~= true then
+			local estado = other:GetAttribute("Estado")
+			if estado == "NORMAL" or estado == "FERIDO" then
+				local rootVitima = VFX.rootDe(other)
+				if rootVitima
+					and (rootVitima.Position - root.Position).Magnitude
+						<= raio then
+					VFX.cubosGlitch(rootVitima)
+				end
+			end
+		end
+	end
+end
+
+-- RASTEIRA: nuvem de POEIRA no chao (particulas cor
+-- de osso que crescem e desvanecem) + faiscas do
+-- arrasto soprando para tras.
+function VFX.rasteira(alvo)
+	local root = VFX.rootDe(alvo)
+	if not root then return end
+
+	local att = VFX.ponto(root, CFrame.new(0, -2.45, 0))
+	local poeira = Instance.new("ParticleEmitter")
+	poeira.Color = ColorSequence.new(Color3.fromRGB(215, 208, 195))
+	poeira.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.9),
+		NumberSequenceKeypoint.new(1, 2.4),
+	})
+	poeira.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.35),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	poeira.Lifetime = NumberRange.new(0.5, 0.8)
+	poeira.Speed = NumberRange.new(2, 4)
+	poeira.SpreadAngle = Vector2.new(80, 80)
+	poeira.Drag = 3
+	poeira.Rate = 0
+	poeira.Parent = att
+	poeira:Emit(22)
+
+	local attTras = VFX.ponto(root, CFrame.new(0, -2.2, 0.3)
+		* CFrame.Angles(math.rad(90), 0, 0))
+	local faiscas = VFX.novoEmissor(attTras,
+		Color3.fromRGB(255, 230, 170), 0.22, 0, 0.35, 8, 30)
+	faiscas:Emit(10)
+
+	task.delay(1.2, function()
+		if att.Parent then att:Destroy() end
+		if attTras.Parent then attTras:Destroy() end
+	end)
+end
+
+-- FUMACA DO NINJA: explosao de fumaca GRANDE, que
+-- cresce e preenche a area (dois emissores: o sopro
+-- forte que abre a nuvem e um segundo, mais lento,
+-- para ela "ficar" um instante no ar). Cinza-roxa,
+-- sem brilho -- fumaca de verdade, como a referencia.
+function VFX.fumaca(alvo)
+	local root = VFX.rootDe(alvo)
+	if not root then return end
+	local att = VFX.ponto(root, CFrame.new(0, -1.6, 0))
+
+	local function sopro(tamIni, tamFim, vida, velocidade, quantidade)
+		local emitter = Instance.new("ParticleEmitter")
+		emitter.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0,
+				Color3.fromRGB(120, 112, 145)),
+			ColorSequenceKeypoint.new(1,
+				Color3.fromRGB(70, 64, 88)),
+		})
+		emitter.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, tamIni),
+			NumberSequenceKeypoint.new(1, tamFim),
+		})
+		emitter.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.22),
+			NumberSequenceKeypoint.new(0.7, 0.55),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		emitter.Lifetime = NumberRange.new(vida * 0.85, vida * 1.15)
+		emitter.Speed = NumberRange.new(velocidade * 0.8,
+			velocidade * 1.2)
+		emitter.SpreadAngle = Vector2.new(180, 180)
+		emitter.Drag = 2
+		emitter.Rate = 0
+		emitter.Parent = att
+		emitter:Emit(quantidade)
+	end
+	sopro(2.6, 7, 1.25, 3, 46)
+	sopro(1.8, 5, 1.6, 1.2, 18)
+
+	task.delay(2.4, function()
+		if att.Parent then att:Destroy() end
+	end)
+end
+
+-- ESCUDO TATICO DO MILITAR: 6 bolinhas de luz azul
+-- ORBITANDO o personagem enquanto o escudo estiver
+-- armado (o atributo EscudoTatico manda; a bolha do
+-- servidor continua como estava). Graca de 1,5s
+-- esperando o atributo replicar e teto de 90s: a
+-- orbita NUNCA vaza para sempre.
+function VFX.orbitaEscudo(alvo)
+	local character = alvo.Character
+	if not character then return end
+	if character:FindFirstChild("VfxOrbitaEscudo") then return end
+
+	local pasta = Instance.new("Folder")
+	pasta.Name = "VfxOrbitaEscudo"
+	pasta.Parent = character
+
+	local orbes = {}
+	for i = 1, 6 do
+		local orbe = Instance.new("Part")
+		orbe.Name = "VfxOrbeEscudo"
+		orbe.Shape = Enum.PartType.Ball
+		orbe.Size = Vector3.new(0.42, 0.42, 0.42)
+		orbe.Color = Color3.fromRGB(140, 210, 255)
+		orbe.Material = Enum.Material.Neon
+		orbe.Anchored = true
+		orbe.CanCollide = false
+		orbe.CanTouch = false
+		orbe.CanQuery = false
+		orbe.Parent = pasta
+		orbes[i] = orbe
+	end
+
+	task.spawn(function()
+		local inicio = os.clock()
+		local angulo = 0
+		while pasta.Parent do
+			local decorrido = os.clock() - inicio
+			local armado = alvo:GetAttribute("EscudoTatico") == true
+			if (not armado and decorrido > 1.5) or decorrido > 90 then
+				break
+			end
+			local root = VFX.rootDe(alvo)
+			if not root then break end
+			angulo += 5
+			for i, orbe in ipairs(orbes) do
+				local fase = angulo + (i - 1) * 60
+				orbe.CFrame = root.CFrame
+					* CFrame.Angles(0, math.rad(fase), 0)
+					* CFrame.new(2.3,
+						math.sin(os.clock() * 3 + i) * 0.35, 0)
+			end
+			task.wait(0.03)
+		end
+		if pasta.Parent then pasta:Destroy() end
+	end)
+end
+
+-- RESGATE CONCLUIDO: faiscas DOURADAS subindo em
+-- quem levantou (o momento "ele voltou!" da partida)
+-- + flash dourado curto.
+function VFX.resgate(alvo)
+	local root = VFX.rootDe(alvo)
+	if not root then return end
+	local att = VFX.ponto(root, CFrame.new(0, -2.2, 0))
+	local faiscas = VFX.novoEmissor(att,
+		Color3.fromRGB(255, 215, 110), 0.38, 0, 0.9, 5.5, 30)
+	faiscas.Acceleration = Vector3.new(0, 7, 0)
+	faiscas:Emit(26)
+	task.delay(1.6, function()
+		if att.Parent then att:Destroy() end
+	end)
+	VFX.flash(root, Color3.fromRGB(255, 215, 110), 1.5, 8, 0.35)
+end
+
+-- GERADOR LIGADO: estouro de faiscas ELETRICAS
+-- amarelas na posicao do gerador (o servidor manda a
+-- posicao; cada cliente desenha o seu estouro la).
+function VFX.gerador(posicao)
+	if typeof(posicao) ~= "Vector3" then return end
+	local base = VFX.baseMundo(posicao + Vector3.new(0, 1.2, 0))
+	local att = VFX.ponto(base)
+	local faiscas = VFX.novoEmissor(att,
+		Color3.fromRGB(255, 230, 120), 0.3, 0, 0.35, 10, 180)
+	faiscas:Emit(32)
+	VFX.flash(base, Color3.fromRGB(255, 225, 90), 2.4, 12, 0.35)
+	task.delay(1.6, function()
+		if base.Parent then base:Destroy() end
+	end)
+end
+
+-- A cor de cada especial "generico" (os que nao tem
+-- desenho proprio aqui): o estouro de particulas sai
+-- NA COR do personagem.
+VFX.CORES_ESPECIAL = {
+	InclusaoTEA = Color3.fromRGB(130, 200, 255),
+	Pirata = Color3.fromRGB(255, 200, 80),
+	Astronauta = Color3.fromRGB(200, 230, 255),
+	Anjo = Color3.fromRGB(255, 215, 110),
+	SkatistaNeon = Color3.fromRGB(255, 120, 220),
+	GuardiaoBranco = Color3.fromRGB(245, 245, 255),
+}
+
+-- ESPECIAL DO SOBREVIVENTE: cada skin com o seu
+-- desenho -- Disparada = rastro, Fumaca = nuvem
+-- grande, Escudo = orbita; os demais ganham o
+-- estouro de particulas na cor do personagem.
+function VFX.especial(alvo, skinId)
+	if skinId == "Atleta" then
+		VFX.rastro(alvo, 2, Color3.fromRGB(255, 216, 60))
+		return
+	elseif skinId == "NinjaNeon" then
+		VFX.fumaca(alvo)
+		return
+	elseif skinId == "Militar" then
+		VFX.orbitaEscudo(alvo)
+		return
+	end
+	local cor = VFX.CORES_ESPECIAL[skinId]
+	if not cor then return end
+	local root = VFX.rootDe(alvo)
+	if not root then return end
+	local att = VFX.ponto(root)
+	local faiscas = VFX.novoEmissor(att, cor, 0.4, 0, 0.6, 5.5, 120)
+	faiscas:Emit(22)
+	task.delay(1.2, function()
+		if att.Parent then att:Destroy() end
+	end)
+	VFX.flash(root, cor, 1.2, 7, 0.3)
+end
+
+-- O despachante dos VFX: tipo -> desenho. alvo e um
+-- jogador (Player) ou uma posicao (Vector3, no
+-- gerador); dado e o numero/texto extra que o
+-- servidor mandou (duracao, raio ou a skin).
+function VFX.aplicar(tipo, alvo, dado)
+	if tipo == "Golpe" then
+		if typeof(alvo) == "Instance" then VFX.golpe(alvo) end
+	elseif tipo == "Impacto" then
+		if typeof(alvo) == "Instance" then VFX.impacto(alvo) end
+	elseif tipo == "Visao" then
+		if typeof(alvo) == "Instance" then
+			VFX.visao(alvo, tonumber(dado) or 5)
+		end
+	elseif tipo == "Correr" then
+		if typeof(alvo) == "Instance" then
+			local cor = if alvo:GetAttribute("SkinMonstro") == "HackerX1"
+				then Color3.fromRGB(90, 255, 140)
+				else Color3.fromRGB(255, 216, 60)
+			VFX.rastro(alvo, tonumber(dado) or 4, cor)
+		end
+	elseif tipo == "Glitch" then
+		if typeof(alvo) == "Instance" then
+			VFX.glitch(alvo, tonumber(dado) or 18)
+		end
+	elseif tipo == "Rasteira" then
+		if typeof(alvo) == "Instance" then VFX.rasteira(alvo) end
+	elseif tipo == "Especial" then
+		if typeof(alvo) == "Instance" then
+			VFX.especial(alvo, dado)
+		end
+	elseif tipo == "Resgate" then
+		if typeof(alvo) == "Instance" then VFX.resgate(alvo) end
+	elseif tipo == "Gerador" then
+		VFX.gerador(alvo)
+	end
+end
+
+powerEvent.OnClientEvent:Connect(function(action, duration, extra, extra2)
+	if action == "Vfx" then
+		-- 1.4.0: duration = o TIPO do efeito, extra = o
+		-- jogador/posicao, extra2 = duracao/raio/skin.
+		-- TODOS os clientes desenham (o servidor ja
+		-- disparou com FireAllClients).
+		VFX.aplicar(duration, extra, extra2)
+		return
+	end
 	if action == "BolaDeNeveFx" then
 		-- duration = origem, extra = destino (o
 		-- servidor reutiliza os dois campos do evento).

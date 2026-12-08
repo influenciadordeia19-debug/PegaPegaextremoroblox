@@ -1,7 +1,7 @@
 -- ==========================================
 -- PEGA-PEGA EXTREMO
 -- EXTREMO GAME BR SP
--- VERSAO 1.3.0
+-- VERSAO 1.4.0
 -- ServerScriptService
 -- ==========================================
 -- O que mudou na 0.3:
@@ -6579,6 +6579,10 @@ local function tryRescue(rescuer, target)
 	-- de "amigo a salvo" no jogo: marca do caido, visao).
 	spawnSparkBurst(target, Color3.fromRGB(110, 255, 150), 9,
 		{ Size = 0.3, Life = 0.6, Rise = 2.6 })
+	-- 1.4.0 (VFX): as faiscas DOURADAS subindo em quem
+	-- levantou sao desenhadas por TODOS os clientes (as
+	-- verdes do servidor, acima, continuam como estavam).
+	powerEvent:FireAllClients("Vfx", "Resgate", target)
 end
 
 -- Deita o personagem CAIDO no chao (a pose de caido):
@@ -6844,6 +6848,10 @@ local function monsterAttack(attacker)
 	if not attackerRoot then return end
 
 	playAttackSwingEffect(attacker)
+	-- 1.4.0 (VFX): o arco de corte com faiscas e desenhado
+	-- por TODOS os clientes (padrao Fx da bola de neve):
+	-- o servidor so avisa quem golpeou; a mecanica nao muda.
+	powerEvent:FireAllClients("Vfx", "Golpe", attacker)
 	emitSound(attacker, "GolpeFoice")
 	-- Avisa o cliente do assassino para pintar a recarga
 	-- de 1,2s no botao ATACAR.
@@ -6878,6 +6886,10 @@ local function monsterAttack(attacker)
 	end
 
 	if bestTarget then
+		-- 1.4.0 (VFX): flash de impacto em quem recebeu o
+		-- golpe (vale para o bloqueio do escudo e para a
+		-- captura: os clientes desenham o estouro no alvo).
+		powerEvent:FireAllClients("Vfx", "Impacto", bestTarget)
 		if tacticalShield[bestTarget] then
 			-- ESCUDO TATICO (especial do Militar): bloqueia
 			-- UM golpe e acaba. O golpe gasta a recarga do
@@ -6994,6 +7006,10 @@ local function completeGenerator(generator, player)
 	generator.HoldStarted = nil
 	generator.Token += 1
 	setGeneratorVisual(generator)
+	-- 1.4.0 (VFX): o estouro de faiscas eletricas amarelas
+	-- no momento em que o gerador liga e desenhado por
+	-- TODOS os clientes, na posicao do gerador.
+	powerEvent:FireAllClients("Vfx", "Gerador", generator.Position)
 
 	reward(player, GENERATOR_COINS)
 	grantSpeedBoost(player, GENERATOR_BOOST_TIME, GENERATOR_BOOST_SPEED)
@@ -7791,6 +7807,11 @@ local function monsterVision(player, combo)
 	if isStunned(player) or monsterDefeated then return end
 	if not combo and not cooldownReady(player, "Visao") then return end
 	addMissionProgress(player, "UsouPoder", 1)
+	-- 1.4.0 (VFX): a onda/pulso da Visao e o brilho no
+	-- assassino durante os 5s sao desenhados por TODOS
+	-- os clientes (o destaque atraves das paredes
+	-- continua so na tela dele, pelo "VisaoInocentes").
+	powerEvent:FireAllClients("Vfx", "Visao", player, VISION_TIME)
 	powerEvent:FireClient(player, "VisaoInocentes", VISION_TIME)
 	-- 1.0.1: o Hacker X1 enxerga "pela Matrix": enquanto
 	-- a Visao dele dura, numeros verdes caem em volta
@@ -7813,6 +7834,10 @@ local function monsterRun(player, combo)
 	if not combo and not cooldownReady(player, "Correr") then return end
 	addMissionProgress(player, "UsouPoder", 1)
 	powerEvent:FireClient(player, "PoderAceito", "Correr")
+	-- 1.4.0 (VFX): o rastro (Trail) e o vento nos pes do
+	-- Correr sao desenhados por TODOS os clientes (verde
+	-- Matrix no Hacker X1, lido do atributo da skin la).
+	powerEvent:FireAllClients("Vfx", "Correr", player, MONSTER_BOOST_TIME)
 	grantSpeedBoost(player, MONSTER_BOOST_TIME, MONSTER_BOOST_SPEED)
 	if player:GetAttribute("SkinMonstro") == "HackerX1" then
 		addMatrixEffect(player, MONSTER_BOOST_TIME)
@@ -7851,6 +7876,11 @@ local function monsterGlitch(player, combo)
 	local _, root = getHumanoid(player)
 	if not root then return end
 	addMissionProgress(player, "UsouPoder", 1)
+	-- 1.4.0 (VFX): a explosao de quadradinhos verdes nas
+	-- vitimas do raio e a aura de glitch no Hacker sao
+	-- desenhadas por TODOS os clientes (a tela de erro
+	-- continua so na vitima, pelo "GlitchTela" abaixo).
+	powerEvent:FireAllClients("Vfx", "Glitch", player, GLITCH_RADIUS)
 	-- O cliente dele pinta a recarga do botao GLITCH e o
 	-- Animacoes faz o gesto do glitch (bracos tremendo).
 	powerEvent:FireClient(player, "GlitchAceito", GLITCH_COOLDOWN)
@@ -8106,6 +8136,12 @@ local function useSpecial(player)
 	if not specialCooldownReady(player, def.Recarga) then return end
 	addMissionProgress(player, "UsouPoder", 1)
 	powerEvent:FireClient(player, "EspecialAceito", def.Recarga)
+	-- 1.4.0 (VFX): o efeito especial de cada skin (fumaca
+	-- grande do Ninja, orbita do Escudo, rastro da
+	-- Disparada, estouro na cor do personagem nos demais)
+	-- e desenhado por TODOS os clientes; quem decide o
+	-- desenho e o cliente, pela skin que o servidor manda.
+	powerEvent:FireAllClients("Vfx", "Especial", player, skinId)
 	emitSound(player, "Especial")
 
 	if skinId == "InclusaoTEA" then
@@ -8257,6 +8293,10 @@ local function victimTackle(player)
 	if not cooldownReady(player, "Rasteira") then return end
 	addMissionProgress(player, "UsouPoder", 1)
 	powerEvent:FireClient(player, "PoderAceito", "Rasteira")
+	-- 1.4.0 (VFX): a nuvem de poeira e as faiscas do
+	-- arrasto da rasteira sao desenhadas por TODOS os
+	-- clientes (a poeirinha do servidor continua junto).
+	powerEvent:FireAllClients("Vfx", "Rasteira", player, TACKLE_TIME)
 
 	local look = root.CFrame.LookVector
 	local direction = Vector3.new(look.X, 0, look.Z)

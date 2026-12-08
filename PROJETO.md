@@ -1165,3 +1165,38 @@ Junior testou o jogo no ar (~20:55) e mandou o print: a **roleta de prêmios** d
 **Os outros dois pontos do Junior na mesma conversa já estavam na 1.3.0** (ele testou a versão ANTIGA no ar, porque a 1.3.0 ainda não foi publicada): o nome gigante "GERADOR" flutuante foi removido (fica só a barrinha + a luzinha) e os botões ATACAR × PODER foram separados com a recarga única de 15s. A 1.3.1 é um pacote único que **substitui** a 1.3.0 na publicação: publicar uma vez só.
 
 - **Verificação**: `luau-compile` completo nos 11 arquivos .luau, zero erros; `.rbxl` reconstruído com o Rojo. Commit `4326dfa9`. **Limitação honesta: o jogo NÃO foi executado no Studio** — a prova é o reteste da família: abrir a roleta de prêmios no lobby e conferir o disco inteiro colorido, cada prêmio na sua fatia.
+
+## 1.4.0 — PODERES COM EFEITOS ESPECIAIS (VFX) (08/12/2026)
+
+Pedido do Junior (08/12/2026 ~00:44): ele mandou um reel do criador Cauã Duarte (@duart.hc, "VFX de anime no Roblox") e cobrou: "deixar uns poderes assim, isso que eu tô falando de efeito especial, uns poderes em tudo lá". O padrão da referência: partículas de brilho/energia, fumaça, faíscas de impacto, cores e movimento em **camadas sincronizadas**. Escopo: **só a camada visual** — mecânica, danos, tempos, recargas, preços, catálogo e roletas **não mudam**. Arquivos alterados: servidor (só disparos) e `Poderes.client.luau` (todo o desenho).
+
+### Arquitetura (o padrão Fx que o jogo já usa)
+- O servidor resolve a ação como sempre e, no ponto exato da resolução, dispara `powerEvent:FireAllClients("Vfx", <tipo>, <alvo>, <extra>)` — o mesmo padrão do `BolaDeNeveFx` (1.0.9). São **9 disparos inline** (Golpe, Impacto, Visão, Correr, Glitch, Rasteira, Especial, Resgate, Gerador): **nenhuma função nem local novo no topo do servidor** (o teto de 200 registros segue intacto, confirmado pelo luau-compile).
+- O cliente (`Poderes.client.luau`) ganhou o **bloco VFX**: uma tabela única `VFX` (um local só, pela mesma disciplina de registros) com os desenhos em recursos **nativos** criados por código — `ParticleEmitter`, `Trail`, `Highlight`, `PointLight` e Tween de escala/transparência. **Nenhum asset externo, nenhum ID inventado** (os emissores usam a textura padrão do motor). Como o combo do botão PODER (1.3.0) chama `monsterVision`/`monsterRun`/`monsterGlitch` por dentro, ele ganha os efeitos de graça.
+- Efeito é cosmético e replicado por FireAllClients: **todo mundo vê**; se um cliente perder um pacote, nada de jogabilidade muda. Performance de celular: emissores de `Rate 0` com `Emit()` único (ou Rate baixo por poucos segundos), vida curta e limpeza garantida por `task.delay` — a órbita do escudo tem graça de 1,5s + teto de 90s e **nada vaza para sempre**.
+
+### Os efeitos, um por um
+1. **ATACAR do assassino ("Golpe")**: arco de corte — emissor de faíscas apontado para a frente (26 partículas) + "lâmina de luz" (pecinha Neon inclinada que some em Tween de transparência de 0,18s) + flash de luz curto. No **Hacker X1**, tudo em verde Matrix.
+2. **Impacto ("Impacto")**: em quem recebe o golpe (captura **ou** bloqueio do Escudo Tático): estouro de 20 faíscas laranja + flash de luz no corpo do alvo.
+3. **PODER — Visão ("Visao")**: onda pelo chão (cilindro Neon que cresce em Tween de escala até 17 studs e some) + Highlight e luz no assassino + energia subindo, pelos 5s do poder. Roxo (a cor do botão PODER); verde no Hacker. O destaque através das paredes continua **só na tela dele**, como sempre.
+4. **PODER — Correr ("Correr")**: `Trail` de verdade entre dois pontos nos pés + ventinho de partículas para trás, pelos 4s do boost. Amarelo padrão; **verde Matrix no Hacker X1** (os raios/números do servidor continuam por baixo, em camada).
+5. **Glitch do Hacker X1 ("Glitch")**: explosão de **quadradinhos digitais verdes** (cubinhos Neon que piscam e trocam de lugar por ~0,55s) em volta de cada vítima dentro do raio que o servidor manda (18 studs, os mesmos critérios do `GlitchTela`: papel/estado/escondido) + **aura de glitch** no Hacker (Highlight verde piscando + luz tremendo pelos 3,5s do efeito). A tela de erro da vítima não mudou.
+6. **Rasteira ("Rasteira")**: nuvem de **poeira** no chão (partículas cor de osso que crescem de 0,9 para 2,4 e desvanecem) + faíscas do arrasto soprando para trás — por cima da poeirinha do servidor, que continua.
+7. **Especiais dos sobreviventes ("Especial", o cliente desenha pela skin que o servidor manda)**:
+   - **Militar — Escudo Tático**: 6 bolinhas de luz azul **orbitando** o personagem enquanto o escudo estiver armado (o loop lê o atributo `EscudoTatico`; a bolha do servidor continua).
+   - **XR7 — Disparada**: o mesmo `Trail` do Correr, amarelo-vivo, pelos 2s do boost.
+   - **Ninja Neon — Fumaça**: explosão de fumaça **grande** — dois emissores (sopro forte de 46 partículas crescendo até tamanho 7 + sopro lento de 18), cinza-roxa, preenchendo a área onde ele some.
+   - **Demais** (TEA, Pirata, Astronauta, Anjo, Skatista Neon, Guardião Branco): estouro de 22 partículas **na cor do personagem** + flash curto (TEA azul-claro, Pirata dourado, Astronauta branco-azulado, Anjo dourado, Skatista rosa neon, Guardião branco).
+8. **Bola de neve ao acertar o chão**: a chegada ganhou um estouro de flocos com `ParticleEmitter` (22 partículas brancas com gravidade), junto dos floquinhos de peças que já existiam. (Escrito direto na `lancarBolaFx`, sem usar a tabela VFX, que nasce mais abaixo no arquivo.)
+9. **Resgate concluído ("Resgate")**: **faíscas douradas subindo** (26 partículas com aceleração para cima) + flash dourado em quem levantou — por cima das faíscas verdes do servidor, que continuam.
+10. **Gerador consertado ("Gerador")**: estouro de **faíscas elétricas amarelas** (32 partículas) + flash de luz na posição do gerador, no momento em que ele liga.
+
+### Não mexido
+Mecânicas/danos/tempos/recargas de todos os poderes, área de teste (os bonecos seguem com o feedback próprio deles — os VFX novos são das ações de partida), sons, mapa, preços, catálogo, game passes e as duas roletas.
+
+### Verificação
+- `luau-compile` **completo** (não só parse) nos **11 arquivos .luau**: **todos sem nenhum CompileError** — incluindo o servidor sem nenhum local novo e o cliente com a tabela VFX como único local novo do bloco.
+- Greps de sanidade: 9 `FireAllClients("Vfx", ...)` no servidor (um por ação); ramo `"Vfx"` no handler do `Poderes.client` reaproveitando os campos do evento (`duration` = tipo, `extra` = alvo, `extra2` = duração/raio/skin); nenhum `rbxassetid` novo criado pelo bloco (a textura dos emissores é a padrão do motor).
+- Cabeçalhos atualizados: servidor **1.4.0**; `Poderes.client` anotado "(+ EFEITOS ESPECIAIS 1.4.0)".
+- `.rbxl` reconstruído com o Rojo do projeto.
+- **Limitação honesta: o jogo NÃO foi executado no Studio nesta entrega** — a prova final é o reteste da família no celular (checklist na entrega): conferir cada efeito aparecendo para **todos** os jogadores (não só em quem apertou o botão) e o celular sem travar com vários efeitos ao mesmo tempo.
