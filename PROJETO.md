@@ -1155,3 +1155,13 @@ Cadeia completa conferida no código (botão → dispatcher → função do serv
 - **Poder do assassino na área de teste**: de propósito, o teste NÃO tem botão PODER — lá cada poder é testado no botão próprio. Se a família quiser o PODER também no teste, é uma linha de visibilidade no cliente.
 
 - **Verificação**: `luau-compile` **completo** (não só parse) nos **11 arquivos .luau**: **todos sem nenhum CompileError**. Nenhum local novo no topo do servidor (o comando "Poder" mora inline no dispatcher e reusa `powerCooldowns`; as funções do monstro ganharam só um parâmetro). Os 4 fixes da 1.2.3 foram conferidos e **não regrediram** (guarda da fumaça, foto de transparências do armário, `pcall` no reset de fim de rodada, limpezas no `PlayerRemoving`). `.rbxl` reconstruído com o Rojo do projeto. **Limitação honesta: o jogo NÃO foi executado no Studio** — a prova final é o reteste da família (checklist na entrega).
+
+## 1.3.1 — Roleta de prêmios: fatias desenhadas de novo (07/12/2026)
+
+Junior testou o jogo no ar (~20:55) e mandou o print: a **roleta de prêmios** do lobby aparece com o disco quase todo marrom e só um leque de tirinhas coloridas amontoadas no topo — os rótulos (150 moedas 13%, 100 moedas 20%...) flutuando sobre o vazio. Era o bug que ele vinha chamando de "as cores da roleta tudo errado". **Atenção**: a correção de cores da 1.2.2 foi na roleta **do assassino**; a de **prêmios** tinha ficado com o desenho antigo (placas grossas de até 15° com `UICorner`/`UIStroke`) e era ela a quebrada no print.
+
+**Correção** (`RoletaPremios.client.luau`, só `montarRoda`): o arco de cada prêmio agora é desenhado com o **mesmo método aprovado da roleta do assassino (1.2.2)** — barrinhas radiais finas a cada 3°, altura pela tangente com 30% de sobra, **sem UICorner e sem UIStroke**, com uma folguinha do disco escuro entre um prêmio e o vizinho. Sorteio, centros dos segmentos, parada no vencedor, rótulos, chances e o botão RECOLHER **não mudaram**.
+
+**Os outros dois pontos do Junior na mesma conversa já estavam na 1.3.0** (ele testou a versão ANTIGA no ar, porque a 1.3.0 ainda não foi publicada): o nome gigante "GERADOR" flutuante foi removido (fica só a barrinha + a luzinha) e os botões ATACAR × PODER foram separados com a recarga única de 15s. A 1.3.1 é um pacote único que **substitui** a 1.3.0 na publicação: publicar uma vez só.
+
+- **Verificação**: `luau-compile` completo nos 11 arquivos .luau, zero erros; `.rbxl` reconstruído com o Rojo. Commit `4326dfa9`. **Limitação honesta: o jogo NÃO foi executado no Studio** — a prova é o reteste da família: abrir a roleta de prêmios no lobby e conferir o disco inteiro colorido, cada prêmio na sua fatia.
